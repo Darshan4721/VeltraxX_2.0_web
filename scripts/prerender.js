@@ -1,28 +1,21 @@
 /**
  * VELTRAXX 2.0 · Post-Build Static Prerendering Pipeline
- * 
+ *
  * Executes immediately following `vite build` in package.json.
  * 1. Reads `dist/index.html` as the compiled production HTML template.
  * 2. Injects route-specific <title>, <meta>, <link rel="canonical">, OpenGraph, Twitter Cards,
- *    and valid Schema.org JSON-LD structured data for the 5 canonical routes:
- *    - / (Home)
- *    - /about (Our Journey)
- *    - /register (Team Registration)
- *    - /submit-ppt (48H PPT Blueprint Submission)
- *    - /round2-confirm (Round 2 Finalist Gatekeeper)
- * 3. Generates physical static HTML files:
- *    - dist/index.html
- *    - dist/about/index.html
- *    - dist/register/index.html
- *    - dist/submit-ppt/index.html
- *    - dist/round2-confirm/index.html
- * 4. Ensures public/robots.txt and public/sitemap.xml exist and are synchronized to dist/.
+ *    and valid Schema.org JSON-LD structured data for public & private routes.
+ * 3. Injects real, visible semantic static HTML directly inside `<div id="root">` for public routes
+ *    so search engine Wave-1 crawlers receive full headings, internal links, tracks, dates, FAQ,
+ *    and event metadata before React hydrates/mounts via `createRoot`.
+ * 4. Synchronizes `public/robots.txt` and `public/sitemap.xml` to `dist/`.
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { SEO_CONFIG, PRIVATE_PORTAL_SEO } from '../src/data/seoData.js';
+import { SEO_CONFIG, PRIVATE_PORTAL_SEO, HOME_FAQ_SCHEMA } from '../src/data/seoData.js';
+import { eventConfig } from '../src/config/eventConfig.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,7 +41,113 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-function prerenderRoute(templateHtml, route, data) {
+function buildStaticNavAndFooter() {
+  const nav = `<header style="max-width:960px;margin:0 auto;padding:1.25rem 1.5rem;border-bottom:2px solid #111116;display:flex;gap:1.25rem;flex-wrap:wrap;align-items:center;font-family:sans-serif;">
+  <a href="/" style="font-weight:900;color:#111116;text-decoration:none;">VELTRAXX 2.0</a>
+  <nav aria-label="Primary Navigation" style="display:flex;gap:1rem;flex-wrap:wrap;">
+    <a href="/">Home</a>
+    <a href="/about">About</a>
+    <a href="/register">Register Squad</a>
+    <a href="/privacy-policy">Privacy Policy</a>
+  </nav>
+</header>`;
+
+  const footer = `<footer style="max-width:960px;margin:2rem auto 0;padding:1.5rem;border-top:2px solid #111116;font-family:sans-serif;font-size:0.9rem;color:#333;">
+  <p><strong>${escapeHtml(eventConfig.event.institution.name)} (${escapeHtml(eventConfig.event.institution.shortName)})</strong> - ${escapeHtml(eventConfig.event.institution.department)}</p>
+  <p>${escapeHtml(eventConfig.event.institution.campus)} | Contact: <a href="mailto:${escapeAttr(eventConfig.contacts.confirmationSenderEmail)}">${escapeHtml(eventConfig.contacts.confirmationSenderEmail)}</a></p>
+</footer>`;
+
+  return { nav, footer };
+}
+
+function buildPublicBodyHtml(route, data) {
+  const { nav, footer } = buildStaticNavAndFooter();
+  const tracksHtml = (eventConfig.tracks || [])
+    .map((t) => {
+      const probs = (t.problems || [])
+        .map((p) => `<li><strong>${escapeHtml(p.code)}:</strong> ${escapeHtml(p.title)}</li>`)
+        .join('');
+      return `<section><h3>${escapeHtml(t.code)} - ${escapeHtml(t.name)}</h3><p>${escapeHtml(t.description)} (Target branches: ${escapeHtml(t.targetBranches)})</p><ul>${probs}</ul></section>`;
+    })
+    .join('\n');
+
+  const faqHtml = (HOME_FAQ_SCHEMA?.mainEntity || [])
+    .map((item) => `<div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.acceptedAnswer?.text || '')}</p></div>`)
+    .join('\n');
+
+  if (route === '/') {
+    return `${nav}
+<main style="max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-family:sans-serif;line-height:1.6;">
+  <h1>VELTRAXX 2.0 - National 24-Hour Onsite VLSI &amp; Hardware Hackathon</h1>
+  <p>${escapeHtml(eventConfig.event.thesis)}</p>
+  <section>
+    <h2>Event Highlights &amp; Registration Rules</h2>
+    <ul>
+      <li><strong>Dates &amp; Venue:</strong> December 15-16, 2026 (24 Hours Continuous Onsite) at SIET Coimbatore, Tamil Nadu.</li>
+      <li><strong>Format:</strong> Direct single-round onsite hackathon with no preliminary PPT round or online shortlisting.</li>
+      <li><strong>Team Size &amp; Fee:</strong> Strictly 3 members per team, INR 500 per member (INR 1,500 total per team), capped at 60 teams (180 participants).</li>
+      <li><strong>Registration Deadline:</strong> December 12, 2026 (11:59 PM IST).</li>
+      <li><strong>Fair Division Evaluation:</strong> Tier A (1st and 2nd Year Junior UG) and Tier B (Senior UG, PG and Research Scholars) evaluated separately.</li>
+      <li><strong>Hospitality &amp; Rewards:</strong> 3 meals and 2 refreshments included; Championship Trophy, Cash Prize (TBA), VLSI Internship Opportunity, and Certificates.</li>
+    </ul>
+    <p><a href="/register">Register Your 3-Member Squad for VELTRAXX 2.0</a> | <a href="/about">Explore SIET EE-VDT Department Legacy</a></p>
+  </section>
+  <section>
+    <h2>Five Technical Tracks &amp; 25 Problem Statements</h2>
+    ${tracksHtml}
+  </section>
+  <section>
+    <h2>Frequently Asked Questions</h2>
+    ${faqHtml}
+  </section>
+</main>
+${footer}`;
+  }
+
+  if (route === '/register') {
+    return `${nav}
+<main style="max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-family:sans-serif;line-height:1.6;">
+  <h1>Register Your Squad for VELTRAXX 2.0</h1>
+  <p>${escapeHtml(data.description)}</p>
+  <section>
+    <h2>Unified Single-Round Registration Requirements</h2>
+    <ul>
+      <li>Strictly 3 members per team (1 Team Leader + 2 Team Members) across any engineering or academic discipline.</li>
+      <li>Fee: INR 1,500 per team (INR 500 per participant), including 3 meals and 2 refreshments during the Dec 15-16, 2026 hackathon.</li>
+      <li>Maximum arena capacity: 60 teams. Registration closes December 12, 2026 at 11:59 PM IST.</li>
+      <li>Select 1 of 25 problem statements across 5 VLSI, FPGA, Edge AI, Cyber-Physical IoT, and Open Hardware tracks.</li>
+      <li>Complete registration inside the checkout popup by submitting your 12-digit UPI transaction reference (UTR) and payment screenshot.</li>
+    </ul>
+    <p><a href="/">Back to VELTRAXX 2.0 Event Overview</a> | <a href="/privacy-policy">Read Privacy Policy</a></p>
+  </section>
+</main>
+${footer}`;
+  }
+
+  if (route === '/about') {
+    return `${nav}
+<main style="max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-family:sans-serif;line-height:1.6;">
+  <h1>Our Journey &amp; Silicon Legacy - Department of EE (VDT), SIET Coimbatore</h1>
+  <p>${escapeHtml(data.description)}</p>
+  <section>
+    <h2>About Sri Shakthi Institute of Engineering and Technology (EE - VDT)</h2>
+    <p>Hosted by the Department of Electronics Engineering (VLSI Design and Technology) at Sri Shakthi Institute of Engineering and Technology, Coimbatore, VELTRAXX 2.0 brings together hardware, RTL, FPGA, and embedded engineers for a 24-hour onsite sprint on December 15-16, 2026.</p>
+    <p><a href="/register">Register Team for VELTRAXX 2.0</a> | <a href="/">Return to Homepage</a></p>
+  </section>
+</main>
+${footer}`;
+  }
+
+  return `${nav}
+<main style="max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-family:sans-serif;line-height:1.6;">
+  <h1>${escapeHtml(data.title)}</h1>
+  <p>${escapeHtml(data.description)}</p>
+  <p><a href="/">VELTRAXX 2.0 Home</a> | <a href="/register">Register Squad</a></p>
+</main>
+${footer}`;
+}
+
+function prerenderRoute(templateHtml, route, data, isPublic = true) {
   let html = templateHtml;
 
   // 1. Replace or inject <title>
@@ -121,9 +220,11 @@ function prerenderRoute(templateHtml, route, data) {
 
   html = html.replace('</head>', `    <!-- Structured Data: JSON-LD Schemas -->\n    ${schemaScripts}\n  </head>`);
 
-  // 8. Inject noscript crawlable text skeleton inside <div id="root">
-  const noscriptSkeleton = `<noscript><div style="padding: 2rem; font-family: sans-serif;"><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(data.description)}</p></div></noscript>`;
-  html = html.replace('<div id="root"></div>', `<div id="root">${noscriptSkeleton}</div>`);
+  // 8. Inject real semantic HTML inside <div id="root"> for public routes (Wave-1 Googlebot indexability); React replaces cleanly on mount.
+  const rootInner = isPublic
+    ? buildPublicBodyHtml(route, data)
+    : `<noscript><div style="padding: 2rem; font-family: sans-serif;"><h1>${escapeHtml(data.title)}</h1><p>${escapeHtml(data.description)}</p></div></noscript>`;
+  html = html.replace('<div id="root"></div>', `<div id="root">${rootInner}</div>`);
 
   return html;
 }
@@ -138,20 +239,18 @@ async function runPrerender() {
   }
 
   const templateHtml = fs.readFileSync(templatePath, 'utf-8');
-  const allRouteEntries = [
-    ...Object.entries(SEO_CONFIG.routes),
-    ...Object.entries(PRIVATE_PORTAL_SEO || {}),
-  ];
+  const publicEntries = Object.entries(SEO_CONFIG.routes).map(([r, d]) => [r, d, true]);
+  const privateEntries = Object.entries(PRIVATE_PORTAL_SEO || {}).map(([r, d]) => [r, d, false]);
+  const allRouteEntries = [...publicEntries, ...privateEntries];
   let generatedCount = 0;
 
-  for (const [route, routeData] of allRouteEntries) {
-    const prerenderedHtml = prerenderRoute(templateHtml, route, routeData);
+  for (const [route, routeData, isPublic] of allRouteEntries) {
+    const prerenderedHtml = prerenderRoute(templateHtml, route, routeData, isPublic);
 
     let targetDir = distDir;
     let targetFile = path.join(distDir, 'index.html');
 
     if (route !== '/') {
-      // Remove leading slash for subfolder naming
       const folderName = route.replace(/^\//, '');
       targetDir = path.join(distDir, folderName);
       if (!fs.existsSync(targetDir)) {
@@ -180,7 +279,7 @@ async function runPrerender() {
     }
   }
 
-  console.log(`[PRERENDER SUCCESS] Generated ${generatedCount} static routes with complete meta tags and Schema.org graphs.`);
+  console.log(`[PRERENDER SUCCESS] Generated ${generatedCount} static routes with complete meta tags, semantic HTML bodies, and Schema.org graphs.`);
 }
 
 runPrerender().catch((err) => {
