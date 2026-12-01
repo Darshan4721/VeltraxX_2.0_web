@@ -26,7 +26,7 @@ export default function DownloadVault() {
         </div>
 
         {/* 2 High-Contrast Action Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           
           {/* Vault Card 1: Problem Statements Book (PDF) - Acid Yellow Shadow */}
           <a
