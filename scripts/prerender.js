@@ -88,7 +88,7 @@ function buildPublicBodyHtml(route, data) {
       <li><strong>Team Size &amp; Fee:</strong> Strictly 3 members per team, INR 500 per member (INR 1,500 total per team), capped at 60 teams (180 participants).</li>
       <li><strong>Registration Deadline:</strong> December 12, 2026 (11:59 PM IST).</li>
       <li><strong>Fair Division Evaluation:</strong> Tier A (1st and 2nd Year Junior UG) and Tier B (Senior UG, PG and Research Scholars) evaluated separately.</li>
-      <li><strong>Hospitality &amp; Rewards:</strong> 3 meals and 2 refreshments included; Championship Trophy, Cash Prize (TBA), VLSI Internship Opportunity, and Certificates.</li>
+      <li><strong>Hospitality &amp; Rewards:</strong> 3 meals and 2 refreshments included; Winner Cash Prize (TBA), Reputed Company VLSI Internship Opportunity, and Official Certificates to all participants.</li>
     </ul>
     <p><a href="/register">Register Your 3-Member Squad for VELTRAXX 2.0</a> | <a href="/about">Explore SIET EE-VDT Department Legacy</a></p>
   </section>

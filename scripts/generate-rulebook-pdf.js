@@ -74,7 +74,7 @@ const html = `<!DOCTYPE html>
   <div class="card">
     <h2>4. Rewards &amp; Official Contact Desk</h2>
     <ul>
-      <li><strong>Winning Rewards:</strong> Official VELTRAXX 2.0 Championship Trophy, Cash Prize (exact pool to be revealed later), and VLSI Internship opportunity (subject to approved arrangements).</li>
+      <li><strong>Rewards &amp; Certificates:</strong> Cash Prize (exact amount to be revealed later, awarded to winning team(s) only), VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates to all participants.</li>
       <li><strong>Official Email Desk:</strong> vlsireseachlab@siet.ac.in (Manual confirmation emails) | dhilipkumarece@siet.ac.in</li>
       <li><strong>Faculty Convener:</strong> Dr. P. Dhilipkumar (+91-9629561731) · <strong>Student Coordinators:</strong> R.A. Darshan (+91-9751340838), L.Subiksha (+91-9344705387)</li>
     </ul>

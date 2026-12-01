@@ -374,8 +374,8 @@ export default function HeroSection() {
                 <span className="font-mono text-xs text-[#111116] font-black uppercase tracking-wider">04 // REWARDS</span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#B6FF00]" />
               </div>
-              <div className="font-black text-lg text-[#111116]">Trophy + Cash + Internship</div>
-              <div className="font-mono text-xs text-emerald-600 mt-1 font-bold">Cash Prize Revealed Soon · VLSI Internship</div>
+              <div className="font-black text-lg text-[#111116]">Winner Cash + Internship + Certificates</div>
+              <div className="font-mono text-xs text-emerald-600 mt-1 font-bold">Reputed Company VLSI Internship · Certificates to All</div>
             </div>
 
           </div>

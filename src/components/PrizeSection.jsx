@@ -49,7 +49,7 @@ export default function PrizeSection() {
             <span>CHAPTER 05 // REWARDS & RECOGNITION</span>
           </div>
           <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#111116] leading-tight">
-            Not Just A Trophy. <br />
+            Built for Real Impact. <br />
             <span className="text-[#FF2E93] underline decoration-[#FFE500] decoration-wavy decoration-2">A Direct Career Gate</span>.
           </h2>
           <p className="text-base sm:text-lg text-[#6B6B78] mt-4 leading-relaxed font-normal">
@@ -143,22 +143,22 @@ export default function PrizeSection() {
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-4">
                   <span className="font-mono text-[11px] font-black bg-[#FFE500] text-[#111116] px-3 py-1 rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] uppercase">
-                    CASH PRIZE (TO BE REVEALED)
+                    WINNERS ONLY · CASH PRIZE (TBA)
                   </span>
                   <span className="font-mono text-[11px] font-black bg-[#00E5FF] text-[#111116] px-3 py-1 rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] uppercase">
-                    CHAMPIONSHIP TROPHY
+                    CERTIFICATES TO ALL
                   </span>
                   <span className="font-mono text-[11px] font-black bg-[#B6FF00] text-[#111116] px-3 py-1 rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] uppercase">
-                    VLSI INTERNSHIP OPPORTUNITY
+                    REPUTED COMPANY VLSI INTERNSHIP
                   </span>
                 </div>
 
                 <h3 className="text-2xl sm:text-3xl font-black text-[#111116] tracking-tight mb-4">
-                  Championship Trophy, Cash Prize (TBA) &amp; VLSI Internship
+                  Winner Cash Prize (TBA), Reputed Company VLSI Internship &amp; Certificates to All
                 </h3>
 
                 <p className="text-sm text-[#111116]/80 leading-relaxed mb-6 font-normal">
-                  Winning teams earn the VELTRAXX 2.0 Championship Trophy, Cash Prize rewards (exact pool to be announced later by organizers), and VLSI Internship opportunities subject to approved arrangements.
+                  Cash Prize rewards (to be revealed later) are awarded exclusively to the winning team(s). Standout performers earn consideration for a VLSI Internship from a reputed company, and all participants receive official certificates.
                 </p>
 
                 {/* 3 Interactive Highlight Pillars */}
@@ -166,24 +166,24 @@ export default function PrizeSection() {
                   <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] hover:translate-x-1 transition-transform">
                     <Trophy className="w-5 h-5 text-[#FFE500] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-black text-xs uppercase text-[#111116]">Champion & Track Awards</div>
-                      <div className="text-xs text-[#111116]/75 mt-0.5">Custom physical trophies, merit citations, and exclusive recognition across all 5 tracks.</div>
+                      <div className="font-black text-xs uppercase text-[#111116]">Winner Cash Prize (TBA)</div>
+                      <div className="text-xs text-[#111116]/75 mt-0.5">Cash prize rewards are reserved exclusively for winning team(s), with runners-up receiving official merit recognition.</div>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] hover:translate-x-1 transition-transform">
                     <Briefcase className="w-5 h-5 text-[#00E5FF] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-black text-xs uppercase text-[#111116]">VLSI Internship Opportunity</div>
-                      <div className="text-xs text-[#111116]/75 mt-0.5">Top-performing engineering teams earn consideration for VLSI internship opportunities (subject to approved arrangements).</div>
+                      <div className="font-black text-xs uppercase text-[#111116]">VLSI Internship from a Reputed Company</div>
+                      <div className="text-xs text-[#111116]/75 mt-0.5">Top-performing engineering teams earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements).</div>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] hover:translate-x-1 transition-transform">
                     <FileCheck className="w-5 h-5 text-[#B6FF00] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-black text-xs uppercase text-[#111116]">Official Trophies &amp; Merit Certificates</div>
-                      <div className="text-xs text-[#111116]/75 mt-0.5">Championship trophy and cash prize rewards (to be revealed later) plus participation certificates for confirmed teams.</div>
+                      <div className="font-black text-xs uppercase text-[#111116]">Official Certificates to All Participants</div>
+                      <div className="text-xs text-[#111116]/75 mt-0.5">Every confirmed participating team receives official participation certificates, with merit recognition for winners and runners-up.</div>
                     </div>
                   </div>
                 </div>
