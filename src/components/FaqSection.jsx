@@ -28,8 +28,8 @@ export default function FaqSection() {
       a: "Food (3 meals) and 2 refreshments are included across the 24-hour onsite hackathon, alongside lab power desks and high-speed campus Wi-Fi. Bring your own laptops, chargers, hardware kits, and valid college ID cards."
     },
     {
-      q: "What are the rewards for winning teams?",
-      a: "Winning teams receive the VELTRAXX 2.0 Trophy, Cash Prize rewards (exact prize amounts to be revealed later by the organizing committee), and VLSI internship opportunities subject to approved arrangements."
+      q: "What are the rewards and certificates?",
+      a: "Cash Prize rewards (exact amount to be revealed later) are awarded exclusively to the winning team(s). Standout performers earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates are provided to all participating teams."
     }
   ];
 

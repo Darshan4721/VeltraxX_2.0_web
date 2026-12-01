@@ -240,7 +240,7 @@ export const HOME_FAQ_SCHEMA = {
       name: 'What food and rewards are included?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Food (3 meals) and 2 refreshments are provided during the 24-hour hackathon. Winning rewards include a trophy, cash prize (to be revealed later), and a VLSI internship opportunity.'
+        text: 'Food (3 meals) and 2 refreshments are provided during the 24-hour hackathon. Cash prize (to be revealed later) is awarded to the winning team(s), standout performers earn consideration for a VLSI internship from a reputed company, and official certificates are provided to all participants.'
       }
     }
   ]
