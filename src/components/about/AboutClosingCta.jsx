@@ -5,6 +5,7 @@
 import React from 'react';
 import { ArrowRight, Cpu, Download, Mail, Phone, MapPin, Building2 } from 'lucide-react';
 import { smoothScrollTo } from '../ScrollManager';
+import { eventConfig } from '../../config/eventConfig';
 import SocialLinks from '../common/SocialLinks';
 import Tilt3DCard from './Tilt3DCard';
 
@@ -201,20 +202,20 @@ export default function AboutClosingCta({ standalone = false }) {
                 </div>
 
                 <div className="space-y-2 pt-4 border-t border-white/10 font-mono text-xs">
-                  <a
-                    href="tel:+919751340838"
-                    className="flex items-center gap-2 text-white/90 hover:text-[#FFE500] transition-colors"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#FFE500]" />
-                    <span>R.A. Darshan · +91 97513 40838</span>
-                  </a>
-                  <a
-                    href="tel:+919344705387"
-                    className="flex items-center gap-2 text-white/90 hover:text-[#FFE500] transition-colors"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#FFE500]" />
-                    <span>L.Subiksha · +91 93447 05387</span>
-                  </a>
+                  {(eventConfig.contacts?.students || []).map((student) => {
+                    const digits = (student.phone || '').replace(/[^\d+]/g, '');
+                    const displayPhone = (student.phone || '').replace(/^\+91-?(\d{5})(\d{5})$/, '+91 $1 $2');
+                    return (
+                      <a
+                        key={student.name}
+                        href={`tel:${digits}`}
+                        className="flex items-center gap-2 text-white/90 hover:text-[#FFE500] transition-colors"
+                      >
+                        <Phone className="w-3.5 h-3.5 text-[#FFE500] shrink-0" />
+                        <span>{student.name} · {displayPhone}</span>
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
             )}

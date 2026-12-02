@@ -401,7 +401,9 @@ export const eventConfig = {
     ],
     students: [
       { name: "R.A. Darshan", role: "Student Coordinator", phone: "+91-9751340838", email: "darshanra24vl@srishakthi.ac.in" },
-      { name: "L.Subiksha", role: "Student Coordinator", phone: "+91-9344705387", email: "subikshal24vl@srishakthi.ac.in" }
+      { name: "L.Subiksha", role: "Student Coordinator", phone: "+91-9344705387", email: "subikshal24vl@srishakthi.ac.in" },
+      { name: "S.S. Pratiksha", role: "Student Coordinator", phone: "+91-9025983997" },
+      { name: "Melvin Joby", role: "Student Coordinator", phone: "+91-9629720503" }
     ]
   }
 };
