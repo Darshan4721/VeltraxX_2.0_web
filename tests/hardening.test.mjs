@@ -1276,7 +1276,7 @@ test('15. Official VELTRAXX 2.0 welcome email generates ONLY when payment verifi
   assert.ok(!payload.plainText.includes('998877665544'));
   assert.ok(!payload.plainText.includes('--- TEAM & REGISTRATION SUMMARY ---'));
 
-  assert.ok(payload.html.includes('<strong>&#9989; Team Registration Details</strong>'));
+  assert.ok(payload.html.includes('<b style="font-weight: 700;">&#9989; Team Registration Details</b>'));
   assert.ok(payload.html.includes('<ol'));
   assert.ok(payload.html.includes(`href="${OFFICIAL_WHATSAPP_GROUP_URL}"`));
   assert.ok(!payload.html.includes('998877665544'));

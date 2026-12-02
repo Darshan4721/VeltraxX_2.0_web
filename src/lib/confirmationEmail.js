@@ -133,43 +133,43 @@ export function buildVerifiedWelcomeEmail(team) {
     senderEmail
   ].join('\n');
 
-  const html = `<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.65; color: #111827;">
-  <p style="margin: 0 0 12px 0;">Dear Team <strong>${escapeHtml(teamName)}</strong>,</p>
+  const html = `<!DOCTYPE html><html><body><!--StartFragment--><div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.65; color: #111111;">
+  <p style="margin: 0 0 12px 0;">Dear Team <b style="font-weight: 700;">${escapeHtml(teamName)}</b>,</p>
   <p style="margin: 0 0 8px 0;">Greetings from the Department of EE &ndash; VLSI Design &amp; Technology, Sri Shakthi Institute of Engineering and Technology, Coimbatore.</p>
-  <p style="margin: 0 0 8px 0;">We are delighted to welcome your team to <strong>VELTRAXX 2.0 &ndash; National-Level 24-Hour Hackathon</strong>.</p>
-  <p style="margin: 0 0 18px 0;">Your registration and payment have been successfully verified, and your participation is <strong>officially confirmed</strong>.</p>
+  <p style="margin: 0 0 8px 0;">We are delighted to welcome your team to <b style="font-weight: 700;">VELTRAXX 2.0 &ndash; National-Level 24-Hour Hackathon</b>.</p>
+  <p style="margin: 0 0 18px 0;">Your registration and payment have been successfully verified, and your participation is <b style="font-weight: 700;">officially confirmed</b>.</p>
 
-  <p style="margin: 0 0 8px 0; font-size: 15px;"><strong>&#9989; Team Registration Details</strong></p>
+  <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#9989; Team Registration Details</b></p>
   <div style="margin: 0 0 18px 0;">
-    <p style="margin: 0 0 4px 0;"><strong>Team ID:</strong> ${escapeHtml(teamId)}</p>
-    <p style="margin: 0 0 4px 0;"><strong>Team Name:</strong> ${escapeHtml(teamName)}</p>
-    <p style="margin: 6px 0 4px 0;"><strong>Registered Members:</strong></p>
+    <p style="margin: 0 0 4px 0;"><b style="font-weight: 700;">Team ID:</b> ${escapeHtml(teamId)}</p>
+    <p style="margin: 0 0 4px 0;"><b style="font-weight: 700;">Team Name:</b> ${escapeHtml(teamName)}</p>
+    <p style="margin: 8px 0 4px 0;"><b style="font-weight: 700;">Registered Members:</b></p>
     <ul style="margin: 0 0 8px 0; padding-left: 20px;">
-      <li style="margin: 0 0 2px 0;"><strong>${escapeHtml(member1Name)}</strong> &ndash; Team Leader</li>
+      <li style="margin: 0 0 2px 0;"><b style="font-weight: 700;">${escapeHtml(member1Name)}</b> &ndash; Team Leader</li>
       <li style="margin: 0 0 2px 0;">${escapeHtml(member2Name)}</li>
       <li style="margin: 0;">${escapeHtml(member3Name)}</li>
     </ul>
-    <p style="margin: 0 0 4px 0;"><strong>Selected Problem Statement:</strong> ${escapeHtml(problemLabel)}</p>
-    <p style="margin: 0;"><strong>Registration Fee:</strong> &#8377;1,500 &ndash; Payment Verified</p>
+    <p style="margin: 0 0 4px 0;"><b style="font-weight: 700;">Selected Problem Statement:</b> ${escapeHtml(problemLabel)}</p>
+    <p style="margin: 0;"><b style="font-weight: 700;">Registration Fee:</b> &#8377;1,500 &ndash; Payment Verified</p>
   </div>
 
-  <p style="margin: 0 0 8px 0; font-size: 15px;"><strong>&#128242; IMPORTANT &ndash; JOIN THE OFFICIAL WHATSAPP GROUP</strong></p>
+  <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128242; IMPORTANT &ndash; JOIN THE OFFICIAL WHATSAPP GROUP</b></p>
   <p style="margin: 0 0 8px 0;">All confirmed participants are required to join the official WhatsApp group.</p>
   <p style="margin: 0 0 10px 0;">Important announcements, reporting timings, event schedules, judging guidelines, technical instructions and further updates will be communicated through this group.</p>
-  <p style="margin: 0 0 8px 0;"><strong>&#128073; Join the Official WhatsApp Group:</strong><br /><a href="${OFFICIAL_WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="color: #0055ff; font-weight: bold;">${OFFICIAL_WHATSAPP_GROUP_URL}</a></p>
-  <p style="margin: 0 0 18px 0;"><strong>Please ensure that all three members of your team join the group.</strong></p>
+  <p style="margin: 0 0 8px 0;"><b style="font-weight: 700;">&#128073; Join the Official WhatsApp Group:</b><br /><a href="${OFFICIAL_WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="color: #1155cc; font-weight: 700; text-decoration: underline;">${OFFICIAL_WHATSAPP_GROUP_URL}</a></p>
+  <p style="margin: 0 0 18px 0;"><b style="font-weight: 700;">Please ensure that all three members of your team join the group.</b></p>
 
-  <p style="margin: 0 0 8px 0; font-size: 15px;"><strong>&#128640; Event Details</strong></p>
+  <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128640; Event Details</b></p>
   <ul style="margin: 0 0 18px 0; padding-left: 20px;">
-    <li style="margin: 0 0 3px 0;"><strong>Date:</strong> 15 &amp; 16 December 2026</li>
-    <li style="margin: 0 0 3px 0;"><strong>Venue:</strong> Sri Shakthi Institute of Engineering and Technology, Coimbatore &ndash; 641062</li>
-    <li style="margin: 0 0 3px 0;"><strong>Duration:</strong> 24 Hours</li>
-    <li style="margin: 0 0 3px 0;"><strong>Team Size:</strong> 3 Members</li>
-    <li style="margin: 0 0 3px 0;"><strong>Format:</strong> Single-Round Onsite Hackathon</li>
-    <li style="margin: 0;"><strong>Hospitality:</strong> Three meals and two refreshments will be provided during the event.</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Date:</b> 15 &amp; 16 December 2026</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Venue:</b> Sri Shakthi Institute of Engineering and Technology, Coimbatore &ndash; 641062</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Duration:</b> 24 Hours</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Team Size:</b> 3 Members</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Format:</b> Single-Round Onsite Hackathon</li>
+    <li style="margin: 0;"><b style="font-weight: 700;">Hospitality:</b> Three meals and two refreshments will be provided during the event.</li>
   </ul>
 
-  <p style="margin: 0 0 8px 0; font-size: 15px;"><strong>&#128187; Important Instructions</strong></p>
+  <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128187; Important Instructions</b></p>
   <ol style="margin: 0 0 18px 0; padding-left: 20px;">
     <li style="margin: 0 0 5px 0;">Participants must bring their own laptops, chargers, extension cords, development boards, cables, adapters and any additional components required for their selected problem statement.</li>
     <li style="margin: 0 0 5px 0;">Please install and test all necessary software and development tools before arriving at the venue.</li>
@@ -178,15 +178,15 @@ export function buildVerifiedWelcomeEmail(team) {
     <li style="margin: 0;">Solutions must be developed during the onsite hackathon in accordance with the official rulebook.</li>
   </ol>
 
-  <p style="margin: 0 0 8px 0; font-size: 15px;"><strong>&#128218; Event Resources</strong></p>
-  <p style="margin: 0 0 6px 0;">The official problem statements, rulebook and other event information are available on our website:<br /><a href="${OFFICIAL_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" style="color: #0055ff; font-weight: bold;">${OFFICIAL_WEBSITE_URL}</a></p>
+  <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128218; Event Resources</b></p>
+  <p style="margin: 0 0 6px 0;">The official problem statements, rulebook and other event information are available on our website:<br /><a href="${OFFICIAL_WEBSITE_URL}" target="_blank" rel="noopener noreferrer" style="color: #1155cc; font-weight: 700; text-decoration: underline;">${OFFICIAL_WEBSITE_URL}</a></p>
   <p style="margin: 0 0 16px 0;">Further instructions will be communicated through the official WhatsApp group.</p>
 
   <p style="margin: 0 0 14px 0;">We look forward to welcoming your team and witnessing your creativity, technical expertise and innovative solutions at VELTRAXX 2.0.</p>
-  <p style="margin: 0 0 16px 0;"><strong>Three Minds. One Table. 24 Hours.</strong><br /><strong>Build. Innovate. Solve.</strong></p>
+  <p style="margin: 0 0 16px 0;"><b style="font-weight: 700;">Three Minds. One Table. 24 Hours.</b><br /><b style="font-weight: 700;">Build. Innovate. Solve.</b></p>
 
-  <p style="margin: 0;">Warm regards,<br /><strong>VELTRAXX 2.0 Organizing Team</strong><br />Department of EE &ndash; VLSI Design &amp; Technology<br />Sri Shakthi Institute of Engineering and Technology<br />VLSI Research Lab<br /><a href="mailto:${escapeHtml(senderEmail)}" style="color: #0055ff;">${escapeHtml(senderEmail)}</a></p>
-</div>`;
+  <p style="margin: 0;">Warm regards,<br /><b style="font-weight: 700;">VELTRAXX 2.0 Organizing Team</b><br />Department of EE &ndash; VLSI Design &amp; Technology<br />Sri Shakthi Institute of Engineering and Technology<br />VLSI Research Lab<br /><a href="mailto:${escapeHtml(senderEmail)}" style="color: #1155cc;">${escapeHtml(senderEmail)}</a></p>
+</div><!--EndFragment--></body></html>`;
 
   const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(senderEmail)}&to=${encodeURIComponent(leaderEmail)}&cc=${encodeURIComponent(ccEmails)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
 
