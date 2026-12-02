@@ -55,6 +55,7 @@ function buildStaticNavAndFooter() {
   const footer = `<footer style="max-width:960px;margin:2rem auto 0;padding:1.5rem;border-top:2px solid #111116;font-family:sans-serif;font-size:0.9rem;color:#333;">
   <p><strong>${escapeHtml(eventConfig.event.institution.name)} (${escapeHtml(eventConfig.event.institution.shortName)})</strong> - ${escapeHtml(eventConfig.event.institution.department)}</p>
   <p>${escapeHtml(eventConfig.event.institution.campus)} | Contact: <a href="mailto:${escapeAttr(eventConfig.contacts.confirmationSenderEmail)}">${escapeHtml(eventConfig.contacts.confirmationSenderEmail)}</a></p>
+  <p>Official Department Channels: <a href="${escapeAttr(eventConfig.contacts.socials.instagram)}" target="_blank" rel="noopener noreferrer">Instagram (${escapeHtml(eventConfig.contacts.socials.instagramHandle)})</a> | <a href="${escapeAttr(eventConfig.contacts.socials.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn (${escapeHtml(eventConfig.contacts.socials.linkedinLabel)})</a></p>
 </footer>`;
 
   return { nav, footer };
