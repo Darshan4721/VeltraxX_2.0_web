@@ -5,8 +5,8 @@ import { Menu, X, ArrowRight, FileText, Sparkles, Minus, Maximize2 } from 'lucid
 import { smoothScrollTo } from './ScrollManager';
 import SocialLinks from './common/SocialLinks';
 import gsap from 'gsap';
-import logoMark from '../assets/logo-mark.svg';
-import logoMarkDark from '../assets/logo-mark-dark.svg';
+import veltraxxLogo from '../assets/veltraxx-logo.png';
+import veltraxxLogoDark from '../assets/veltraxx-logo-dark.png';
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -435,15 +435,15 @@ export default function Navbar() {
             
             {/* Brand Identity */}
             <Link to="/" className="flex items-center gap-1.5 sm:gap-2.5 group shrink-0 select-none min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <img src={logoMark} alt="VELTRAXX 2.0 Chip Mark" className="w-full h-full object-contain" width="40" height="40" />
+              <div className="h-8 sm:h-10 w-auto shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <img src={veltraxxLogo} alt="VELTRAXX 2.0 Logo" className="h-full w-auto object-contain" width="57" height="40" />
               </div>
               <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1 sm:gap-1.5">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <span className="font-extrabold text-sm min-[360px]:text-base sm:text-xl tracking-tight text-[#111116] leading-none whitespace-nowrap">
                     VELTRAXX
                   </span>
-                  <span className="bg-[#FFE500] text-[#111116] font-black text-[10px] sm:text-xs px-1 sm:px-1.5 py-0.5 rounded chamfer-badge border border-[#111116] leading-none whitespace-nowrap">
+                  <span className="bg-[#FFE500] text-[#111116] font-mono font-black text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-md border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] leading-none tracking-tight inline-flex items-center whitespace-nowrap">
                     2.0
                   </span>
                 </div>
@@ -698,8 +698,8 @@ export default function Navbar() {
               {/* Drawer Header */}
               <div className="flex items-center justify-between pb-5 border-b border-white/15 mb-6">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 shrink-0">
-                    <img src={logoMarkDark} alt="VELTRAXX 2.0 Hackathon Logo" className="w-full h-full object-contain" width="36" height="36" loading="lazy" />
+                  <div className="h-9 w-auto shrink-0">
+                    <img src={veltraxxLogoDark} alt="VELTRAXX 2.0 Hackathon Logo" className="h-full w-auto object-contain" width="52" height="36" loading="lazy" />
                   </div>
                   <div>
                     <span className="font-black text-lg text-white block leading-none">VELTRAXX 2.0</span>

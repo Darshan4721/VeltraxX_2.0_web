@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { smoothScrollTo } from './ScrollManager';
 import SocialLinks from './common/SocialLinks';
-import logoMark from '../assets/logo-mark.svg';
+import veltraxxLogo from '../assets/veltraxx-logo.png';
 
 export default function Footer() {
   const location = useLocation();
@@ -23,8 +23,8 @@ export default function Footer() {
           
           {/* Brand & Department */}
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 shrink-0">
-              <img src={logoMark} alt="VELTRAXX 2.0 Hackathon Logo" className="w-full h-full object-contain" width="44" height="44" loading="lazy" />
+            <div className="h-10 sm:h-11 w-auto shrink-0">
+              <img src={veltraxxLogo} alt="VELTRAXX 2.0 Hackathon Logo" className="h-full w-auto object-contain" width="63" height="44" loading="lazy" />
             </div>
             <div>
               <div className="font-black text-sm text-[#111116]">
