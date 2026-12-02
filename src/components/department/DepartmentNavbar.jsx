@@ -338,7 +338,7 @@ export default function DepartmentNavbar() {
                   <span className="font-extrabold text-xs min-[360px]:text-sm sm:text-base xl:text-lg tracking-tight text-[#111116] leading-none whitespace-nowrap">
                     DEPT OF EE - VDT
                   </span>
-                  <span className="bg-[#FFE500] text-[#111116] font-black text-[10px] sm:text-xs px-1 sm:px-1.5 py-0.5 rounded chamfer-badge border border-[#111116] leading-none whitespace-nowrap">
+                  <span className="bg-[#FFE500] text-[#111116] font-mono font-black text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-md border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] leading-none tracking-tight inline-flex items-center whitespace-nowrap">
                     VLSI
                   </span>
                 </div>
