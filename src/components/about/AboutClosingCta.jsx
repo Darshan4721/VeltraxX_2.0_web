@@ -5,6 +5,7 @@
 import React from 'react';
 import { ArrowRight, Cpu, Download, Mail, Phone, MapPin, Building2 } from 'lucide-react';
 import { smoothScrollTo } from '../ScrollManager';
+import SocialLinks from '../common/SocialLinks';
 import Tilt3DCard from './Tilt3DCard';
 
 export default function AboutClosingCta({ standalone = false }) {
@@ -218,6 +219,19 @@ export default function AboutClosingCta({ standalone = false }) {
               </div>
             )}
           </Tilt3DCard>
+        </div>
+
+        {/* Official Department Social Channels Bar */}
+        <div className="mt-8 rounded-2xl bg-[#161622] px-6 py-5 border-2 border-white/15 shadow-[5px_5px_0px_#111116] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <div className="font-mono text-[10px] font-black uppercase tracking-widest text-[#00E5FF]">
+              OFFICIAL DEPARTMENT CHANNELS
+            </div>
+            <p className="font-sans text-xs text-white/80 font-medium mt-1">
+              Follow SIET EE (VLSI Design &amp; Technology) updates on Instagram and LinkedIn.
+            </p>
+          </div>
+          <SocialLinks theme="dark" showHandle />
         </div>
       </div>
     </section>

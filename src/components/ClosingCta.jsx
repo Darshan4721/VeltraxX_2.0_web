@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { eventConfig } from '../config/eventConfig';
 import { ArrowUpRight, ArrowRight, Download, Zap, Users, ShieldCheck, CheckCircle2, Lock } from 'lucide-react';
+import SocialLinks from './common/SocialLinks';
 
 export default function ClosingCta() {
   return (
@@ -80,6 +81,14 @@ export default function ClosingCta() {
         <div className="mt-10 font-mono text-xs text-white/50 flex items-center justify-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#B6FF00] animate-pulse-live" />
           <span>CLOSES 12 DEC 2026 (11:59 PM IST) · ₹500/MEMBER · MAX 60 TEAMS · SIET COIMBATORE</span>
+        </div>
+
+        {/* Subtle Secondary Department Social Channels */}
+        <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-white/55">
+            Official Department Updates
+          </span>
+          <SocialLinks theme="dark" variant="subtle" />
         </div>
 
       </div>

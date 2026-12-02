@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { getPublicCapacity } from '../lib/api';
 import { Menu, X, ArrowRight, FileText, Sparkles, Minus, Maximize2 } from 'lucide-react';
 import { smoothScrollTo } from './ScrollManager';
+import SocialLinks from './common/SocialLinks';
 import gsap from 'gsap';
 import logoMark from '../assets/logo-mark.svg';
 import logoMarkDark from '../assets/logo-mark-dark.svg';
@@ -796,6 +797,7 @@ export default function Navbar() {
                 <span>REGISTER TEAM (₹1,500)</span>
                 <ArrowRight className="w-5 h-5" />
               </Link>
+              <SocialLinks theme="dark" variant="compact" className="pt-1" />
               <div className="text-center font-mono text-[11px] text-white/50">
                 Single-Round 24H Hackathon · 15-16 Dec 2026
               </div>

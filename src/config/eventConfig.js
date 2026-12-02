@@ -386,6 +386,12 @@ export const eventConfig = {
   contacts: {
     confirmationSenderEmail: "vlsireseachlab@siet.ac.in",
     departmentEmail: "dhilipkumarece@siet.ac.in",
+    socials: {
+      instagram: "https://www.instagram.com/_beyond_silicon?lqvp=NHd1c3hheHF1aG9u",
+      instagramHandle: "@_beyond_silicon",
+      linkedin: "https://www.linkedin.com/in/siet-ee-vlsi-design-and-technology-6bb30541a?utm_source=share_via&utm_content=profile&utm_medium=member_android",
+      linkedinLabel: "SIET EE VLSI"
+    },
     faculty: [
       { name: "Dr. P. Dhilipkumar", role: "ASP & HOD / Faculty Convener", phone: "+91-9629561731", email: "dhilipkumarece@siet.ac.in" },
       { name: "Mrs. T. Renita Pearlin", role: "Assistant Professor / Faculty Coordinator", email: "trenitacdc@siet.ac.in" },

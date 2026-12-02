@@ -3,6 +3,8 @@
  * Compliant with Schema.org standards, Google Rich Results criteria, and WCAG 2.2 AA.
  */
 
+import { eventConfig } from '../config/eventConfig.js';
+
 export const BASE_URL = 'https://veltrax-x-2-0-web.vercel.app';
 export const DEFAULT_OG_IMAGE = 'https://veltrax-x-2-0-web.vercel.app/og-banner-v2.jpg';
 export const DEPARTMENT_PORTAL_IMAGE = 'https://veltrax-x-2-0-web.vercel.app/dept-og-banner.jpg';
@@ -93,12 +95,16 @@ export const COMMON_ORGANIZATION = {
       addressRegion: 'Tamil Nadu',
       postalCode: '641062',
       addressCountry: 'IN'
-    }
+    },
+    sameAs: [
+      'https://siet.ac.in',
+      'https://www.linkedin.com/school/sri-shakthi-institute-of-engineering-and-technology/',
+      'https://instagram.com/siet_cbe'
+    ]
   },
   sameAs: [
-    'https://siet.ac.in',
-    'https://www.linkedin.com/school/sri-shakthi-institute-of-engineering-and-technology/',
-    'https://instagram.com/siet_cbe'
+    eventConfig.contacts.socials.instagram,
+    eventConfig.contacts.socials.linkedin
   ]
 };
 

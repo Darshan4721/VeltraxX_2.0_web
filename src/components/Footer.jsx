@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { smoothScrollTo } from './ScrollManager';
+import SocialLinks from './common/SocialLinks';
 import logoMark from '../assets/logo-mark.svg';
 
 export default function Footer() {
@@ -100,6 +101,19 @@ export default function Footer() {
             </Link>
           </div>
 
+        </div>
+
+        {/* Official Department Social Channels */}
+        <div className="py-6 border-b-2 border-[#111116]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <div className="font-mono text-[10px] font-black uppercase tracking-widest text-[#111116]/60">
+              OFFICIAL DEPARTMENT CHANNELS
+            </div>
+            <p className="text-xs font-sans font-semibold text-[#111116]/80 mt-0.5">
+              SIET Department of Electronics Engineering (VLSI Design &amp; Technology)
+            </p>
+          </div>
+          <SocialLinks theme="light" showHandle />
         </div>
 
         {/* Bottom Credits & Institutional Badges */}
