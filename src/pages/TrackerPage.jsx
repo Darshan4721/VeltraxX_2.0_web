@@ -129,16 +129,27 @@ export default function TrackerPage() {
   const derivePaymentStatus = deriveTeamPaymentStatus;
   const buildGmailComposeUrl = buildTeamGmailDraftUrl;
 
-  const handleCopyFormattedEmail = async (team) => {
+  const handleCopyFormattedEmail = async (team, { silent = false } = {}) => {
     try {
       await copyFormattedEmailToClipboard(team);
       setCopiedEmailTeamId(team.team_id);
-      showRefreshToast(`✓ Formatted welcome email copied for ${team.team_id}! Open Gmail Draft and paste (Ctrl+V).`, 4000);
+      if (!silent) {
+        showRefreshToast(`✓ Rich formatted email copied for ${team.team_id}! In Gmail press Ctrl+A then Ctrl+V to paste bold formatting.`, 5000);
+      }
       setTimeout(() => {
         setCopiedEmailTeamId((prev) => (prev === team.team_id ? null : prev));
       }, 2500);
     } catch (err) {
-      showRefreshToast(err?.message || 'Unable to copy formatted email.', 4000);
+      if (!silent) {
+        showRefreshToast(err?.message || 'Unable to copy formatted email.', 4000);
+      }
+    }
+  };
+
+  const handleOpenGmailWithRichCopy = (team) => {
+    if (isVerifiedForWelcomeEmail(team)) {
+      handleCopyFormattedEmail(team, { silent: true });
+      showRefreshToast(`✓ Gmail opened & bold email copied for ${team.team_id} — press Ctrl+A then Ctrl+V inside Gmail body!`, 6000);
     }
   };
 
@@ -1282,10 +1293,11 @@ export default function TrackerPage() {
 
                           <a
                             href={buildGmailComposeUrl(team)}
+                            onClick={() => handleOpenGmailWithRichCopy(team)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-3.5 py-1.5 bg-[#111116] hover:bg-black text-[#FFE500] font-mono text-xs font-black rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#FFE500] flex items-center gap-1.5"
-                            title="Open Gmail draft from vlsireseachlab@siet.ac.in (To: Leader, CC: 2 Members)"
+                            title="Opens Gmail draft & auto-copies bold formatted email (press Ctrl+A then Ctrl+V in Gmail)"
                           >
                             <Mail className="w-3.5 h-3.5" />
                             <span>{isVerifiedForWelcomeEmail(team) ? 'Open Gmail Draft' : 'Status Gmail Draft'}</span>
@@ -1396,6 +1408,7 @@ export default function TrackerPage() {
                         )}
                         <a
                           href={buildGmailComposeUrl(targetTeam)}
+                          onClick={() => handleOpenGmailWithRichCopy(targetTeam)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-4 py-2 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5"
@@ -1528,6 +1541,7 @@ export default function TrackerPage() {
                             )}
                             <a
                               href={buildGmailComposeUrl(team)}
+                              onClick={() => handleOpenGmailWithRichCopy(team)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2.5 py-1 bg-white rounded-lg font-bold border border-[#111116]"
