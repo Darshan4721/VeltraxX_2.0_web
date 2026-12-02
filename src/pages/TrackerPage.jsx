@@ -16,6 +16,12 @@ import {
   fetchProtectedDriveFileBlobUrl,
   getFreshCoordinatorToken
 } from '../lib/api';
+import {
+  deriveTeamPaymentStatus,
+  isVerifiedForWelcomeEmail,
+  buildTeamGmailDraftUrl,
+  copyFormattedEmailToClipboard
+} from '../lib/confirmationEmail';
 import { eventConfig } from '../config/eventConfig';
 import { supabase, isPreviewWriteBlocked } from '../lib/supabaseClient';
 import { 
@@ -102,8 +108,9 @@ export default function TrackerPage() {
   const loadRequestIdRef = useRef(0);
   const refreshToastTimeoutRef = useRef(null);
 
-  // 1-Click Copy Passcode Feedback State
+  // 1-Click Copy Feedback State
   const [copiedPasscodeTeamId, setCopiedPasscodeTeamId] = useState(null);
+  const [copiedEmailTeamId, setCopiedEmailTeamId] = useState(null);
 
   // Permanent Delete Confirmation State
   const [teamToDelete, setTeamToDelete] = useState(null);
@@ -119,71 +126,20 @@ export default function TrackerPage() {
   const [retryingSyncId, setRetryingSyncId] = useState(null);
   const [opsToast, setOpsToast] = useState('');
 
-  const derivePaymentStatus = (team) => {
-    if ((team?.round1_status || '').toLowerCase() === 'rejected') return 'REJECTED';
-    if (team?.is_paid_verified) return 'VERIFIED';
-    return 'PENDING';
-  };
+  const derivePaymentStatus = deriveTeamPaymentStatus;
+  const buildGmailComposeUrl = buildTeamGmailDraftUrl;
 
-  const buildGmailComposeUrl = (team) => {
-    const membersList = Array.isArray(team?.members) ? team.members : [];
-    const leaderEmail = membersList[0]?.email || '';
-    const ccEmails = membersList
-      .slice(1)
-      .map((m) => (m.email || '').trim())
-      .filter(Boolean)
-      .join(',');
-    const trackObj = eventConfig.tracks?.find((t) => t.id === team?.track_id);
-    const problemObj = trackObj?.problems?.find((p) => p.code === team?.problem_code);
-    const problemLabel = problemObj
-      ? `${problemObj.code}: ${problemObj.title}`
-      : `${team?.problem_code || 'N/A'}${trackObj ? ` (${trackObj.code})` : ''}`;
-    const memberNamesBlock = membersList
-      .slice(0, 3)
-      .map((m, idx) => `  ${idx + 1}. ${m.full_name || m.name || 'Participant'} (${idx === 0 ? 'Team Leader' : `Member ${idx + 1}`})`)
-      .join('\n');
-
-    const pStatus = derivePaymentStatus(team);
-    const isVerified = pStatus === 'VERIFIED';
-    const subject = isVerified
-      ? `VELTRAXX 2.0 (${team?.team_id || ''}) - Participation Confirmed | Dec 15-16 @ SIET Coimbatore`
-      : `VELTRAXX 2.0 (${team?.team_id || ''}) - Registration & Payment Status Update`;
-
-    const body = [
-      `Dear Team ${team?.team_name || ''} (${team?.team_id || ''}),`,
-      '',
-      isVerified
-        ? `Congratulations! Your team's ₹1,500 registration payment has been verified against institutional bank credit, and your participation in VELTRAXX 2.0 is OFFICIALLY CONFIRMED.`
-        : `Thank you for submitting your registration and payment evidence for VELTRAXX 2.0. Here is your current registration summary:`,
-      '',
-      `--- TEAM & REGISTRATION SUMMARY ---`,
-      `Team ID: ${team?.team_id || ''}`,
-      `Team Name: ${team?.team_name || ''}`,
-      `Registered Members (Strictly 3 - No Substitutions):`,
-      memberNamesBlock,
-      `Selected Problem Statement: ${problemLabel}`,
-      `Verified Payment Amount: ₹1,500 (₹500 × 3 Members)${team?.utr_number ? ` | UTR: ${team.utr_number}` : ''}`,
-      `Payment Status: ${isVerified ? 'VERIFIED / PAID (PARTICIPATION CONFIRMED)' : pStatus === 'REJECTED' ? 'REJECTED' : 'PENDING BANK CREDIT VERIFICATION'}`,
-      '',
-      `--- EVENT SCHEDULE & VENUE ---`,
-      `Event Dates: December 15-16, 2026 (24-Hour Continuous Onsite Hackathon)`,
-      `Venue: ${eventConfig.event?.institution?.name}, ${eventConfig.event?.institution?.campus}`,
-      `Host Department: ${eventConfig.event?.institution?.department}`,
-      '',
-      `--- APPLICABLE EVENT INSTRUCTIONS ---`,
-      `1. All three registered team members must carry valid original institutional Photo ID cards for onsite check-in.`,
-      `2. Strict No-Substitution Policy: Member replacements or substitutions are not allowed.`,
-      `3. Bring your own laptops, chargers, extension cords, and required microcontrollers/FPGAs/hardware kits.`,
-      `4. Hospitality: Food (3 meals) and 2 refreshments are provided during the 24-hour event.`,
-      `5. Final reporting desk details will be shared prior to December 15, 2026.`,
-      '',
-      `Regards,`,
-      `VELTRAXX 2.0 Organizing Committee`,
-      `Department of Electronics Engineering (VLSI Design and Technology)`,
-      `SIET Coimbatore (${eventConfig.contacts?.confirmationSenderEmail || 'vlsireseachlab@siet.ac.in'})`
-    ].join('\n');
-
-    return `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(eventConfig.contacts?.confirmationSenderEmail || 'vlsireseachlab@siet.ac.in')}&to=${encodeURIComponent(leaderEmail)}&cc=${encodeURIComponent(ccEmails)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const handleCopyFormattedEmail = async (team) => {
+    try {
+      await copyFormattedEmailToClipboard(team);
+      setCopiedEmailTeamId(team.team_id);
+      showRefreshToast(`✓ Formatted welcome email copied for ${team.team_id}! Open Gmail Draft and paste (Ctrl+V).`, 4000);
+      setTimeout(() => {
+        setCopiedEmailTeamId((prev) => (prev === team.team_id ? null : prev));
+      }, 2500);
+    } catch (err) {
+      showRefreshToast(err?.message || 'Unable to copy formatted email.', 4000);
+    }
   };
 
   const openInspectRegistration = async (team) => {
@@ -1312,15 +1268,27 @@ export default function TrackerPage() {
                             <span>Inspect Registration</span>
                           </button>
 
+                          {isVerifiedForWelcomeEmail(team) && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyFormattedEmail(team)}
+                              className="px-3.5 py-1.5 bg-[#B6FF00] hover:bg-[#B6FF00]/90 text-[#111116] font-mono text-xs font-black rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] flex items-center gap-1.5 cursor-pointer"
+                              title="Copy rich-formatted welcome email (bold headings, WhatsApp link, spacing) to paste directly into Gmail"
+                            >
+                              {copiedEmailTeamId === team.team_id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                              <span>{copiedEmailTeamId === team.team_id ? 'Copied Rich Email ✓' : 'Copy Formatted Email'}</span>
+                            </button>
+                          )}
+
                           <a
                             href={buildGmailComposeUrl(team)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-3.5 py-1.5 bg-[#111116] hover:bg-black text-[#FFE500] font-mono text-xs font-black rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#FFE500] flex items-center gap-1.5"
-                            title="Open customized Gmail draft from vlsireseachlab@siet.ac.in (To: Leader, CC: 2 Members)"
+                            title="Open Gmail draft from vlsireseachlab@siet.ac.in (To: Leader, CC: 2 Members)"
                           >
                             <Mail className="w-3.5 h-3.5" />
-                            <span>Compose Confirmation Email</span>
+                            <span>{isVerifiedForWelcomeEmail(team) ? 'Open Gmail Draft' : 'Status Gmail Draft'}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         </div>
@@ -1415,6 +1383,17 @@ export default function TrackerPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                        {isVerifiedForWelcomeEmail(targetTeam) && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyFormattedEmail(targetTeam)}
+                            className="px-4 py-2 bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5 cursor-pointer"
+                            title="Copy rich-formatted welcome email to paste into Gmail"
+                          >
+                            {copiedEmailTeamId === targetTeam.team_id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedEmailTeamId === targetTeam.team_id ? 'Copied Rich Email ✓' : 'Copy Formatted Email'}</span>
+                          </button>
+                        )}
                         <a
                           href={buildGmailComposeUrl(targetTeam)}
                           target="_blank"
@@ -1422,7 +1401,7 @@ export default function TrackerPage() {
                           className="px-4 py-2 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5"
                         >
                           <Mail className="w-3.5 h-3.5" />
-                          <span>Compose Confirmation Email</span>
+                          <span>{isVerifiedForWelcomeEmail(targetTeam) ? 'Open Gmail Draft' : 'Status Gmail Draft'}</span>
                         </a>
                         <button
                           type="button"
@@ -1537,6 +1516,16 @@ export default function TrackerPage() {
                         </td>
                         <td className="p-3 text-right">
                           <div className="flex items-center justify-end gap-1.5">
+                            {isVerifiedForWelcomeEmail(team) && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyFormattedEmail(team)}
+                                className="px-2.5 py-1 bg-[#B6FF00] text-[#111116] rounded-lg font-bold border border-[#111116] cursor-pointer"
+                                title="Copy Formatted Email"
+                              >
+                                {copiedEmailTeamId === team.team_id ? 'Copied ✓' : 'Copy Email'}
+                              </button>
+                            )}
                             <a
                               href={buildGmailComposeUrl(team)}
                               target="_blank"
