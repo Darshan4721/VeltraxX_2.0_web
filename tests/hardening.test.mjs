@@ -1213,3 +1213,77 @@ test('14. Admin Delete Permanently (auth, confirm gate, Drive cleanup, count upd
     else process.env.SUPABASE_URL = prevSupaUrl;
   }
 });
+
+test('15. Official VELTRAXX 2.0 welcome email generates ONLY when payment verified, populates dynamic team data, excludes UTR, and formats HTML + Gmail draft cleanly', async () => {
+  const {
+    buildVerifiedWelcomeEmail,
+    buildTeamGmailDraftUrl,
+    OFFICIAL_WHATSAPP_GROUP_URL
+  } = await import('../src/lib/confirmationEmail.js');
+
+  const sampleMembers = [
+    { role: 'member_2', full_name: 'HARSHITHA S', email: 'harshitha@example.com' },
+    { role: 'leader', full_name: 'NISHIETH M T', email: 'nishieth@example.com' },
+    { role: 'member_3', full_name: 'HARINI D', email: 'harini@example.com' }
+  ];
+
+  // 1) Pending & Rejected teams MUST NEVER receive confirmation or WhatsApp invite
+  for (const state of [
+    { is_paid_verified: false, round1_status: 'pending' },
+    { is_paid_verified: false, round1_status: 'rejected' },
+    { is_paid_verified: true, round1_status: 'rejected' }
+  ]) {
+    const blockedTeam = {
+      team_id: 'VTX2-039',
+      team_name: 'RISCONIX',
+      track_id: 'track_02',
+      problem_code: 'VTX-T2-02',
+      utr_number: '998877665544',
+      members: sampleMembers,
+      ...state
+    };
+    assert.equal(buildVerifiedWelcomeEmail(blockedTeam), null);
+    const nonConfirmUrl = buildTeamGmailDraftUrl(blockedTeam);
+    assert.ok(!decodeURIComponent(nonConfirmUrl).includes(OFFICIAL_WHATSAPP_GROUP_URL));
+    assert.ok(!decodeURIComponent(nonConfirmUrl).includes('officially confirmed'));
+  }
+
+  // 2) Verified team generates exact rich welcome email & Gmail compose link (To: Leader, CC: 2 members, zero UTR)
+  const verifiedTeam = {
+    team_id: 'VTX2-039',
+    team_name: 'RISCONIX',
+    track_id: 'track_02',
+    problem_code: 'VTX-T2-02',
+    utr_number: '998877665544',
+    is_paid_verified: true,
+    round1_status: 'shortlisted',
+    members: sampleMembers
+  };
+
+  const payload = buildVerifiedWelcomeEmail(verifiedTeam);
+  assert.ok(payload);
+  assert.equal(payload.subject, 'VELTRAXX 2.0 - Registration Confirmation & Official WhatsApp Group | VTX2-039');
+  assert.equal(payload.leaderEmail, 'nishieth@example.com');
+  assert.equal(payload.ccEmails, 'harshitha@example.com,harini@example.com');
+
+  assert.ok(payload.plainText.includes('Dear Team RISCONIX,'));
+  assert.ok(payload.plainText.includes('Team ID: VTX2-039'));
+  assert.ok(payload.plainText.includes('NISHIETH M T – Team Leader'));
+  assert.ok(payload.plainText.includes('HARSHITHA S'));
+  assert.ok(payload.plainText.includes('HARINI D'));
+  assert.ok(payload.plainText.includes('Selected Problem Statement: VTX-T2-02 – Custom RISC-V (RV32I) Core with Hardware AI/DSP Instruction Extension'));
+  assert.ok(payload.plainText.includes(OFFICIAL_WHATSAPP_GROUP_URL));
+  assert.ok(!payload.plainText.includes('998877665544'));
+  assert.ok(!payload.plainText.includes('--- TEAM & REGISTRATION SUMMARY ---'));
+
+  assert.ok(payload.html.includes('<strong>&#9989; Team Registration Details</strong>'));
+  assert.ok(payload.html.includes('<ol'));
+  assert.ok(payload.html.includes(`href="${OFFICIAL_WHATSAPP_GROUP_URL}"`));
+  assert.ok(!payload.html.includes('998877665544'));
+
+  const decodedUrl = decodeURIComponent(payload.gmailUrl);
+  assert.ok(decodedUrl.includes('authuser=vlsireseachlab@siet.ac.in'));
+  assert.ok(decodedUrl.includes('to=nishieth@example.com'));
+  assert.ok(decodedUrl.includes('cc=harshitha@example.com,harini@example.com'));
+  assert.ok(decodedUrl.includes('su=VELTRAXX 2.0 - Registration Confirmation & Official WhatsApp Group | VTX2-039'));
+});
