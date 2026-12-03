@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, FileCheck2, Download, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { eventConfig } from '../config/eventConfig';
 
 export default function DownloadVault() {
   return (
@@ -64,8 +65,8 @@ export default function DownloadVault() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Document 01 — Official Problem Statements Book */}
           <a
-            href="/downloads/VELTRAXX_2.0_Problem_Statements.pdf"
-            download
+            href={eventConfig.registration?.downloads?.problemBookPdf || '/downloads/VELTRAXX_2.0_Problem_Statements_v2.pdf'}
+            download="VELTRAXX_2.0_Problem_Statements_v2.pdf"
             className="bg-white rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#FFE500] p-7 hover:-translate-y-1.5 hover:shadow-[8px_8px_0px_0px_#FFE500] transition-[transform,box-shadow] duration-200 motion-reduce:transition-none motion-reduce:hover:transform-none group block select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] focus-visible:ring-offset-2"
           >
             <div className="flex items-center justify-between mb-5 gap-2">
@@ -93,8 +94,8 @@ export default function DownloadVault() {
 
           {/* Document 02 — Official Event Rulebook */}
           <a
-            href="/downloads/VELTRAXX_2.0_Rulebook.pdf"
-            download
+            href={eventConfig.registration?.downloads?.rulebookPdf || '/downloads/VELTRAXX_2.0_Rulebook_v2.pdf'}
+            download="VELTRAXX_2.0_Rulebook_v2.pdf"
             className="bg-white rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#FF2E93] p-7 hover:-translate-y-1.5 hover:shadow-[8px_8px_0px_0px_#FF2E93] transition-[transform,box-shadow] duration-200 motion-reduce:transition-none motion-reduce:hover:transform-none group block select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] focus-visible:ring-offset-2"
           >
             <div className="flex items-center justify-between mb-5 gap-2">

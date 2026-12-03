@@ -470,8 +470,8 @@ export default function RegisterPage() {
 
           <div className="space-y-3 mb-6">
             <a
-              href={eventConfig.registration?.downloads?.rulebookPdf || '/downloads/VELTRAXX_2.0_Rulebook.pdf'}
-              download
+              href={eventConfig.registration?.downloads?.rulebookPdf || '/downloads/VELTRAXX_2.0_Rulebook_v2.pdf'}
+              download="VELTRAXX_2.0_Rulebook_v2.pdf"
               className="w-full py-3.5 px-4 bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] flex items-center justify-center gap-2 cursor-pointer h-12"
             >
               <Download className="w-4 h-4" />
@@ -682,8 +682,8 @@ export default function RegisterPage() {
                   {isTrack05Selected ? 'Innovation Theme Code' : 'Challenge Code'} <span className="text-[#FF2E93]">*</span>
                 </label>
                 <a
-                  href="/downloads/VELTRAXX_2.0_Problem_Statements.pdf"
-                  download
+                  href={eventConfig.registration?.downloads?.problemBookPdf || '/downloads/VELTRAXX_2.0_Problem_Statements_v2.pdf'}
+                  download="VELTRAXX_2.0_Problem_Statements_v2.pdf"
                   className="font-mono text-[11px] font-bold text-[#0055FF] hover:underline flex items-center gap-1"
                 >
                   <Download className="w-3 h-3" />

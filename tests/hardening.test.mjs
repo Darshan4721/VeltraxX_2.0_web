@@ -1326,3 +1326,36 @@ test('15. Official VELTRAXX 2.0 welcome email generates ONLY when payment verifi
     assert.ok(t5Payload.html.includes('Reply directly to this confirmation email'));
   }
 });
+
+test('Official PDF downloads use _v2 single-round documents with consistent hashes across aliases', async () => {
+  const { eventConfig } = await import('../src/config/eventConfig.js');
+  const problemHref = eventConfig.registration?.downloads?.problemBookPdf;
+  const rulebookHref = eventConfig.registration?.downloads?.rulebookPdf;
+
+  assert.equal(problemHref, '/downloads/VELTRAXX_2.0_Problem_Statements_v2.pdf');
+  assert.equal(rulebookHref, '/downloads/VELTRAXX_2.0_Rulebook_v2.pdf');
+
+  const downloadsDir = path.resolve('public', 'downloads');
+  const [psV2, psLegacy, rbV2, rbLegacy] = await Promise.all([
+    fs.readFile(path.join(downloadsDir, 'VELTRAXX_2.0_Problem_Statements_v2.pdf')),
+    fs.readFile(path.join(downloadsDir, 'VELTRAXX_2.0_Problem_Statements.pdf')),
+    fs.readFile(path.join(downloadsDir, 'VELTRAXX_2.0_Rulebook_v2.pdf')),
+    fs.readFile(path.join(downloadsDir, 'VELTRAXX_2.0_Rulebook.pdf'))
+  ]);
+
+  const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+  assert.equal(sha(psV2), sha(psLegacy), 'Unversioned problem statements alias must mirror _v2 PDF');
+  assert.equal(sha(rbV2), sha(rbLegacy), 'Unversioned rulebook alias must mirror _v2 PDF');
+
+  const psDoc = await PDFDocument.load(psV2);
+  const rbDoc = await PDFDocument.load(rbV2);
+  assert.equal(psDoc.getPageCount(), 28);
+  assert.equal(rbDoc.getPageCount(), 5);
+
+  const vaultSrc = await fs.readFile(path.resolve('src', 'components', 'DownloadVault.jsx'), 'utf8');
+  const regSrc = await fs.readFile(path.resolve('src', 'pages', 'RegisterPage.jsx'), 'utf8');
+  assert.ok(vaultSrc.includes('VELTRAXX_2.0_Problem_Statements_v2.pdf'));
+  assert.ok(vaultSrc.includes('VELTRAXX_2.0_Rulebook_v2.pdf'));
+  assert.ok(regSrc.includes('VELTRAXX_2.0_Problem_Statements_v2.pdf'));
+  assert.ok(regSrc.includes('VELTRAXX_2.0_Rulebook_v2.pdf'));
+});

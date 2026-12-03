@@ -71,9 +71,9 @@ export const eventConfig = {
     ],
     hospitality: "Food (3 meals) and 2 refreshments are included for all confirmed participants across the 24-hour hackathon.",
     downloads: {
-      problemBookPdf: "/downloads/VELTRAXX_2.0_Problem_Statements.pdf",
+      problemBookPdf: "/downloads/VELTRAXX_2.0_Problem_Statements_v2.pdf",
       pptTemplatePptx: null,
-      rulebookPdf: "/downloads/VELTRAXX_2.0_Rulebook.pdf"
+      rulebookPdf: "/downloads/VELTRAXX_2.0_Rulebook_v2.pdf"
     },
     whatsappGroupUrl: null,
     payeeName: "Darshan (VELTRAXX 2.0)"
