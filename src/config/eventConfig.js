@@ -20,6 +20,8 @@ export const eventConfig = {
       display: "Registration Closes: 12 Dec (11:59 PM IST) · Hackathon: 15-16 Dec 2026",
       registrationClose: "2026-12-12T23:59:59+05:30",
       round1RegistrationClose: "2026-12-12T23:59:59+05:30",
+      track05WriteUpDeadline: "14 December 2026",
+      track05AssignmentDate: "15 December 2026",
       eventStartDate: "2026-12-15T00:00:00+05:30",
       eventEndDate: "2026-12-16T23:59:59+05:30",
       round2StartDate: "2026-12-15T00:00:00+05:30",
@@ -276,49 +278,49 @@ export const eventConfig = {
     },
     {
       id: "track_05",
-      code: "SIH FORMAT",
+      code: "OPEN INNOVATION",
       name: "Open Silicon & Hardware Innovation",
-      domain: "SIH-Style Open Track",
+      domain: "Open Innovation Track",
       accentColor: "#7B2FFF",
       textColor: "#FFFFFF",
       borderColor: "border-[#7B2FFF]",
-      description: "Pitch your own bold hardware or silicon-backed solution to a real-world industrial or societal problem.",
-      targetBranches: "Open to All Engineering Domains (UG, PG & Research Scholars)",
-      badge: "OPEN CHALLENGE",
+      description: "Propose your own original project within one of five open innovation themes, submit a two-page project write-up by 14 December 2026, and receive your final engineering challenge on 15 December 2026.",
+      targetBranches: "Open to All Engineering Disciplines (UG, PG & Research Scholars)",
+      badge: "5 OPEN THEMES",
       problems: [
         {
           code: "VTX-T5-01",
           title: "Open Innovation in Assistive Tech & Neuro-Rehabilitation Hardware",
-          challenge: "Pitch and build any original hardware, embedded, or VLSI-backed assistive device empowering differently-abled individuals (speech-to-sign, smart prosthetics, eye-tracked wheelchair control, or tactile navigation).",
+          challenge: "Propose and build an original hardware, embedded, or VLSI-backed assistive device empowering differently-abled individuals (speech-to-sign, smart prosthetics, eye-tracked wheelchair control, or tactile navigation).",
           tierA: "Working prototype or simulation demonstrating functional assistive feedback loop.",
           tierB: "Engineered hardware device with clinical/ergonomic metrics, low-latency actuation, and edge power optimization."
         },
         {
           code: "VTX-T5-02",
           title: "Open Innovation in Sustainable Tech, Water & Climate Hardware",
-          challenge: "Pitch and build an original sensor-driven, IoT, or custom silicon accelerator system addressing water leakage/contamination, micro-climate forecasting, solar MPPT optimization, or e-waste sorting.",
+          challenge: "Propose and build an original sensor-driven, IoT, or custom silicon accelerator system addressing water leakage/contamination, micro-climate forecasting, solar MPPT optimization, or e-waste sorting.",
           tierA: "Functional sensor ingestion node with calibrated telemetry and local action threshold alerting.",
           tierB: "Multi-sensor closed-loop control system, predictive environmental analytics, and field deployment reliability testing."
         },
         {
           code: "VTX-T5-03",
           title: "Open Innovation in Defense, Aerospace & Secure Communications",
-          challenge: "Pitch and build an original hardware/software system for anti-drone detection, GPS-denied navigation, encrypted tactical comms, or radiation/fault-tolerant electronics.",
+          challenge: "Propose and build an original hardware/software system for anti-drone detection, GPS-denied navigation, encrypted tactical comms, or radiation/fault-tolerant electronics.",
           tierA: "Simulated or breadboard communication prototype demonstrating secure peer-to-peer data transport.",
           tierB: "Ruggedized embedded node with cryptographic authentication, frequency-hopping/mesh resilience, and hardware fault-recovery."
         },
         {
           code: "VTX-T5-04",
           title: "Open Innovation in EDA Automation, Scripting & Verification Tooling",
-          challenge: "Pitch and build a developer tool, Perl/TCL/Python automation script, automated testbench generator, waveform debugger, or linting engine that speeds up the IC/hardware design lifecycle.",
+          challenge: "Propose and build a developer tool, Perl/TCL/Python automation script, automated testbench generator, waveform debugger, or linting engine that speeds up the IC/hardware design lifecycle.",
           tierA: "Automated script or tool capable of parsing Verilog/VHDL code and detecting syntax/latching errors.",
           tierB: "Comprehensive EDA workflow accelerator with automated test vector synthesis, CDC violation checks, or GUI waveform visualization."
         },
         {
           code: "VTX-T5-05",
           title: "Wildcard Disruptive Silicon & Cyber-Physical Systems",
-          challenge: "Have a bold hardware, FPGA, ASIC, robotics, or edge-compute architecture that does not fit into the categories above? Design your prototype architecture and bring it straight to the 24-hour onsite arena.",
-          tierA: "End-to-end architectural proposal with block diagram, component specification, and initial simulation/mockup.",
+          challenge: "Propose an original hardware, FPGA, ASIC, robotics, or edge-compute architecture outside VTX-T5-01 to VTX-T5-04. Submit your two-page project write-up by 14 December 2026 and receive your final engineering challenge on 15 December 2026.",
+          tierA: "Clear architectural block diagram, component specification, and core behavioral simulation or prototype workflow.",
           tierB: "Full hardware/RTL prototype with measured benchmarks, real-world stress test results, and production feasibility roadmap."
         }
       ]
@@ -330,28 +332,28 @@ export const eventConfig = {
       phase: "01",
       dates: "Open Now · Closes 12 Dec 2026 (11:59 PM IST)",
       title: "Unified Squad Registration & ₹1,500 Payment Proof",
-      desc: "Fill details for strictly 3 members across any discipline, select 1 of 25 problem statements, then review rules & pay ₹1,500 (₹500/member) inside the checkout popup to Complete Registration.",
+      desc: "Fill details for strictly 3 members across any eligible discipline, select 1 of 20 predefined challenges (Tracks 01-04) or 5 open innovation themes (Track 05), and submit ₹1,500 (₹500/member) payment proof inside the checkout popup.",
       status: "ACTIVE"
     },
     {
       phase: "02",
-      dates: "Mandatory Before Completion · 5-Min Seat Hold",
-      title: "12-Digit UTR & Receipt Upload",
-      desc: "Temporary 5-minute seat holds prevent overbooking while you scan the QR and upload your UTR and payment screenshot. No permanent unpaid entries are created.",
+      dates: "Daily Bank Verification · Track 05 Write-Up Due 14 Dec 2026",
+      title: "Confirmation Email & Track 05 Project Write-Up",
+      desc: "After bank verification, verified teams receive their confirmation email from vlsireseachlab@siet.ac.in. Teams selecting Track 05 submit their two-page PDF write-up by 14 Dec 2026 using instructions in that email.",
       status: "ACTIVE"
     },
     {
       phase: "03",
-      dates: "Daily Reconciliation · Max 60 Teams",
-      title: "Bank Credit Verification & Gmail Confirmation",
-      desc: "Organizing committee verifies each UTR against institutional bank credit and emails official confirmation manually from vlsireseachlab@siet.ac.in.",
-      status: "ACTIVE"
+      dates: "15 Dec 2026 · Track 05 Assignment & Prep Check",
+      title: "Pre-Event Prep & Track 05 Final Challenge Assignment",
+      desc: "Install toolchains, plan your architecture, and pack permitted boards, sensors, and laptops. Track 05 teams receive their project-specific final engineering challenge on 15 December 2026.",
+      status: "UPCOMING"
     },
     {
       phase: "04",
       dates: "15 Dec to 16 Dec 2026",
       title: "24-Hour Offline Hackathon @ SIET Coimbatore",
-      desc: "Build your prototype onsite at SIET Coimbatore with 3 meals and 2 refreshments provided. Compete for the Winner Cash Prize (to be revealed later), VLSI internship opportunity from a reputed company, and certificates for all participants.",
+      desc: "Build your competition solution onsite during the 24-hour sprint at SIET Coimbatore with 3 meals and 2 refreshments provided. Compete for the Winner Cash Prize (to be revealed later), VLSI internship opportunity from a reputed company, and certificates for all participants.",
       status: "UPCOMING"
     }
   ],

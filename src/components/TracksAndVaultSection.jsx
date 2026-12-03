@@ -1,21 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { eventConfig } from '../config/eventConfig';
-import { 
-  Cpu, 
-  Layers, 
-  Sparkles, 
-  Radio, 
-  Compass, 
-  Download, 
-  ArrowRight, 
-  ChevronDown, 
-  ChevronUp, 
-  FileText, 
-  ShieldCheck, 
-  BookOpen,
-  CheckCircle2,
-  ExternalLink
+import {
+  Cpu,
+  Layers,
+  Sparkles,
+  Radio,
+  Compass,
+  ArrowRight,
+  ChevronDown,
+  ChevronUp,
+  Info
 } from 'lucide-react';
 
 export default function TracksAndVaultSection() {
@@ -24,80 +19,73 @@ export default function TracksAndVaultSection() {
   const [hoveredTrackId, setHoveredTrackId] = useState(null);
 
   const toggleTrack = (id) => {
-    setExpandedTrackId(prev => (prev === id ? null : id));
+    setExpandedTrackId((prev) => (prev === id ? null : id));
   };
 
   const trackMeta = {
-    "track_01": {
+    track_01: {
       icon: Cpu,
-      accent: "#FFE500",
-      tagBg: "bg-[#FFE500]",
-      tagText: "text-[#111116]",
-      shadow: "shadow-[8px_8px_0px_0px_#FFE500]",
-      hoverShadow: "hover:shadow-[12px_12px_0px_0px_#FFE500]",
-      branches: "ECE · EEE · VLSI · Microelectronics",
-      badge: "CORE SILICON",
-      hoverBtnBg: "hover:bg-[#FFE500] hover:text-[#111116]"
+      accent: '#FFE500',
+      tagBg: 'bg-[#FFE500]',
+      tagText: 'text-[#111116]',
+      shadow: 'shadow-[8px_8px_0px_0px_#FFE500]',
+      hoverShadow: 'hover:shadow-[12px_12px_0px_0px_#FFE500]',
+      badge: 'CORE SILICON',
+      hoverBtnBg: 'hover:bg-[#FFE500] hover:text-[#111116]'
     },
-    "track_02": {
+    track_02: {
       icon: Layers,
-      accent: "#00E5FF",
-      tagBg: "bg-[#00E5FF]",
-      tagText: "text-[#111116]",
-      shadow: "shadow-[8px_8px_0px_0px_#00E5FF]",
-      hoverShadow: "hover:shadow-[12px_12px_0px_0px_#00E5FF]",
-      branches: "ECE · EIE · Embedded Systems · Mechatronics",
-      badge: "RECONFIGURABLE",
-      hoverBtnBg: "hover:bg-[#00E5FF] hover:text-[#111116]"
+      accent: '#00E5FF',
+      tagBg: 'bg-[#00E5FF]',
+      tagText: 'text-[#111116]',
+      shadow: 'shadow-[8px_8px_0px_0px_#00E5FF]',
+      hoverShadow: 'hover:shadow-[12px_12px_0px_0px_#00E5FF]',
+      badge: 'RECONFIGURABLE',
+      hoverBtnBg: 'hover:bg-[#00E5FF] hover:text-[#111116]'
     },
-    "track_03": {
+    track_03: {
       icon: Sparkles,
-      accent: "#FF2E93",
-      tagBg: "bg-[#FF2E93]",
-      tagText: "text-white",
-      shadow: "shadow-[8px_8px_0px_0px_#FF2E93]",
-      hoverShadow: "hover:shadow-[12px_12px_0px_0px_#FF2E93]",
-      branches: "CSE · AI & Data Science · IT · Robotics",
-      badge: "TINYML & CV",
-      hoverBtnBg: "hover:bg-[#FF2E93] hover:text-white"
+      accent: '#FF2E93',
+      tagBg: 'bg-[#FF2E93]',
+      tagText: 'text-white',
+      shadow: 'shadow-[8px_8px_0px_0px_#FF2E93]',
+      hoverShadow: 'hover:shadow-[12px_12px_0px_0px_#FF2E93]',
+      badge: 'TINYML & CV',
+      hoverBtnBg: 'hover:bg-[#FF2E93] hover:text-white'
     },
-    "track_04": {
+    track_04: {
       icon: Radio,
-      accent: "#B6FF00",
-      tagBg: "bg-[#B6FF00]",
-      tagText: "text-[#111116]",
-      shadow: "shadow-[8px_8px_0px_0px_#B6FF00]",
-      hoverShadow: "hover:shadow-[12px_12px_0px_0px_#B6FF00]",
-      branches: "EEE · ECE · Mech · IoT · Bio-Medical",
-      badge: "CYBER-PHYSICAL",
-      hoverBtnBg: "hover:bg-[#B6FF00] hover:text-[#111116]"
+      accent: '#B6FF00',
+      tagBg: 'bg-[#B6FF00]',
+      tagText: 'text-[#111116]',
+      shadow: 'shadow-[8px_8px_0px_0px_#B6FF00]',
+      hoverShadow: 'hover:shadow-[12px_12px_0px_0px_#B6FF00]',
+      badge: 'CYBER-PHYSICAL',
+      hoverBtnBg: 'hover:bg-[#B6FF00] hover:text-[#111116]'
     },
-    "track_05": {
+    track_05: {
       icon: Compass,
-      accent: "#7B2FFF",
-      tagBg: "bg-[#7B2FFF]",
-      tagText: "text-white",
-      shadow: "shadow-[8px_8px_0px_0px_#7B2FFF]",
-      hoverShadow: "hover:shadow-[12px_12px_0px_0px_#7B2FFF]",
-      branches: "All Engineering Branches (Multidisciplinary)",
-      badge: "OPEN CHALLENGE",
-      hoverBtnBg: "hover:bg-[#7B2FFF] hover:text-white"
+      accent: '#7B2FFF',
+      tagBg: 'bg-[#7B2FFF]',
+      tagText: 'text-white',
+      shadow: 'shadow-[8px_8px_0px_0px_#7B2FFF]',
+      hoverShadow: 'hover:shadow-[12px_12px_0px_0px_#7B2FFF]',
+      badge: '5 OPEN THEMES',
+      hoverBtnBg: 'hover:bg-[#7B2FFF] hover:text-white'
     }
   };
 
   return (
     <section id="tracks" className="py-24 bg-[#FBFBFB] text-[#111116] relative overflow-hidden border-b-3 border-[#111116]">
-      {/* Background Architectural Grid */}
       <div className="absolute inset-0 opacity-15 bg-tech-grid pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#111116] text-[#FFE500] font-mono text-xs font-bold uppercase tracking-widest mb-4 border border-[#FFE500]/40 shadow-[2px_2px_0px_0px_#FFE500]">
               <span className="w-2 h-2 rounded-full bg-[#B6FF00] animate-pulse-live" />
-              <span>CHAPTER 02 // 5 DOMAINS · 25 PROBLEM STATEMENTS</span>
+              <span>CHAPTER 02 // 5 TECHNICAL TRACKS · 20 PREDEFINED CHALLENGES · 5 OPEN INNOVATION THEMES</span>
             </div>
 
             <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#111116] leading-tight">
@@ -105,7 +93,7 @@ export default function TracksAndVaultSection() {
             </h2>
 
             <p className="text-base sm:text-lg text-[#111116]/80 mt-4 leading-relaxed font-normal">
-              Select one of the 5 industrial domains below. Each track features 5 curated problem statements engineered for our direct 24-hour onsite sprint on December 15-16, 2026.
+              Each track is a technical domain containing 5 selectable options. During registration, select <strong>exactly one</strong> predefined challenge (Tracks 01-04) or one open innovation theme (Track 05).
             </p>
           </div>
 
@@ -117,48 +105,80 @@ export default function TracksAndVaultSection() {
           </div>
         </div>
 
+        {/* Track vs Challenge Clarification Strip */}
+        <div className="mb-12 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white border-2 border-[#111116] rounded-2xl p-4 shadow-[4px_4px_0px_0px_#111116]">
+            <div className="font-mono text-[11px] font-black uppercase text-[#0055FF] mb-1">
+              TRACK VS. CHALLENGE
+            </div>
+            <p className="text-xs sm:text-sm text-[#111116]/85 font-medium leading-relaxed">
+              A <strong>track</strong> is a technical domain. Inside every track are 5 specific challenges or themes. Your team locks <strong>one code</strong> during registration.
+            </p>
+          </div>
+
+          <div className="bg-white border-2 border-[#111116] rounded-2xl p-4 shadow-[4px_4px_0px_0px_#FFE500]">
+            <div className="font-mono text-[11px] font-black uppercase text-[#111116] mb-1">
+              TRACKS 01-04 · 20 PREDEFINED CHALLENGES
+            </div>
+            <p className="text-xs sm:text-sm text-[#111116]/85 font-medium leading-relaxed">
+              Fixed engineering problems (`VTX-T1-01` to `VTX-T4-05`). Study the specification, prepare software/components, and build your solution onsite on Dec 15-16.
+            </p>
+          </div>
+
+          <div className="bg-white border-2 border-[#111116] rounded-2xl p-4 shadow-[4px_4px_0px_0px_#7B2FFF]">
+            <div className="font-mono text-[11px] font-black uppercase text-[#7B2FFF] mb-1">
+              TRACK 05 · 5 OPEN INNOVATION THEMES
+            </div>
+            <p className="text-xs sm:text-sm text-[#111116]/85 font-medium leading-relaxed">
+              Propose your own project within `VTX-T5-01` to `VTX-T5-05`. Teams submit a two-page write-up by <strong>14 Dec 2026</strong> and receive their final challenge on <strong>15 Dec 2026</strong>.
+            </p>
+          </div>
+        </div>
+
         {/* 5 Track Bento Grid (3 Top, 2 Wide Bottom) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 mb-20">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 mb-6 items-start">
           {tracks.map((track, idx) => {
-            const meta = trackMeta[track.id] || trackMeta["track_01"];
+            const meta = trackMeta[track.id] || trackMeta.track_01;
             const Icon = meta.icon;
+            const isTrack05 = track.id === 'track_05';
             const isExpanded = expandedTrackId === track.id;
             const isHovered = hoveredTrackId === track.id;
-            // 3-col on row 1 (4 cols each), 2-col on row 2 (6 cols each)
-            const colSpan = idx < 3 ? "lg:col-span-4" : "lg:col-span-6";
+            const colSpan = idx < 3 ? 'lg:col-span-4' : 'lg:col-span-6';
+            const countLabel = isTrack05 ? '5 Open Themes' : '5 Predefined Challenges';
+            const expandLabel = isTrack05
+              ? (isExpanded ? 'Hide Innovation Themes' : 'View 5 Innovation Themes')
+              : (isExpanded ? 'Hide Challenges' : 'View 5 Challenges');
 
             return (
               <div
                 key={track.id}
                 onMouseEnter={() => setHoveredTrackId(track.id)}
                 onMouseLeave={() => setHoveredTrackId(null)}
-                className={`bg-white rounded-3xl border-3 border-[#111116] p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 ${
+                className={`bg-white rounded-3xl border-3 border-[#111116] p-6 sm:p-7 flex flex-col justify-between transition-[transform,box-shadow] duration-200 motion-reduce:transition-none motion-reduce:hover:transform-none ${
                   isHovered ? meta.hoverShadow : meta.shadow
-                } hover:-translate-y-1.5 hover:-translate-x-1 ${colSpan} relative`}
+                } hover:-translate-y-1 hover:-translate-x-0.5 ${colSpan} relative`}
               >
                 <div>
-                  {/* Track Header Badges (Wrapping Flex Row with Zero Overlap) */}
+                  {/* Track Header Badges */}
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-2.5 py-1 rounded-lg font-mono text-xs font-black uppercase border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] ${meta.tagBg} ${meta.tagText} whitespace-nowrap`}>
-                        {track.code}
+                        Track 0{idx + 1} · {track.code}
                       </span>
-                      {meta.badge && (
-                        <span className="font-mono text-[10px] font-black uppercase tracking-wider bg-[#111116] text-[#FFE500] px-2.5 py-1 rounded-md border border-[#111116] whitespace-nowrap">
-                          {meta.badge}
-                        </span>
-                      )}
+                      <span className="font-mono text-[10px] font-black uppercase tracking-wider bg-[#111116] text-[#FFE500] px-2.5 py-1 rounded-md border border-[#111116] whitespace-nowrap">
+                        {track.badge || meta.badge}
+                      </span>
                     </div>
-                    <span className="font-mono text-xs font-black text-[#111116] bg-[#F4F4F6] px-2.5 py-1 rounded-md border border-[#111116]/20 whitespace-nowrap">
-                      5 Statements
+                    <span className="font-mono text-[11px] font-black text-[#111116] bg-[#F4F4F6] px-2.5 py-1 rounded-md border border-[#111116]/20 whitespace-nowrap">
+                      {countLabel}
                     </span>
                   </div>
 
                   {/* Icon & Title Row */}
-                  <div className="flex items-start gap-3.5 mb-4">
-                    <div 
+                  <div className="flex items-start gap-3.5 mb-3">
+                    <div
                       style={{ backgroundColor: meta.accent }}
-                      className={`w-13 h-13 rounded-2xl ${meta.tagText} flex items-center justify-center shrink-0 border-2 border-[#111116] shadow-[3px_3px_0px_0px_#111116]`}
+                      className={`w-12 h-12 rounded-2xl ${meta.tagText} flex items-center justify-center shrink-0 border-2 border-[#111116] shadow-[3px_3px_0px_0px_#111116]`}
                     >
                       <Icon className="w-6 h-6" />
                     </div>
@@ -173,40 +193,71 @@ export default function TracksAndVaultSection() {
                   </div>
 
                   {/* Track Description */}
-                  <p className="text-xs sm:text-sm text-[#111116]/85 font-medium leading-relaxed mb-5">
+                  <p className="text-xs sm:text-sm text-[#111116]/85 font-medium leading-relaxed mb-4">
                     {track.description}
                   </p>
 
-                  {/* Target Disciplines Specification Box */}
-                  <div className="mb-5 p-3.5 rounded-2xl bg-[#FAF8F5] border-2 border-[#111116]/20 flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between font-mono text-[11px] font-black uppercase text-[#6B6B78]">
-                      <span>Target Disciplines</span>
-                      <span className="text-[#111116] font-bold">Open to All Years</span>
+                  {/* Track 05 concise workflow note */}
+                  {isTrack05 && (
+                    <div className="mb-4 p-3 rounded-xl bg-[#7B2FFF]/10 border-2 border-[#7B2FFF] text-xs text-[#111116] flex items-start gap-2">
+                      <Info className="w-4 h-4 text-[#7B2FFF] shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Open Innovation Requirement:</strong> Two-page write-up due <strong>14 Dec 2026</strong>; final challenge assigned on <strong>15 Dec 2026</strong> (instructions shared in confirmation email).
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Quick Scannable Challenge/Theme Directory (Discoverable without downloading PDF) */}
+                  <div className="mb-4 p-3.5 rounded-2xl bg-[#FAF8F5] border-2 border-[#111116]/15 space-y-2">
+                    <div className="font-mono text-[10px] font-black uppercase tracking-wider text-[#6B6B78] flex items-center justify-between">
+                      <span>{isTrack05 ? '5 Selectable Innovation Themes' : '5 Selectable Challenge Codes'}</span>
+                      <span className="text-[#0055FF]">No PDF needed to preview</span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {track.problems?.map((prob) => (
+                        <li key={prob.code} className="flex items-start gap-2 text-xs leading-snug">
+                          <span className="font-mono text-[10px] font-black text-[#111116] bg-white px-1.5 py-0.5 rounded border border-[#111116]/30 shrink-0 mt-0.5">
+                            {prob.code}
+                          </span>
+                          <span className="font-semibold text-[#111116]/90">{prob.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Target Disciplines Specification Box (Synced with eventConfig.js) */}
+                  <div className="mb-4 p-3 rounded-xl bg-[#F4F4F6] border border-[#111116]/20 flex flex-col gap-1">
+                    <div className="flex items-center justify-between font-mono text-[10px] font-black uppercase text-[#6B6B78]">
+                      <span>Recommended Disciplines</span>
+                      <span className="text-[#111116] font-bold">All Eligible Depts Welcome</span>
                     </div>
                     <div className="font-mono text-xs font-black text-[#111116] flex items-center gap-2 flex-wrap">
                       <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: meta.accent }} />
-                      <span>{meta.branches}</span>
+                      <span>{track.targetBranches}</span>
                     </div>
                   </div>
 
-                  {/* Collapsible Problems List */}
+                  {/* Expanded Full Challenge / Theme Specifications */}
                   {isExpanded && (
-                    <div className="mt-5 pt-4 border-t-2 border-[#111116] space-y-3 animate-in fade-in duration-200">
+                    <div
+                      id={`track-panel-${track.id}`}
+                      className="mt-4 pt-4 border-t-2 border-[#111116] space-y-3 animate-in fade-in duration-200 motion-reduce:animate-none"
+                    >
                       <div className="font-mono text-xs font-black text-[#111116] uppercase tracking-wider flex items-center justify-between">
-                        <span>Problem Statements ({track.code}):</span>
+                        <span>{isTrack05 ? 'Theme Scope & Evaluation Details:' : `Challenge Details (${track.code}):`}</span>
                         <span className="text-[10px] text-[#0055FF] font-bold">24H Onsite Sprint Spec</span>
                       </div>
                       {track.problems?.map((prob) => (
-                        <div 
-                          key={prob.code} 
+                        <div
+                          key={prob.code}
                           className="p-3.5 bg-[#F4F4F6] rounded-xl border-2 border-[#111116] text-left hover:bg-white transition-colors shadow-xs space-y-2"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="font-mono text-xs font-black text-[#0055FF] bg-white px-2 py-0.5 rounded border border-[#111116]/20">
                               {prob.code}
                             </span>
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#111116] text-[#FFE500] font-black uppercase">
-                              Industrial Spec
+                              {isTrack05 ? 'Open Theme' : 'Predefined Challenge'}
                             </span>
                           </div>
                           <div className="font-black text-xs text-[#111116] leading-snug">
@@ -238,19 +289,21 @@ export default function TracksAndVaultSection() {
                 </div>
 
                 {/* Bottom Toggle & Pick Track Buttons */}
-                <div className="mt-6 pt-4 border-t-2 border-[#111116]/15 flex items-center justify-between gap-3">
+                <div className="mt-5 pt-4 border-t-2 border-[#111116]/15 flex items-center justify-between gap-3">
                   <button
+                    type="button"
                     onClick={() => toggleTrack(track.id)}
-                    className="font-mono text-xs font-black text-[#111116] hover:text-[#0055FF] flex items-center gap-1.5 py-1 focus:outline-none cursor-pointer"
                     aria-expanded={isExpanded}
+                    aria-controls={`track-panel-${track.id}`}
+                    className="font-mono text-xs font-black text-[#111116] hover:text-[#0055FF] flex items-center gap-1.5 py-2 px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0055FF] cursor-pointer"
                   >
-                    <span>{isExpanded ? "Hide Statements" : "View 5 Statements"}</span>
+                    <span>{expandLabel}</span>
                     {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
 
                   <Link
                     to={`/register?track=${track.id}`}
-                    className={`font-mono text-xs font-black bg-[#111116] text-[#FFE500] ${meta.hoverBtnBg} px-4 py-2 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all flex items-center gap-1.5 shrink-0`}
+                    className={`font-mono text-xs font-black bg-[#111116] text-[#FFE500] ${meta.hoverBtnBg} px-4 py-2 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-[transform,background-color] duration-150 motion-reduce:transition-none flex items-center gap-1.5 shrink-0`}
                   >
                     <span>Pick Track</span>
                     <ArrowRight className="w-3.5 h-3.5" />

@@ -1286,4 +1286,43 @@ test('15. Official VELTRAXX 2.0 welcome email generates ONLY when payment verifi
   assert.ok(decodedUrl.includes('to=nishieth@example.com'));
   assert.ok(decodedUrl.includes('cc=harshitha@example.com,harini@example.com'));
   assert.ok(decodedUrl.includes('su=VELTRAXX 2.0 - Registration Confirmation & Official WhatsApp Group | VTX2-039'));
+  assert.ok(!payload.plainText.includes('IMPORTANT – TRACK 05 PROJECT WRITE-UP SUBMISSION'));
+  assert.ok(!payload.html.includes('IMPORTANT &ndash; TRACK 05 PROJECT WRITE-UP SUBMISSION'));
+
+  // 3) All five Track 05 codes conditionally include the formatted Track 05 write-up instructions inside the same welcome email
+  for (const t5Code of ['VTX-T5-01', 'VTX-T5-02', 'VTX-T5-03', 'VTX-T5-04', 'VTX-T5-05']) {
+    const blockedT5 = {
+      team_id: 'VTX2-055',
+      team_name: 'OPEN SILICON',
+      track_id: 'track_05',
+      problem_code: t5Code,
+      is_paid_verified: false,
+      round1_status: 'pending',
+      members: sampleMembers
+    };
+    assert.equal(buildVerifiedWelcomeEmail(blockedT5), null);
+
+    const t5Payload = buildVerifiedWelcomeEmail({
+      ...blockedT5,
+      is_paid_verified: true,
+      round1_status: 'shortlisted'
+    });
+    assert.ok(t5Payload);
+    assert.equal(t5Payload.isTrack05, true);
+    assert.ok(t5Payload.plainText.includes(`Selected Innovation Theme: ${t5Code}`));
+    assert.ok(t5Payload.plainText.includes('IMPORTANT – TRACK 05 PROJECT WRITE-UP SUBMISSION'));
+    assert.ok(t5Payload.plainText.includes('14 December 2026'));
+    assert.ok(t5Payload.plainText.includes('15 December 2026'));
+    assert.ok(!t5Payload.plainText.includes('**'));
+    assert.ok(!t5Payload.plainText.includes('---'));
+
+    // Placement: AFTER WhatsApp group link and BEFORE Event Details
+    const waIdx = t5Payload.html.indexOf(OFFICIAL_WHATSAPP_GROUP_URL);
+    const t5Idx = t5Payload.html.indexOf('IMPORTANT &ndash; TRACK 05 PROJECT WRITE-UP SUBMISSION');
+    const eventIdx = t5Payload.html.indexOf('Event Details');
+    assert.ok(waIdx !== -1 && t5Idx > waIdx && eventIdx > t5Idx, `Track 05 HTML section must sit between WhatsApp invite and Event Details for ${t5Code}`);
+    assert.ok(t5Payload.html.includes('Page 1 &ndash; Project Information'));
+    assert.ok(t5Payload.html.includes('Page 2 &ndash; Technical Project Write-Up'));
+    assert.ok(t5Payload.html.includes('Reply directly to this confirmation email'));
+  }
 });

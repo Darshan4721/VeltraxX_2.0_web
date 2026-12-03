@@ -85,16 +85,18 @@ function buildPublicBodyHtml(route, data) {
     <h2>Event Highlights &amp; Registration Rules</h2>
     <ul>
       <li><strong>Dates &amp; Venue:</strong> December 15-16, 2026 (24 Hours Continuous Onsite) at SIET Coimbatore, Tamil Nadu.</li>
-      <li><strong>Format:</strong> Direct single-round onsite hackathon with no preliminary PPT round or online shortlisting.</li>
+      <li><strong>Format:</strong> Direct single-round 24-hour onsite hackathon with zero preliminary screening competitions.</li>
+      <li><strong>Structure:</strong> 5 Technical Tracks comprising 20 Predefined Challenges (Tracks 01-04) and 5 Open Innovation Themes (Track 05). Teams selecting Track 05 submit a two-page write-up by December 14, 2026 (details sent via confirmation email) and receive their final challenge on December 15, 2026.</li>
       <li><strong>Team Size &amp; Fee:</strong> Strictly 3 members per team, INR 500 per member (INR 1,500 total per team), capped at 60 teams (180 participants).</li>
       <li><strong>Registration Deadline:</strong> December 12, 2026 (11:59 PM IST).</li>
+      <li><strong>Pre-Event Preparation:</strong> Teams may study their challenge, plan architecture, install tools, and bring commercial dev boards and components; actual competition solutions are developed onsite.</li>
       <li><strong>Fair Division Evaluation:</strong> Tier A (1st and 2nd Year Junior UG) and Tier B (Senior UG, PG and Research Scholars) evaluated separately.</li>
       <li><strong>Hospitality &amp; Rewards:</strong> 3 meals and 2 refreshments included; Winner Cash Prize (TBA), Reputed Company VLSI Internship Opportunity, and Official Certificates to all participants.</li>
     </ul>
     <p><a href="/register">Register Your 3-Member Squad for VELTRAXX 2.0</a> | <a href="/about">Explore SIET EE-VDT Department Legacy</a></p>
   </section>
   <section>
-    <h2>Five Technical Tracks &amp; 25 Problem Statements</h2>
+    <h2>5 Technical Tracks · 20 Predefined Challenges · 5 Open Innovation Themes</h2>
     ${tracksHtml}
   </section>
   <section>
@@ -116,7 +118,7 @@ ${footer}`;
       <li>Strictly 3 members per team (1 Team Leader + 2 Team Members) across any engineering or academic discipline.</li>
       <li>Fee: INR 1,500 per team (INR 500 per participant), including 3 meals and 2 refreshments during the Dec 15-16, 2026 hackathon.</li>
       <li>Maximum arena capacity: 60 teams. Registration closes December 12, 2026 at 11:59 PM IST.</li>
-      <li>Select 1 of 25 problem statements across 5 VLSI, FPGA, Edge AI, Cyber-Physical IoT, and Open Hardware tracks.</li>
+      <li>Select 1 of 20 predefined challenges (Tracks 01-04) or 5 open innovation themes (Track 05). Track 05 teams submit a two-page write-up by Dec 14 and receive their final challenge on Dec 15.</li>
       <li>Complete registration inside the checkout popup by submitting your 12-digit UPI transaction reference (UTR) and payment screenshot.</li>
     </ul>
     <p><a href="/">Back to VELTRAXX 2.0 Event Overview</a> | <a href="/privacy-policy">Read Privacy Policy</a></p>

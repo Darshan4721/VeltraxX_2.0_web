@@ -23,11 +23,11 @@ export default function SubmitPptPage() {
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-black text-[#111116] tracking-tight leading-tight">
-            Preliminary PPT Submissions Are Discontinued
+            Single-Round Onsite Registration Only
           </h1>
 
           <p className="text-sm sm:text-base text-[#111116]/80 font-medium leading-relaxed">
-            VELTRAXX 2.0 has transitioned into a <strong>direct single-round, 24-hour onsite hackathon</strong> at SIET Coimbatore on <strong>December 15-16, 2026</strong>. There is no online preliminary round, PPT deck upload, or online shortlisting.
+            VELTRAXX 2.0 operates strictly as a <strong>direct single-round, 24-hour onsite hackathon</strong> at SIET Coimbatore on <strong>December 15-16, 2026</strong>. There is no preliminary online competition or deck upload portal here; teams selecting Track 05 (Open Innovation) submit their required two-page PDF write-up by replying to their confirmation email by December 14.
           </p>
 
           <div className="bg-[#FAF8F5] border-2 border-[#111116] rounded-2xl p-5 space-y-2.5 font-mono text-xs text-[#111116]">

@@ -28,7 +28,7 @@ export default function ClosingCta() {
         </h2>
 
         <p className="text-base sm:text-lg md:text-xl text-white/75 max-w-2xl mx-auto mb-10 leading-relaxed font-medium">
-          Form your squad of <span className="text-white font-bold underline decoration-[#FFE500]">strictly 3 members</span> (₹500 per member · ₹1,500 per team), pick your problem statement across 5 tracks, and verify your seat before the 60-team cap fills.
+          Form your squad of <span className="text-white font-bold underline decoration-[#FFE500]">strictly 3 members</span> (₹500 per member · ₹1,500 per team), pick 1 of 20 predefined challenges or 5 Track 05 open themes, and verify your seat before the 60-team cap fills.
         </p>
 
         {/* 4-Step Flow Badges */}

@@ -81,7 +81,7 @@ export default function RulesBento() {
             <div className="pt-4 border-t-2 border-[#111116]/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-xs font-bold text-[#111116] pop-footer">
               <span>SINGLE-ROUND DIRECT ENTRY</span>
               <span className="bg-[#111116] px-2.5 py-0.5 rounded text-[11px] text-[#FFE500] font-black">
-                NO PPT SCREENING
+                NO PRELIMINARY ROUND
               </span>
             </div>
 
@@ -150,25 +150,25 @@ export default function RulesBento() {
               </div>
 
               <h3 className="text-2xl sm:text-3xl font-black tracking-tight mb-3 text-white pop-title">
-                Live Engineering &amp; Original Work
+                Permitted Prep vs. Onsite Work
               </h3>
               
-              <p className="text-sm sm:text-base text-white/90 leading-relaxed mb-6 font-normal pop-body">
-                Teams design, code, wire, and benchmark their solution onsite at SIET Coimbatore during December 15-16, 2026 under continuous mentor and jury observation.
+              <p className="text-sm sm:text-base text-white/90 leading-relaxed mb-4 font-normal pop-body">
+                Prepare before arriving by studying your challenge, planning your architecture, testing software/tools, and procuring standard dev boards, sensors, and permitted datasets. Develop your actual competition solution onsite on December 15-16.
               </p>
 
               <div className="p-3.5 rounded-xl bg-black/35 border border-white/20 font-mono text-xs space-y-2 mb-4 pop-body">
                 <div className="flex items-start gap-2">
                   <span className="text-[#FFE500] font-bold text-sm shrink-0">⚡</span>
                   <div className="leading-snug">
-                    <span className="text-[#FFE500] font-black uppercase tracking-wider">Zero Pre-Built Projects: </span>
+                    <span className="text-[#FFE500] font-black uppercase tracking-wider">Original Onsite Build: </span>
                     <span className="text-white/95 font-sans font-normal">
-                      All code commits, circuit assemblies, and working demos are verified onsite by faculty and industry evaluators.
+                      Previously completed projects or undisclosed pre-built competition solutions are prohibited. Commercial dev boards &amp; standard components are permitted. Track 05 write-up declarations (due 14 Dec) establish your starting point, not permission to submit finished prior work.
                     </span>
                   </div>
                 </div>
                 <div className="pt-2 border-t border-white/10 text-[#00E5FF] text-[11px] font-bold">
-                  ℹ️ Reporting schedule &amp; judging guidelines shared with confirmed teams.
+                  Track 05 final challenges assigned Dec 15 · Confirmations via vlsireseachlab@siet.ac.in
                 </div>
               </div>
             </div>

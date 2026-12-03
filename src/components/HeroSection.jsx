@@ -104,7 +104,7 @@ export default function HeroSection() {
 
             {/* Thesis Statement Subtext */}
             <p className="text-base sm:text-lg md:text-xl text-[#111116]/85 font-medium leading-relaxed max-w-2xl mb-4 sm:mb-5">
-              Direct single-round <strong className="text-[#111116] underline decoration-[#B6FF00] decoration-4">24-hour onsite hackathon</strong> at SIET Coimbatore on Dec 15-16, 2026. Register your 3-member team, complete ₹1,500 fee verification, and engineer live across 5 hardware &amp; software tracks.
+              Direct single-round <strong className="text-[#111116] underline decoration-[#B6FF00] decoration-4">24-hour onsite hackathon</strong> at SIET Coimbatore on Dec 15-16, 2026. Pick 1 of 20 predefined challenges or 5 open innovation themes, complete ₹1,500 verification, and build live.
             </p>
 
             {/* 4 Bold High-Impact Vitals Bar (Restored Vivid Palette) */}
