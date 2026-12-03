@@ -15,6 +15,12 @@ export function isVerifiedForWelcomeEmail(team) {
   return deriveTeamPaymentStatus(team) === 'VERIFIED';
 }
 
+export function isTrack05Team(team) {
+  const trackId = String(team?.track_id || '').trim().toLowerCase();
+  const code = String(team?.problem_code || '').trim().toUpperCase();
+  return trackId === 'track_05' || code.startsWith('VTX-T5');
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -40,12 +46,107 @@ function resolveMemberName(member, fallback) {
 }
 
 function resolveProblemDetails(team) {
-  const trackObj = eventConfig.tracks?.find((t) => t.id === team?.track_id);
-  const problemObj = trackObj?.problems?.find((p) => p.code === team?.problem_code);
+  const tracks = eventConfig.tracks || [];
+  let trackObj = tracks.find((t) => t.id === team?.track_id);
+  let problemObj = trackObj?.problems?.find((p) => p.code === team?.problem_code);
+  if (!problemObj && team?.problem_code) {
+    for (const candidateTrack of tracks) {
+      const match = candidateTrack.problems?.find((p) => p.code === team.problem_code);
+      if (match) {
+        trackObj = candidateTrack;
+        problemObj = match;
+        break;
+      }
+    }
+  }
   const code = String(problemObj?.code || team?.problem_code || 'N/A').trim();
   const title = String(problemObj?.title || '').trim();
   const label = title ? `${code} – ${title}` : code;
   return { code, title, label };
+}
+
+function buildTrack05PlainLines() {
+  return [
+    '',
+    '📄 IMPORTANT – TRACK 05 PROJECT WRITE-UP SUBMISSION',
+    'As your team has selected Track 05 – Open Silicon & Hardware Innovation, you are required to submit a two-page project write-up by 14 December 2026.',
+    'This submission will help the organizing committee understand your proposed project and prepare the final challenge that your team will work on during VELTRAXX 2.0.',
+    'Your final challenge will be assigned on 15 December 2026.',
+    '',
+    'Required Write-Up Format',
+    'Page 1 – Project Information',
+    '• Project contributors and their respective contributions.',
+    '• Faculty mentor or supervising professor, if applicable.',
+    '• Current project development status: Idea stage / Under development / Prototype developed / Completed.',
+    '• Details of any publication associated with the project, if applicable, including publication or submission status.',
+    '• Total duration spent developing the project so far. For a new project, mention that development has not yet started.',
+    '• Mention Not Applicable wherever appropriate.',
+    '• Do not repeat your Team ID, Team Name or other registration information already available in this confirmation email.',
+    '',
+    'Page 2 – Technical Project Write-Up',
+    '• Problem being addressed.',
+    '• Proposed solution and technical approach.',
+    '• System architecture or working methodology.',
+    '• Required hardware, software, tools and technologies.',
+    '• Expected outcome and intended performance.',
+    '• You may include diagrams, illustrations or block diagrams wherever useful. There is no rigid visual layout for the technical write-up, and you may present your project using your preferred professional format.',
+    '',
+    'How to Submit',
+    '1. Prepare the two-page project write-up.',
+    '2. Save it as a PDF.',
+    '3. Reply directly to this confirmation email with the PDF attached.',
+    '4. Submit the write-up by 14 December 2026.',
+    'Do not create a separate email thread or submit through another portal.',
+    '',
+    'Important Submission Requirement',
+    'Submission of the project write-up is mandatory for receiving your project-specific Track 05 challenge.',
+    'Teams that fail to submit the required write-up by the deadline may be required to select an alternative predefined challenge, subject to the organizing committee\'s decision.',
+    'Please complete your submission on time to ensure a smooth participation experience.'
+  ];
+}
+
+function buildTrack05HtmlSection() {
+  return `
+  <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128196; IMPORTANT &ndash; TRACK 05 PROJECT WRITE-UP SUBMISSION</b></p>
+  <p style="margin: 0 0 8px 0;">As your team has selected <b style="font-weight: 700;">Track 05 &ndash; Open Silicon &amp; Hardware Innovation</b>, you are required to submit a <b style="font-weight: 700;">two-page project write-up by 14 December 2026</b>.</p>
+  <p style="margin: 0 0 8px 0;">This submission will help the organizing committee understand your proposed project and prepare the final challenge that your team will work on during VELTRAXX 2.0.</p>
+  <p style="margin: 0 0 12px 0;">Your <b style="font-weight: 700;">final challenge will be assigned on 15 December 2026</b>.</p>
+
+  <p style="margin: 12px 0 6px 0; font-weight: 700; color: #000000;"><b style="font-weight: 700;">Required Write-Up Format</b></p>
+  <p style="margin: 8px 0 4px 0;"><b style="font-weight: 700;">Page 1 &ndash; Project Information</b></p>
+  <ul style="margin: 0 0 10px 0; padding-left: 20px;">
+    <li style="margin: 0 0 3px 0;">Project contributors and their respective contributions.</li>
+    <li style="margin: 0 0 3px 0;">Faculty mentor or supervising professor, if applicable.</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Current project development status:</b> Idea stage / Under development / Prototype developed / Completed.</li>
+    <li style="margin: 0 0 3px 0;">Details of any publication associated with the project, if applicable, including publication or submission status.</li>
+    <li style="margin: 0 0 3px 0;">Total duration spent developing the project so far. For a new project, mention that development has not yet started.</li>
+    <li style="margin: 0 0 3px 0;">Mention <b style="font-weight: 700;">Not Applicable</b> wherever appropriate.</li>
+    <li style="margin: 0;">Do not repeat your Team ID, Team Name or other registration information already available in this confirmation email.</li>
+  </ul>
+
+  <p style="margin: 8px 0 4px 0;"><b style="font-weight: 700;">Page 2 &ndash; Technical Project Write-Up</b></p>
+  <ul style="margin: 0 0 10px 0; padding-left: 20px;">
+    <li style="margin: 0 0 3px 0;">Problem being addressed.</li>
+    <li style="margin: 0 0 3px 0;">Proposed solution and technical approach.</li>
+    <li style="margin: 0 0 3px 0;">System architecture or working methodology.</li>
+    <li style="margin: 0 0 3px 0;">Required hardware, software, tools and technologies.</li>
+    <li style="margin: 0 0 3px 0;">Expected outcome and intended performance.</li>
+    <li style="margin: 0;">You may include diagrams, illustrations or block diagrams wherever useful. There is no rigid visual layout for the technical write-up, and you may present your project using your preferred professional format.</li>
+  </ul>
+
+  <p style="margin: 10px 0 4px 0;"><b style="font-weight: 700;">How to Submit</b></p>
+  <ol style="margin: 0 0 10px 0; padding-left: 20px;">
+    <li style="margin: 0 0 3px 0;">Prepare the two-page project write-up.</li>
+    <li style="margin: 0 0 3px 0;">Save it as a <b style="font-weight: 700;">PDF</b>.</li>
+    <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Reply directly to this confirmation email</b> with the PDF attached.</li>
+    <li style="margin: 0;">Submit the write-up by <b style="font-weight: 700;">14 December 2026</b>.</li>
+  </ol>
+  <p style="margin: 0 0 10px 0;"><b style="font-weight: 700;">Do not create a separate email thread or submit through another portal.</b></p>
+
+  <p style="margin: 10px 0 4px 0;"><b style="font-weight: 700;">Important Submission Requirement</b></p>
+  <p style="margin: 0 0 6px 0;">Submission of the project write-up is <b style="font-weight: 700;">mandatory</b> for receiving your project-specific Track 05 challenge.</p>
+  <p style="margin: 0 0 6px 0;">Teams that fail to submit the required write-up by the deadline may be required to select an alternative predefined challenge, subject to the organizing committee&#39;s decision.</p>
+  <p style="margin: 0 0 18px 0;">Please complete your submission on time to ensure a smooth participation experience.</p>`;
 }
 
 /**
@@ -73,7 +174,11 @@ export function buildVerifiedWelcomeEmail(team) {
   const member2Name = resolveMemberName(sortedMembers[1], 'Member 2');
   const member3Name = resolveMemberName(sortedMembers[2], 'Member 3');
 
+  const isTrack05 = isTrack05Team(team);
   const { label: problemLabel } = resolveProblemDetails(team);
+  const selectionFieldLabel = isTrack05
+    ? 'Selected Innovation Theme'
+    : 'Selected Problem Statement';
   const subject = `VELTRAXX 2.0 - Registration Confirmation & Official WhatsApp Group | ${teamId}`;
 
   const plainText = [
@@ -90,7 +195,7 @@ export function buildVerifiedWelcomeEmail(team) {
     `${member1Name} – Team Leader`,
     member2Name,
     member3Name,
-    `Selected Problem Statement: ${problemLabel}`,
+    `${selectionFieldLabel}: ${problemLabel}`,
     'Registration Fee: ₹1,500 – Payment Verified',
     '',
     '📲 IMPORTANT – JOIN THE OFFICIAL WHATSAPP GROUP',
@@ -99,6 +204,7 @@ export function buildVerifiedWelcomeEmail(team) {
     '👉 Join the Official WhatsApp Group:',
     OFFICIAL_WHATSAPP_GROUP_URL,
     'Please ensure that all three members of your team join the group.',
+    ...(isTrack05 ? buildTrack05PlainLines() : []),
     '',
     '🚀 Event Details',
     'Date: 15 & 16 December 2026',
@@ -133,6 +239,8 @@ export function buildVerifiedWelcomeEmail(team) {
     senderEmail
   ].join('\n');
 
+  const track05Html = isTrack05 ? buildTrack05HtmlSection() : '';
+
   const html = `<!DOCTYPE html><html><body><!--StartFragment--><div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.65; color: #111111;">
   <p style="margin: 0 0 12px 0;">Dear Team <b style="font-weight: 700;">${escapeHtml(teamName)}</b>,</p>
   <p style="margin: 0 0 8px 0;">Greetings from the Department of EE &ndash; VLSI Design &amp; Technology, Sri Shakthi Institute of Engineering and Technology, Coimbatore.</p>
@@ -149,7 +257,7 @@ export function buildVerifiedWelcomeEmail(team) {
       <li style="margin: 0 0 2px 0;">${escapeHtml(member2Name)}</li>
       <li style="margin: 0;">${escapeHtml(member3Name)}</li>
     </ul>
-    <p style="margin: 0 0 4px 0;"><b style="font-weight: 700;">Selected Problem Statement:</b> ${escapeHtml(problemLabel)}</p>
+    <p style="margin: 0 0 4px 0;"><b style="font-weight: 700;">${escapeHtml(selectionFieldLabel)}:</b> ${escapeHtml(problemLabel)}</p>
     <p style="margin: 0;"><b style="font-weight: 700;">Registration Fee:</b> &#8377;1,500 &ndash; Payment Verified</p>
   </div>
 
@@ -158,7 +266,7 @@ export function buildVerifiedWelcomeEmail(team) {
   <p style="margin: 0 0 10px 0;">Important announcements, reporting timings, event schedules, judging guidelines, technical instructions and further updates will be communicated through this group.</p>
   <p style="margin: 0 0 8px 0;"><b style="font-weight: 700;">&#128073; Join the Official WhatsApp Group:</b><br /><a href="${OFFICIAL_WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="color: #1155cc; font-weight: 700; text-decoration: underline;">${OFFICIAL_WHATSAPP_GROUP_URL}</a></p>
   <p style="margin: 0 0 18px 0;"><b style="font-weight: 700;">Please ensure that all three members of your team join the group.</b></p>
-
+${track05Html}
   <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128640; Event Details</b></p>
   <ul style="margin: 0 0 18px 0; padding-left: 20px;">
     <li style="margin: 0 0 3px 0;"><b style="font-weight: 700;">Date:</b> 15 &amp; 16 December 2026</li>
@@ -193,6 +301,7 @@ export function buildVerifiedWelcomeEmail(team) {
   return {
     teamId,
     teamName,
+    isTrack05,
     senderEmail,
     leaderEmail,
     ccEmails,

@@ -543,9 +543,9 @@ function generateCompleteHtml(problems) {
   }
 
   .index-table td {
-    padding: 3.5px 6px;
+    padding: 2.8px 5px;
     border-top: 1px solid #E2E2E8;
-    line-height: 1.25;
+    line-height: 1.2;
   }
 
   .index-table tr:nth-child(even) td {
@@ -837,10 +837,10 @@ function generateCompleteHtml(problems) {
     <div class="main-tagline">BUILD · SYNTHESIZE · DEPLOY · 24 HOURS OF RAW SILICON INNOVATION</div>
 
     <div class="compendium-card">
-      <div class="compendium-label">OFFICIAL TECHNICAL BENCHMARK SPECIFICATION</div>
-      <div class="compendium-title">OFFICIAL PROBLEM STATEMENTS COMPENDIUM</div>
+      <div class="compendium-label">OFFICIAL TECHNICAL SPECIFICATION // 5 TRACKS</div>
+      <div class="compendium-title">OFFICIAL PROBLEM STATEMENTS BOOK</div>
       <div class="compendium-sub">
-        Single-Round 24-Hour Onsite Hackathon Edition spanning 25 Industrial Hardware, ASIC, FPGA, Edge AI, and Cyber-Physical Systems Challenges across 5 Tracks.
+        Single-Round 24-Hour Onsite Hackathon featuring <strong>5 Technical Tracks · 20 Predefined Challenges · 5 Open Innovation Themes</strong> across ASIC, FPGA, Edge AI, Cyber-Physical Systems, and Open Innovation.
       </div>
     </div>
   </div>
@@ -862,9 +862,9 @@ function generateCompleteHtml(problems) {
           <td><strong>Strictly 3 Members / Team</strong> · Max 60 Teams (180 Participants)</td>
         </tr>
         <tr>
-          <td><span class="stage-tag stage-tag-upload">FEE &amp; REVIEW</span> <strong>Direct Single-Round Entry</strong></td>
+          <td><span class="stage-tag stage-tag-upload">FORMAT &amp; FEE</span> <strong>Single-Round Onsite Entry</strong></td>
           <td><strong>₹500 / Member (₹1,500 Total / Team)</strong></td>
-          <td>Manual UPI verification &amp; email confirmation · No preliminary PPT required</td>
+          <td>Zero preliminary rounds · Track 05 write-up due 14 Dec · Final challenge Dec 15</td>
         </tr>
         <tr>
           <td><span class="stage-tag stage-tag-arena">HACKATHON</span> <strong>24-Hour Onsite Sprint</strong></td>
@@ -881,10 +881,10 @@ function generateCompleteHtml(problems) {
      ======================================================================= -->
 <div class="page">
   <div class="index-header">
-    <div class="index-eyebrow">COMPREHENSIVE DIRECTORY</div>
-    <h2 class="index-title">MASTER INDEX OF PROBLEM STATEMENTS</h2>
+    <div class="index-eyebrow">5 TECHNICAL TRACKS · 20 PREDEFINED CHALLENGES · 5 OPEN INNOVATION THEMES</div>
+    <h2 class="index-title">MASTER INDEX OF CHALLENGES &amp; OPEN THEMES</h2>
     <p class="index-desc">
-      All 25 problem statements adhere to the Smart India Hackathon (SIH) rigorous evaluation benchmark. Each problem statement occupies a dedicated page from Page 3 to Page 27.
+      A <strong>track</strong> is a technical domain containing 5 options. <strong>Tracks 01–04</strong> contain 20 predefined technical challenges (P.3–P.22). <strong>Track 05 (Open Innovation)</strong> contains 5 open innovation themes (P.23–P.27) where teams propose their own project via a mandatory two-page write-up due <strong>14 December 2026</strong> (detailed instructions sent via confirmation email after payment verification) and receive their final challenge on <strong>15 December 2026</strong>.
     </p>
   </div>
 
@@ -907,9 +907,9 @@ function generateCompleteHtml(problems) {
     <thead>
       <tr>
         <th style="width: 10%;">Code</th>
-        <th style="width: 11%;">Track</th>
-        <th style="width: 47%;">Problem Statement Title</th>
-        <th style="width: 24%;">Category</th>
+        <th style="width: 15%;">Track</th>
+        <th style="width: 45%;">Challenge / Open Theme Title</th>
+        <th style="width: 22%;">Category</th>
         <th style="width: 8%; text-align: center;">Page</th>
       </tr>
     </thead>
@@ -917,7 +917,7 @@ function generateCompleteHtml(problems) {
       ${problems.map(p => `
         <tr>
           <td class="index-code">${p.code}</td>
-          <td>${p.code.startsWith('VTX-T1') ? 'Track 01' : p.code.startsWith('VTX-T2') ? 'Track 02' : p.code.startsWith('VTX-T3') ? 'Track 03' : p.code.startsWith('VTX-T4') ? 'Track 04' : 'Track 05'}</td>
+          <td style="white-space: nowrap;">${p.code.startsWith('VTX-T1') ? 'Track 01 (VLSI-A)' : p.code.startsWith('VTX-T2') ? 'Track 02 (VLSI-B)' : p.code.startsWith('VTX-T3') ? 'Track 03 (AI/CSE)' : p.code.startsWith('VTX-T4') ? 'Track 04 (SYS/IOT)' : 'Track 05 (OPEN)'}</td>
           <td><strong>${p.title}</strong></td>
           <td>${p.category.replace(/<[^>]+>/g, '').split(',')[0]}</td>
           <td style="text-align: center;"><span class="index-page-num">P.${p.pageNum}</span></td>

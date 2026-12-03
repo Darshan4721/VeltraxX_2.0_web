@@ -105,6 +105,8 @@ export default function RegisterPage() {
 
   const currentTrack = eventConfig.tracks.find(t => t.id === selectedTrackId);
   const availableProblems = currentTrack?.problems || [];
+  const selectedProblemObj = availableProblems.find(p => p.code === problemCode) || null;
+  const isTrack05Selected = selectedTrackId === 'track_05' || String(problemCode).toUpperCase().startsWith('VTX-T5');
 
   const handleTrackChange = (newTrackId) => {
     setSelectedTrackId(newTrackId);
@@ -652,7 +654,7 @@ export default function RegisterPage() {
 
             <div>
               <label htmlFor="track-select" className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
-                Select Domain Track <span className="text-[#FF2E93]">*</span>
+                Select Technical Track <span className="text-[#FF2E93]">*</span>
               </label>
               <select
                 id="track-select"
@@ -662,10 +664,10 @@ export default function RegisterPage() {
                   errors.track_id ? 'border-[#FF2E93]' : 'border-[#111116]'
                 } rounded-xl px-4 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
               >
-                <option value="">-- Select Domain Track --</option>
-                {eventConfig.tracks.map((t) => (
+                <option value="">-- Select Technical Track --</option>
+                {eventConfig.tracks.map((t, tIdx) => (
                   <option key={t.id} value={t.id}>
-                    {t.code}: {t.name}
+                    Track 0{tIdx + 1} ({t.code}): {t.name}
                   </option>
                 ))}
               </select>
@@ -675,9 +677,9 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
                 <label htmlFor="problem-code" className="font-mono text-xs font-black uppercase text-[#111116]">
-                  Problem Statement Code <span className="text-[#FF2E93]">*</span>
+                  {isTrack05Selected ? 'Innovation Theme Code' : 'Challenge Code'} <span className="text-[#FF2E93]">*</span>
                 </label>
                 <a
                   href="/downloads/VELTRAXX_2.0_Problem_Statements.pdf"
@@ -685,7 +687,7 @@ export default function RegisterPage() {
                   className="font-mono text-[11px] font-bold text-[#0055FF] hover:underline flex items-center gap-1"
                 >
                   <Download className="w-3 h-3" />
-                  <span>Download Problem Book (.PDF)</span>
+                  <span>Official Problem Statements Book (.PDF)</span>
                 </a>
               </div>
               <select
@@ -698,7 +700,9 @@ export default function RegisterPage() {
                 } rounded-xl px-4 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500] disabled:bg-gray-100 disabled:cursor-not-allowed`}
               >
                 <option value="">
-                  {selectedTrackId ? '-- Select Problem Statement Code --' : '-- Select a Domain Track First --'}
+                  {selectedTrackId
+                    ? (isTrack05Selected ? '-- Select Innovation Theme Code --' : '-- Select Challenge Code --')
+                    : '-- Select a Technical Track First --'}
                 </option>
                 {availableProblems.map((prob) => (
                   <option key={prob.code} value={prob.code}>
@@ -710,6 +714,96 @@ export default function RegisterPage() {
                 <p className="mt-1 font-mono text-xs text-[#FF2E93] font-bold">{errors.problem_code}</p>
               )}
             </div>
+
+            {/* Track 05 Conditional Inline Expanding Notice */}
+            {isTrack05Selected && (
+              <div
+                role="region"
+                aria-label="Track 05 Additional Requirement"
+                className="rounded-2xl border-3 border-[#111116] bg-[#161622] text-white p-5 sm:p-6 shadow-[5px_5px_0px_0px_#7B2FFF] animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#FFE500] text-[#111116] font-mono text-[11px] font-black uppercase tracking-wider border border-[#111116]">
+                    TRACK 05 · WRITE-UP DUE 14 DEC 2026
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-[#00E5FF]">
+                    FINAL CHALLENGE ASSIGNED 15 DEC 2026
+                  </span>
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white tracking-tight">
+                  Track 05 - Additional Requirement
+                </h3>
+                <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
+                  Teams selecting this track must submit a two-page project write-up by 14 December 2026. Your final challenge will be assigned on 15 December. Detailed submission instructions and the write-up format will be shared through your official registration confirmation email after payment verification.
+                </p>
+                {selectedProblemObj && (
+                  <div className="pt-3 border-t border-white/15 space-y-1">
+                    <div className="font-mono text-[11px] font-black text-[#FFE500]">
+                      SELECTED THEME: {selectedProblemObj.code} - {selectedProblemObj.title}
+                    </div>
+                    <p className="text-xs text-white/80 leading-relaxed">
+                      {selectedProblemObj.challenge}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tracks 01-04 Selected Challenge Summary Preview */}
+            {!isTrack05Selected && selectedProblemObj && (
+              <div
+                role="region"
+                aria-label="Selected Challenge Preview"
+                className="rounded-2xl border-3 border-[#111116] bg-[#FAF8F5] p-5 sm:p-6 shadow-[4px_4px_0px_0px_#00E5FF] animate-in fade-in duration-200 motion-reduce:animate-none space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b-2 border-[#111116]/10">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-black bg-[#111116] text-[#FFE500] px-2.5 py-1 rounded-md">
+                      {selectedProblemObj.code}
+                    </span>
+                    <span className="font-mono text-[11px] font-black uppercase text-[#0055FF]">
+                      SELECTED CHALLENGE PREVIEW
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold text-[#111116]/70">
+                    {currentTrack?.code}
+                  </span>
+                </div>
+
+                <h3 className="text-base sm:text-lg font-black text-[#111116] leading-snug">
+                  {selectedProblemObj.title}
+                </h3>
+
+                <p className="text-xs sm:text-sm text-[#111116]/85 leading-relaxed font-normal">
+                  {selectedProblemObj.challenge}
+                </p>
+
+                {(selectedProblemObj.tierA || selectedProblemObj.tierB) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 font-mono text-[11px]">
+                    {selectedProblemObj.tierA && (
+                      <div className={`p-3 rounded-xl border-2 border-[#111116] ${academicTier === 'tier_a' ? 'bg-[#00E5FF]/20' : 'bg-white'}`}>
+                        <span className="font-black uppercase text-[#0055FF] block mb-0.5">
+                          Tier A (Junior UG) {academicTier === 'tier_a' ? '· Your Current Tier' : ''}
+                        </span>
+                        <span className="text-[#111116]/85 leading-snug">{selectedProblemObj.tierA}</span>
+                      </div>
+                    )}
+                    {selectedProblemObj.tierB && (
+                      <div className={`p-3 rounded-xl border-2 border-[#111116] ${academicTier === 'tier_b' ? 'bg-[#FFE500]/25' : 'bg-white'}`}>
+                        <span className="font-black uppercase text-[#111116] block mb-0.5">
+                          Tier B (Senior UG / PG) {academicTier === 'tier_b' ? '· Your Current Tier' : ''}
+                        </span>
+                        <span className="text-[#111116]/85 leading-snug">{selectedProblemObj.tierB}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-2.5 border-t border-[#111116]/15 text-xs text-[#111116]/80 leading-relaxed">
+                  <strong className="font-mono text-[11px] uppercase text-[#111116]">Permitted Pre-Event Preparation:</strong> Study this challenge, plan your architecture, install and test required software tools listed above, and bring standard development boards, sensors, laptops, and chargers to develop your solution onsite.
+                </div>
+              </div>
+            )}
           </div>
 
           {/* SECTION 02: 3 TEAM MEMBERS */}

@@ -83,7 +83,7 @@ export default function TwoStagePipeline() {
   const steps = [
     {
       step: "01",
-      title: "Fill Squad Details & Problem Code",
+      title: "Select Challenge & Register Squad",
       window: "Until 12 Dec 2026 (11:59 PM IST)",
       badge: "DIRECT ENTRY",
       badgeColor: "bg-[#B6FF00] text-[#111116]",
@@ -91,9 +91,9 @@ export default function TwoStagePipeline() {
       tagText: "STRICTLY 3 MEMBERS · ALL DISCIPLINES",
       borderColor: "hover:border-[#B6FF00]",
       numBg: "bg-[#B6FF00] text-[#111116]",
-      description: "Enter your team name, strictly 3 members (1 Leader + 2 Members), and select 1 of 25 problem statements across 5 tracks, then click Proceed to Payment.",
+      description: "Choose 1 of 20 predefined challenges (Tracks 01-04) or 5 open innovation themes (Track 05), enter strictly 3 members, and click Proceed to Payment.",
       highlights: [
-        "No preliminary online round or PPT screening",
+        "Direct single-round onsite hackathon format",
         "Max capacity capped at 60 teams (180 participants)",
         "Atomic capacity check before payment popup opens"
       ],
@@ -103,19 +103,19 @@ export default function TwoStagePipeline() {
     },
     {
       step: "02",
-      title: "Pay ₹1,500 Fee & Upload Evidence",
-      window: "Mandatory Inside Registration Checkout",
+      title: "Pay ₹1,500 & Complete Track 05 Prep",
+      window: "Track 05 Write-Up Due 14 Dec 2026",
       badge: "₹500 / MEMBER",
       badgeColor: "bg-[#FFE500] text-[#111116]",
       tagColor: "text-[#FFE500]",
-      tagText: "DELIVERABLE: CONSENT + 12-DIGIT UTR + RECEIPT",
+      tagText: "BANK VERIFICATION + PRE-EVENT SETUP",
       borderColor: "hover:border-[#FFE500]",
       numBg: "bg-[#FFE500] text-[#111116]",
-      description: "Review policies inside the pinned-QR checkout popup, accept consent, transfer ₹1,500 (₹500 × 3), upload your 12-digit UTR & payment screenshot, and click Complete Registration.",
+      description: "Pay ₹1,500 via UPI and upload your 12-digit UTR & screenshot. After bank verification, confirmation email is sent from vlsireseachlab@siet.ac.in (with write-up details if you chose Track 05).",
       highlights: [
-        "₹1,500 total per 3-member team (one unified submission)",
-        "No unpaid registration entries created beforehand",
-        "Manual bank credit verification via vlsireseachlab@siet.ac.in"
+        "Tracks 01-04: Study challenge & prep boards/tools",
+        "Track 05: Submit 2-page PDF write-up by 14 Dec",
+        "Verified via vlsireseachlab@siet.ac.in"
       ],
       icon: UploadCloud,
       accentGlow: "shadow-[4px_4px_0px_0px_#FFE500]",
@@ -173,7 +173,7 @@ export default function TwoStagePipeline() {
             </h2>
             
             <p className="text-base sm:text-lg text-white/80 mt-4 leading-relaxed font-normal">
-              No preliminary PPT rounds or online shortlisting. Form a 3-member team, submit your ₹1,500 registration fee, and confirm your seat among the maximum 60 teams competing onsite at SIET Coimbatore.
+              A direct single-round, 24-hour onsite hackathon with zero preliminary screening rounds. Form a 3-member team, pick 1 challenge or Track 05 theme, complete ₹1,500 registration, and build live on December 15-16 at SIET Coimbatore.
             </p>
           </div>
 

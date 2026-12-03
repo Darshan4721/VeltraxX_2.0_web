@@ -217,10 +217,10 @@ export const HOME_FAQ_SCHEMA = {
   mainEntity: [
     {
       '@type': 'Question',
-      name: 'Is there any online preliminary round or PPT submission?',
+      name: 'Is there any online preliminary competition before December 15?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'No. VELTRAXX 2.0 is a direct single-round, 24-hour onsite hackathon held on December 15-16, 2026 at SIET Coimbatore with no preliminary PPT round or online shortlisting.'
+        text: 'No. VELTRAXX 2.0 is a direct single-round, 24-hour onsite hackathon held on December 15-16, 2026 at SIET Coimbatore. Tracks 01-04 feature 20 predefined challenges; Track 05 (Open Innovation) teams submit a two-page write-up by Dec 14 and receive their final challenge on Dec 15.'
       }
     },
     {
@@ -490,7 +490,7 @@ export const PRIVATE_PORTAL_SEO = {
     path: '/submit-ppt',
     robots: 'noindex, nofollow, noarchive',
     title: 'Single-Round Format Notice · VELTRAXX 2.0 | SIET Coimbatore',
-    description: 'VELTRAXX 2.0 is now a single-round 24-hour onsite hackathon on December 15-16, 2026 with no preliminary PPT submission.',
+    description: 'VELTRAXX 2.0 operates as a direct single-round 24-hour onsite hackathon on December 15-16, 2026 at SIET Coimbatore.',
     canonical: `${BASE_URL}/register`,
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,

@@ -8,28 +8,36 @@ export default function FaqSection() {
   
   const faqs = [
     {
-      q: "Is there any online preliminary round or PPT submission?",
-      a: "No. VELTRAXX 2.0 is a direct single-round, 24-hour onsite hackathon held on December 15-16, 2026 at SIET Coimbatore. No preliminary PPT upload or online shortlisting is required."
+      q: "What is the difference between a track and a challenge, and which one should I choose?",
+      a: "VELTRAXX 2.0 features 5 Technical Tracks (domains). Inside Tracks 01-04 are 20 predefined technical challenges (fixed specifications). Inside Track 05 (Open Innovation) are 5 open innovation themes where you propose your own original project. Browse the 5 tracks above or read Document 01 (Official Problem Statements Book), then select exactly one challenge or theme code during registration."
     },
     {
-      q: "What is the registration fee and how is our team registration completed?",
-      a: "The fee is ₹500 per member (₹1,500 total per 3-member team). VELTRAXX 2.0 has one unified paid registration flow: fill the 3-member form, click Proceed to Payment, accept the rules in the checkout popup, transfer ₹1,500 via UPI, and upload your 12-digit UTR and screenshot to Complete Registration. Official confirmation emails are sent manually from vlsireseachlab@siet.ac.in after bank credit verification."
+      q: "Which PDF should I read first?",
+      a: "Read Document 01 (Official Problem Statements Book) first to compare all 20 predefined challenges and 5 Track 05 open innovation themes and choose one code. Read Document 02 (Official Event Rulebook) second to review eligibility, permitted pre-event preparation, onsite build rules, and registration procedures, then register your 3-member team."
     },
     {
-      q: "Who is eligible to participate and what is the team size?",
-      a: "Team size is strictly fixed at 3 members (1 Team Leader + 2 Team Members). Open to all academic disciplines across UG, PG, and research scholars, subject to applicable institutional eligibility and minor-safety requirements. Capacity is strictly capped at 60 teams (180 participants)."
+      q: "Is there any preliminary round before December 15?",
+      a: "No. VELTRAXX 2.0 is a direct single-round, 24-hour onsite hackathon held on December 15-16, 2026 at SIET Coimbatore. There is no preliminary online screening competition."
     },
     {
-      q: "When do registrations close and how does checkout capacity protection work?",
-      a: "Registrations close on December 12, 2026 at 11:59 PM IST (or earlier once all 60 team seats are filled). Clicking Proceed to Payment holds your seat temporarily for 5 minutes while you complete the UPI transfer and screenshot upload; your registration is recorded only when Complete Registration succeeds."
+      q: "What can we prepare before arriving vs. what must be built onsite?",
+      a: "Before December 15, your team may study your selected challenge, research relevant technologies, plan architecture, install and test software/EDA toolchains, download permitted datasets and reference materials, and procure commercial development boards, sensors, and components to bring. Your actual competition solution must be developed onsite during the 24-hour hackathon; completed prior projects or undisclosed pre-built solutions cannot be submitted as competition work."
     },
     {
-      q: "What food and facilities are provided during the 24-hour hackathon?",
-      a: "Food (3 meals) and 2 refreshments are included across the 24-hour onsite hackathon, alongside lab power desks and high-speed campus Wi-Fi. Bring your own laptops, chargers, hardware kits, and valid college ID cards."
+      q: "Do all teams need to submit a write-up, and when do Track 05 teams receive their final challenge?",
+      a: "No, only Track 05 (Open Silicon & Hardware Innovation) teams submit a write-up. Teams selecting Tracks 01-04 do not submit any pre-event write-up. Track 05 teams submit a two-page PDF project write-up by 14 December 2026 (using instructions and format details sent in their official confirmation email after payment verification) and receive their project-specific final challenge on 15 December 2026."
+    },
+    {
+      q: "How will our team's participation be confirmed, and what is the fee and team size?",
+      a: "Team size is strictly 3 members (1 Leader + 2 Members, open to all academic disciplines) with a ₹500/member (₹1,500/team) fee and a strict 60-team cap closing December 12, 2026 (11:59 PM IST). Fill the form, upload your ₹1,500 UPI transaction reference and screenshot inside checkout, and your participation is officially confirmed via a manual email from vlsireseachlab@siet.ac.in after bank credit verification."
+    },
+    {
+      q: "What food and equipment policies apply during the 24-hour hackathon?",
+      a: "Food (3 meals) and 2 refreshments are included across the 24-hour sprint, along with campus Wi-Fi and power desks. Bring your own laptops, chargers, extension cords, commercial development boards/sensors, and valid original institutional photo ID cards."
     },
     {
       q: "What are the rewards and certificates?",
-      a: "Cash Prize rewards (exact amount to be revealed later) are awarded exclusively to the winning team(s). Standout performers earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates are provided to all participating teams."
+      a: "Cash Prize rewards (exact amount to be revealed later) are awarded exclusively to the winning team(s). Standout performers earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates are provided to all confirmed participants."
     }
   ];
 

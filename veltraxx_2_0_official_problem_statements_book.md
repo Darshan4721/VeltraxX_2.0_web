@@ -19,14 +19,15 @@
 <br>
 
 # OFFICIAL PROBLEM STATEMENTS COMPENDIUM
-### (SINGLE-ROUND 24H ONSITE EDITION)
+### (5 TECHNICAL TRACKS · 20 PREDEFINED CHALLENGES · 5 OPEN INNOVATION THEMES)
 
 <br>
 
 | EVENT PARAMETER | SCHEDULE / DETAILS | PARTICIPATION GUIDELINES |
 | :--- | :--- | :--- |
 | **Registration Deadline** | **12 December 2026 (11:59 PM IST)** | **Strictly 3 Members / Team · Max 60 Teams (180 Participants)** |
-| **Registration Fee & Review** | **₹500 / Member (₹1,500 Total / Team)** | **Direct single-round entry · No preliminary PPT required** |
+| **Format & Fee** | **Single-Round 24H Onsite · ₹1,500 / Team** | **₹500 / Member · Manual bank verification via vlsireseachlab@siet.ac.in** |
+| **Track 05 Timeline** | **Write-Up Due 14 Dec · Assignment 15 Dec** | **Track 05 instructions shared in confirmation email after payment verification** |
 | **24-Hour Onsite Hackathon** | **15 – 16 December 2026 (24 Hours Non-Stop)** | **SIET Campus, Coimbatore · Food (3 Meals) + 2 Refreshments Included** |
 
 <br>
@@ -866,7 +867,7 @@ Your onsite solution demo should verify: **(a)** The 3-phase fall-detection acce
 
 ---
 
-# TRACK 05: OPEN SILICON & HARDWARE INNOVATION (`SIH-STYLE OPEN TRACK`)
+# TRACK 05: OPEN SILICON & HARDWARE INNOVATION (`OPEN INNOVATION`)
 
 ## Problem Statement `VTX-T5-01`: Open Innovation in Assistive Tech & Neuro-Rehabilitation Hardware
 
@@ -881,8 +882,8 @@ Your onsite solution demo should verify: **(a)** The 3-phase fall-detection acce
 Over 26 million people in India live with visual, auditory, vocal, motor, or neurological impairments, yet imported assistive hardware (such as myoelectric prosthetics, refreshable Braille displays, or eye-tracked communication tablets) costs between ₹1.5 Lakh and ₹10 Lakh—putting them completely out of reach for common families.
 
 ### 2. Problem Description & Scope of Innovation
-Teams are invited to pitch and build an **original, low-cost, high-reliability hardware, embedded, Edge-AI, or FPGA/VLSI-accelerated assistive system** that restores independence, mobility, communication, or rehabilitation tracking for differently-abled individuals.
-* **Representative Focus Areas (Teams may propose these or any original assistive hardware concept):**
+Teams are invited to propose and build an **original, low-cost, high-reliability hardware, embedded, Edge-AI, or FPGA/VLSI-accelerated assistive system** that restores independence, mobility, communication, or rehabilitation tracking for differently-abled individuals.
+* **Representative Focus Areas (Teams may choose one of these or propose an original assistive hardware concept):**
   * Real-time two-way Sign-Language / Gesture-to-Speech wearable glove or edge-vision translator.
   * EMG / EEG / Eye-Gaze controlled wheelchair navigation or smart-home actuation interface with obstacle safety override.
   * Haptic / Ultrasonic spatial spatial-navigation wearable belt or smart glasses for the visually impaired (detecting both ground potholes and head-level overhanging obstacles).
@@ -894,7 +895,7 @@ Because Track 05 is an Open Innovation track, juries will evaluate submissions s
 * **Tier B (3rd & 4th Year UG, PG & Scholars):** Complete ergonomic prototype with calibration for individual users, false-trigger safety interlocks, battery-life/power optimization, and quantitative accuracy/latency benchmarking.
 
 ### 4. Key Verification Deliverables (Onsite Evaluation)
-Your onsite solution demo should verify: **(a)** Full hardware schematic or system block diagram with exact sensor/actuator part numbers, **(b)** Detailed Bill of Materials (BOM) proving affordability, and **(c)** Signal-processing or control-loop latency specification.
+Your onsite solution demo should verify: **(a)** Full hardware schematic or system block diagram with exact sensor/actuator part numbers, **(b)** Detailed Bill of Materials (BOM) proving affordability, and **(c)** Signal-processing or control-loop latency specification. **Track 05 Requirement:** Submit a mandatory two-page project write-up by **14 December 2026** (instructions sent in confirmation email); final challenge assigned on **15 December 2026**.
 
 <div align="center">
 
@@ -930,7 +931,7 @@ Teams are invited to design and build an **original sensor-driven hardware, powe
 * **Tier B (3rd & 4th Year UG, PG & Scholars):** Closed-loop mathematical optimization (e.g., MPPT efficiency %, leak distance estimation algorithm, or multi-sensor calibration curve), low-power solar/battery field operation mode, and stress-tested hardware execution.
 
 ### 4. Key Verification Deliverables (Onsite Evaluation)
-Your onsite solution demo should verify: **(a)** Complete sensor conditioning & actuator driver schematic, **(b)** Calibration equations or control algorithm flowchart, and **(c)** Energy/power budget calculation for autonomous field deployment.
+Your onsite solution demo should verify: **(a)** Complete sensor conditioning & actuator driver schematic, **(b)** Calibration equations or control algorithm flowchart, and **(c)** Energy/power budget calculation for autonomous field deployment. **Track 05 Requirement:** Submit a mandatory two-page project write-up by **14 December 2026** (instructions sent in confirmation email); final challenge assigned on **15 December 2026**.
 
 <div align="center">
 
@@ -966,7 +967,7 @@ Teams are invited to architect and prototype an **original defense, aerospace, t
 * **Tier B (3rd & 4th Year UG, PG & Scholars):** Resilience against active jamming/interference/fault injection, cryptographic or mathematical error-bound analysis, and live end-to-end hardware or FPGA demonstration.
 
 ### 4. Key Verification Deliverables (Onsite Evaluation)
-Your onsite solution demo should verify: **(a)** System threat model or fault-tree analysis, **(b)** Complete hardware/RTL block diagram, and **(c)** Link-budget, drift-rate, or fault-recovery timing calculations.
+Your onsite solution demo should verify: **(a)** System threat model or fault-tree analysis, **(b)** Complete hardware/RTL block diagram, and **(c)** Link-budget, drift-rate, or fault-recovery timing calculations. **Track 05 Requirement:** Submit a mandatory two-page project write-up by **14 December 2026** (instructions sent in confirmation email); final challenge assigned on **15 December 2026**.
 
 <div align="center">
 
@@ -1002,7 +1003,7 @@ Teams are invited to build a **high-impact Electronic Design Automation (EDA) So
 * **Tier B (3rd & 4th Year UG, PG & Scholars):** Full AST-based parsing (e.g., using PyVerilog / Verilator / Tree-sitter / custom parser rather than fragile regex), automated bug-fix patching or waveform violation pinpointing, verified against a suite of 10+ tricky buggy RTL test cases.
 
 ### 4. Key Verification Deliverables (Onsite Evaluation)
-Your onsite solution demo should verify: **(a)** Your compiler/parser AST dataflow pipeline diagram, and **(b)** A concrete "Before vs. After" input RTL/Log/VCD snippet showing the exact output produced by your tool.
+Your onsite solution demo should verify: **(a)** Your compiler/parser AST dataflow pipeline diagram, and **(b)** A concrete "Before vs. After" input RTL/Log/VCD snippet showing the exact output produced by your tool. **Track 05 Requirement:** Submit a mandatory two-page project write-up by **14 December 2026** (instructions sent in confirmation email); final challenge assigned on **15 December 2026**.
 
 <div align="center">
 
@@ -1035,7 +1036,7 @@ To ensure total fairness alongside predefined problem statements, Wildcard teams
 3. **Onsite Build Verification:** Wildcard teams must demonstrate working live execution of their hardware, firmware, or silicon solution during the December 15–16, 2026 24-hour onsite hackathon at SIET Coimbatore.
 
 ### 4. Key Verification Deliverables (Onsite Evaluation)
-Your onsite solution demo should verify: **(a)** Complete architectural schematic, RTL block diagram, or circuit topology, **(b)** Live simulation waveform, mathematical benchmark, or hardware execution results, and **(c)** Your 3 self-defined quantitative pass/fail target metrics.
+Your onsite solution demo should verify: **(a)** Complete architectural schematic, RTL block diagram, or circuit topology, **(b)** Live simulation waveform, mathematical benchmark, or hardware execution results, and **(c)** Your 3 self-defined quantitative pass/fail target metrics. **Track 05 Requirement:** Submit a mandatory two-page project write-up by **14 December 2026** (instructions sent in confirmation email); final challenge assigned on **15 December 2026**.
 
 ---
 
