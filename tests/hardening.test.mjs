@@ -1400,3 +1400,86 @@ test('Registration does not block on unrelated backlog drain and sends single GA
   assert.equal(seenInlineRetries, 0);
   assert.equal(drainCalled, false);
 });
+
+test('17. Stage C/D Regression: lazy Excel workbook export, isolated publicApi, and bundle split contracts', async () => {
+  const XLSX = await import('xlsx');
+  const { buildRegistrationsWorkbook } = await import('../src/lib/exportRoster.js');
+  const { getLiveEventState } = await import('../src/lib/publicApi.js');
+
+  const sampleTeams = [
+    {
+      team_id: 'VTX2-002',
+      team_name: 'Open Silicon',
+      track_id: 'track_05',
+      problem_code: 'VTX-T5-01',
+      is_paid_verified: true,
+      utr_number: '112233445566',
+      created_at: '2026-12-02T10:00:00Z',
+      members: [
+        { full_name: 'Alice', phone: '+91 98765 43210', email: 'ALICE@EXAMPLE.COM', college_name: 'SIET', department: 'VLSI', degree: 'B.E.', year_of_study: '3rd', is_leader: true },
+        { full_name: 'Bob', phone: '9876543211', email: 'bob@example.com', college_name: 'SIET', department: 'ECE', degree: 'B.E.', year_of_study: '3rd', is_leader: false },
+        { full_name: 'Carol', phone: '9876543212', email: 'carol@example.com', college_name: 'SIET', department: 'CSE', degree: 'B.E.', year_of_study: '2nd', is_leader: false }
+      ]
+    },
+    {
+      team_id: 'VTX2-001',
+      team_name: 'First Entry',
+      track_id: 'track_01',
+      problem_code: 'VTX-T1-02',
+      is_paid_verified: false,
+      utr_number: '998877665544',
+      created_at: '2026-12-01T10:00:00Z',
+      members: [
+        { full_name: 'Dave', phone: '9123456780', email: 'dave@example.com', college_name: 'PSG', department: 'EEE', degree: 'B.E.', year_of_study: '4th', is_leader: true },
+        { full_name: 'Eve', phone: '9123456781', email: 'eve@example.com', college_name: 'PSG', department: 'EEE', degree: 'B.E.', year_of_study: '4th', is_leader: false },
+        { full_name: 'Frank', phone: '9123456782', email: 'frank@example.com', college_name: 'PSG', department: 'EEE', degree: 'B.E.', year_of_study: '4th', is_leader: false }
+      ]
+    }
+  ];
+
+  const wb = buildRegistrationsWorkbook(sampleTeams, XLSX);
+  assert.deepEqual(wb.SheetNames, ['Management_Team_Roster', 'Filterable_All_Contacts']);
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets['Filterable_All_Contacts'], { header: 1 });
+  assert.equal(rows.length, 7); // 1 header + 6 member rows
+  assert.equal(rows[1][1], 'VTX2-001'); // sorted chronologically (created_at)
+  assert.equal(rows[4][1], 'VTX2-002');
+  assert.equal(rows[4][6], '9876543210'); // phone normalized to 10 digits
+  assert.equal(rows[4][7], 'alice@example.com');
+
+  const outBuf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  assert.ok(outBuf.byteLength > 2000);
+
+  // publicApi falls back cleanly without pulling supabase-js or xlsx
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  try {
+    const state = await getLiveEventState();
+    assert.equal(state.round2_fee_per_member, 500);
+    assert.equal(state.is_clock_public, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  // Build artifact verification: dist/index.html must NOT preload lazy chunks (xlsx / vendor-supabase / mockTeams)
+  const indexHtml = await fs.readFile(path.resolve('dist', 'index.html'), 'utf8');
+  assert.ok(!/xlsx-[a-zA-Z0-9_-]+\.js/.test(indexHtml), 'dist/index.html must not eagerly preload SheetJS');
+  assert.ok(!/vendor-supabase-[a-zA-Z0-9_-]+\.js/.test(indexHtml), 'dist/index.html must not eagerly preload supabase-js on /');
+  assert.ok(!/mockTeams-[a-zA-Z0-9_-]+\.js/.test(indexHtml), 'dist/index.html must not eagerly preload mockTeams');
+});
+
+test('18. Stage B/D Backend & Render Contracts: overview skips GAS drain, retry_sync is scoped, zero-state tilt hooks exist', async () => {
+  const adminActionSrc = await fs.readFile(path.resolve('api', 'admin', 'action.js'), 'utf8');
+  const overviewSlice = adminActionSrc.slice(adminActionSrc.indexOf("op === 'overview'"), adminActionSrc.indexOf("op === 'drive_health'"));
+  assert.ok(!overviewSlice.includes('drainDueSyncJobs('), 'op=overview must not block on synchronous GAS drain');
+
+  const retrySlice = adminActionSrc.slice(adminActionSrc.indexOf("op === 'retry_sync'"));
+  assert.ok(retrySlice.includes('teams?team_id=eq.'), 'op=retry_sync must fetch only the targeted team');
+  assert.ok(!retrySlice.includes('get_coordinator_roster'), 'op=retry_sync must not fetch full roster RPC');
+
+  const liveBannerSrc = await fs.readFile(path.resolve('src', 'components', 'LiveArenaBanner.jsx'), 'utf8');
+  assert.ok(liveBannerSrc.includes('visibilityState'), 'LiveArenaBanner must pause polling in hidden tabs');
+  assert.ok(liveBannerSrc.includes('publicApi'), 'LiveArenaBanner must use lightweight publicApi');
+
+  const stageTiltSrc = await fs.readFile(path.resolve('src', 'hooks', 'useStageTiltRefs.js'), 'utf8');
+  assert.ok(stageTiltSrc.includes('requestAnimationFrame'), 'Stage tilt must be rAF-throttled');
+});

@@ -1,12 +1,10 @@
 /**
  * Lazy-loaded Excel roster export (SheetJS is fetched only when coordinator clicks Export).
  */
-export async function exportRegistrationsToXLSX(teams) {
+export function buildRegistrationsWorkbook(teams, XLSX) {
   if (!Array.isArray(teams) || teams.length === 0) {
     throw new Error("No teams data available to export.");
   }
-
-  const XLSX = await import('xlsx');
 
   const colHeaders = [
     'S.No',
@@ -220,6 +218,17 @@ export async function exportRegistrationsToXLSX(teams) {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, wsManagement, 'Management_Team_Roster');
   XLSX.utils.book_append_sheet(workbook, wsFilterable, 'Filterable_All_Contacts');
+  return workbook;
+}
 
+/**
+ * Lazy-loaded Excel roster export (SheetJS is fetched only when coordinator clicks Export).
+ */
+export async function exportRegistrationsToXLSX(teams) {
+  if (!Array.isArray(teams) || teams.length === 0) {
+    throw new Error("No teams data available to export.");
+  }
+  const XLSX = await import('xlsx');
+  const workbook = buildRegistrationsWorkbook(teams, XLSX);
   XLSX.writeFile(workbook, `VELTRAXX_2.0_Management_Roster_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
