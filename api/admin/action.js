@@ -14,9 +14,9 @@ import {
   initializeJudgingWorkspace
 } from '../_lib/googleDrive.js';
 import { dispatchToGasWithSyncTracking, drainDueSyncJobs } from '../_lib/gasClient.js';
-import { eventConfig } from '../../src/config/eventConfig.js';
 
-function getAllProblemCodes() {
+async function getAllProblemCodes() {
+  const { eventConfig } = await import('../../src/config/eventConfig.js');
   const codes = [];
   for (const t of eventConfig.tracks || []) {
     for (const p of t.problems || []) {
@@ -143,8 +143,6 @@ export default async function handler(req, res) {
       const op = opParam || 'overview';
 
       if (op === 'overview') {
-        await drainDueSyncJobs({ limit: 3 }).catch(() => {});
-
         const [eventStates, windowStatus, syncJobs, recentAttempts, auditLogs] = await Promise.all([
           queryRest('event_state?id=eq.1&select=*'),
           callRpc('get_window_status'),
@@ -210,7 +208,7 @@ export default async function handler(req, res) {
       }
 
       if (op === 'init_judging_drive') {
-        const folders = await initializeJudgingWorkspace(getAllProblemCodes());
+        const folders = await initializeJudgingWorkspace(await getAllProblemCodes());
         await queryRest('admin_audit_logs', {
           method: 'POST',
           body: {
@@ -275,11 +273,17 @@ export default async function handler(req, res) {
           return res.status(400).json({ success: false, error: 'team_id is required to retry sync.' });
         }
 
-        const roster = await callRpc('get_coordinator_roster');
-        const team = Array.isArray(roster) ? roster.find((t) => t.team_id === teamId) : null;
-        if (!team) {
+        const rows = await queryRest(
+          `teams?team_id=eq.${encodeURIComponent(teamId)}&select=team_id,team_name,track_id,problem_code,academic_tier,is_shortlisted,is_paid_verified,utr_number,round1_status,members(*)`
+        );
+        const rawTeam = Array.isArray(rows) ? rows[0] : null;
+        if (!rawTeam) {
           return res.status(404).json({ success: false, error: `Team ${teamId} not found.` });
         }
+        const team = {
+          ...rawTeam,
+          members: [...(rawTeam.members || [])].sort((a, b) => (a.role === 'leader' ? -1 : b.role === 'leader' ? 1 : 0))
+        };
 
         const jobType = String(body?.job_type || 'REGISTER_SYNC');
         const action = jobType === 'REGISTER_SYNC' ? 'register' : 'team_status_sync';

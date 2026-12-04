@@ -1359,3 +1359,44 @@ test('Official PDF downloads use _v2 single-round documents with consistent hash
   assert.ok(regSrc.includes('VELTRAXX_2.0_Problem_Statements_v2.pdf'));
   assert.ok(regSrc.includes('VELTRAXX_2.0_Rulebook_v2.pdf'));
 });
+
+test('Registration does not block on unrelated backlog drain and sends single GAS attempt (inlineRetries: 0)', async () => {
+  const { handleUnifiedPaidRegistration } = await import('../api/round2/upload-receipt.js');
+  let seenInlineRetries = null;
+  let drainCalled = false;
+
+  const res = await handleUnifiedPaidRegistration({
+    draft: {
+      team_name: 'Fast Submit Squad',
+      track_id: 'track_01',
+      problem_code: 'VTX-T1-01',
+      team_size: 3,
+      members: [
+        { full_name: 'Lead', email: 'lead@example.com', phone: '9876543210', gender: 'Male', college_name: 'SIET', department: 'VLSI', year_of_study: '3rd', level: 'UG', degree: 'B.E.' },
+        { full_name: 'M2', email: 'm2@example.com', phone: '9876543211', gender: 'Female', college_name: 'SIET', department: 'VLSI', year_of_study: '3rd', level: 'UG', degree: 'B.E.' },
+        { full_name: 'M3', email: 'm3@example.com', phone: '9876543212', gender: 'Male', college_name: 'SIET', department: 'VLSI', year_of_study: '3rd', level: 'UG', degree: 'B.E.' }
+      ]
+    },
+    utrNumber: '123456789012',
+    consentAccepted: true,
+    buffer: Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52]),
+    clientIp: '10.0.0.2'
+  }, {
+    callRpcFn: async (fn) => {
+      if (fn === 'check_rate_limit') return { allowed: true };
+      if (fn === 'preflight_paid_registration') return { ok: true, already_completed: false };
+      if (fn === 'complete_paid_registration') return { success: true, team_id: 'VTX2-099', team_name: 'Fast Submit Squad', academic_tier: 'tier_b', payment_token: 'ABCDEF' };
+      return null;
+    },
+    queryRestFn: async () => [{ id: 'job-99' }],
+    uploadDriveFn: async () => ({ fileId: 'drv-99' }),
+    driveCfg: { receiptsFolderId: 'fin-root', rootFolderId: 'root' },
+    dispatchGasFn: async (opts) => { seenInlineRetries = opts.inlineRetries; return { synced: true }; }
+  });
+
+  const srcUpload = await fs.readFile(path.resolve('api', 'round2', 'upload-receipt.js'), 'utf8');
+  assert.ok(!srcUpload.includes('drainDueSyncJobs('), 'upload-receipt must not drain unrelated sync backlog');
+  assert.equal(res.status, 200);
+  assert.equal(seenInlineRetries, 0);
+  assert.equal(drainCalled, false);
+});

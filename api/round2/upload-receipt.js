@@ -9,7 +9,7 @@ import {
   readBinaryBody
 } from '../_lib/supabaseAdmin.js';
 import { JUDGING_DRIVE_FOLDERS, getGoogleDriveConfig, uploadBinaryToDriveAndVerify } from '../_lib/googleDrive.js';
-import { dispatchToGasWithSyncTracking, drainDueSyncJobs } from '../_lib/gasClient.js';
+import { dispatchToGasWithSyncTracking } from '../_lib/gasClient.js';
 
 export const config = {
   api: {
@@ -59,8 +59,7 @@ export async function handleUnifiedPaidRegistration({
   queryRestFn = queryRest,
   uploadDriveFn = uploadBinaryToDriveAndVerify,
   driveCfg = getGoogleDriveConfig(),
-  dispatchGasFn = dispatchToGasWithSyncTracking,
-  drainSyncFn = drainDueSyncJobs
+  dispatchGasFn = dispatchToGasWithSyncTracking
 } = {}) {
   assertServerWritable('Unified paid team registration');
 
@@ -216,6 +215,7 @@ export async function handleUnifiedPaidRegistration({
     teamId,
     jobType: 'REGISTER_SYNC',
     syncJobId,
+    inlineRetries: 0,
     payload: {
       teamId,
       teamName: completeRes.team_name,
@@ -229,10 +229,6 @@ export async function handleUnifiedPaidRegistration({
       members
     }
   }).catch(() => ({ synced: false }));
-
-  if (syncResult?.synced) {
-    await drainSyncFn({ limit: 2, callRpcFn, queryRestFn }).catch(() => {});
-  }
 
   return {
     status: 200,

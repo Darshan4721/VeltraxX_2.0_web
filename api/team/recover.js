@@ -1,14 +1,10 @@
 import {
-  assertServerWritable,
   callRpc,
-  queryRest,
-  generatePasscode,
   extractClientIp,
   readJsonBody
 } from '../_lib/supabaseAdmin.js';
-import { dispatchToGasWithSyncTracking } from '../_lib/gasClient.js';
 
-export async function handleTeamRecovery(body, clientIp, { callRpcFn = callRpc, queryRestFn = queryRest, dispatchGasFn = dispatchToGasWithSyncTracking } = {}) {
+export async function handleTeamRecovery(body, clientIp, { callRpcFn = callRpc } = {}) {
   const mode = String(body?.mode || 'id').toLowerCase();
 
   // Mode 1: Privacy-preserving Team ID lookup (requires BOTH Email AND 10-digit Phone)
