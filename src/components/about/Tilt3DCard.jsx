@@ -2,7 +2,7 @@
 // High-tactile Neo-Brutalist 3D cursor-tracking card wrapper
 // Real Z-axis depth and spring physics without layout jitter
 
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useCallback, useEffect } from 'react';
 
 export default function Tilt3DCard({
   children,
@@ -16,47 +16,63 @@ export default function Tilt3DCard({
   ...rest
 }) {
   const cardRef = useRef(null);
-  const [transform, setTransform] = useState({
-    rotateX: 0,
-    rotateY: 0,
-    translateZ: 0,
-    scale: 1,
-  });
-  const [isHovered, setIsHovered] = useState(false);
+  const innerRef = useRef(null);
+  const rafRef = useRef(null);
+  const coordsRef = useRef({ x: 0, y: 0 });
+  const isHoveredRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const handleMouseMove = useCallback(
     (e) => {
-      if (!cardRef.current) return;
-      const rect = cardRef.current.getBoundingClientRect();
-      const xPct = (e.clientX - rect.left) / rect.width - 0.5; // -0.5 to +0.5
-      const yPct = (e.clientY - rect.top) / rect.height - 0.5;
+      coordsRef.current = { x: e.clientX, y: e.clientY };
+      if (rafRef.current || !cardRef.current || !innerRef.current) return;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        if (!cardRef.current || !innerRef.current || !isHoveredRef.current) return;
+        const rect = cardRef.current.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const xPct = (coordsRef.current.x - rect.left) / rect.width - 0.5; // -0.5 to +0.5
+        const yPct = (coordsRef.current.y - rect.top) / rect.height - 0.5;
 
-      const rotX = -yPct * (maxTilt * 2);
-      const rotY = xPct * (maxTilt * 2);
+        const rotX = -yPct * (maxTilt * 2);
+        const rotY = xPct * (maxTilt * 2);
 
-      setTransform({
-        rotateX: rotX,
-        rotateY: rotY,
-        translateZ: translateZ,
-        scale: scale,
+        innerRef.current.style.transition = 'transform 0.12s ease-out';
+        innerRef.current.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateZ(${translateZ}px) scale(${scale})`;
       });
     },
     [maxTilt, scale, translateZ]
   );
 
-  const handleMouseEnter = () => {
-    setIsHovered(true);
-  };
+  const handleMouseEnter = useCallback(() => {
+    isHoveredRef.current = true;
+    if (innerRef.current) {
+      innerRef.current.style.willChange = 'transform';
+    }
+  }, []);
 
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-    setTransform({
-      rotateX: 0,
-      rotateY: 0,
-      translateZ: 0,
-      scale: 1,
-    });
-  };
+  const handleMouseLeave = useCallback(() => {
+    isHoveredRef.current = false;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (innerRef.current) {
+      innerRef.current.style.transition = 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)';
+      innerRef.current.style.transform = 'rotateX(0deg) rotateY(0deg) translateZ(0px) scale(1)';
+    }
+  }, []);
+
+  const handleTransitionEnd = useCallback(() => {
+    if (!isHoveredRef.current && innerRef.current) {
+      innerRef.current.style.willChange = 'auto';
+    }
+  }, []);
 
   return (
     <Component
@@ -72,14 +88,12 @@ export default function Tilt3DCard({
       {...rest}
     >
       <div
-        className="w-full h-full [transform-style:preserve-3d] will-change-transform"
+        ref={innerRef}
+        onTransitionEnd={handleTransitionEnd}
+        className="w-full h-full [transform-style:preserve-3d]"
         style={{
-          transform: isHovered
-            ? `rotateX(${transform.rotateX.toFixed(2)}deg) rotateY(${transform.rotateY.toFixed(2)}deg) translateZ(${transform.translateZ}px) scale(${transform.scale})`
-            : 'rotateX(0deg) rotateY(0deg) translateZ(0px) scale(1)',
-          transition: isHovered
-            ? 'transform 0.12s ease-out'
-            : 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
+          transform: 'rotateX(0deg) rotateY(0deg) translateZ(0px) scale(1)',
+          transition: 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)',
         }}
       >
         {children}

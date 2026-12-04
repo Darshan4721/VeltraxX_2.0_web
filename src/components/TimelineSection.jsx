@@ -64,24 +64,15 @@ export default function TimelineSection() {
    */
   const updateScrollProgress = useCallback(() => {
     if (!containerRef.current) return;
+    // Batch all DOM geometry reads BEFORE any style writes to avoid forced layout thrashing
     const rect = containerRef.current.getBoundingClientRect();
     const vh = window.innerHeight;
-
-    // Start when top reaches 60% viewport height; End when bottom reaches 40% viewport height
     const totalTravel = rect.height + vh * 0.2;
     const currentTravel = (vh * 0.6) - rect.top;
     const rawProgress = totalTravel > 0 ? currentTravel / totalTravel : 0;
     const progress = Math.min(1, Math.max(0, rawProgress));
-
-    // Update vertical line transform in real-time with zero delay or snapping
-    if (lineFillRef.current) {
-      lineFillRef.current.style.transform = `scaleY(${progress})`;
-    }
-
-    // Line tip position on screen in viewport coordinates
     const lineTipY = rect.top + (rect.height * progress);
 
-    // Identify which nodes have been reached
     const newlyReached = new Set();
     nodeRefs.current.forEach((nodeEl, idx) => {
       if (nodeEl) {
@@ -92,6 +83,11 @@ export default function TimelineSection() {
         }
       }
     });
+
+    // Apply GPU transform write after all geometry reads finish
+    if (lineFillRef.current) {
+      lineFillRef.current.style.transform = `scaleY(${progress})`;
+    }
 
     const newKey = Array.from(newlyReached).sort((a, b) => a - b).join(',');
     if (newKey !== prevReachedStrRef.current) {

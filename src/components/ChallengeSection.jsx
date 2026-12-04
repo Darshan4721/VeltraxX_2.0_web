@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { eventConfig } from '../config/eventConfig';
+import { useStageTiltRefs } from '../hooks/useStageTiltRefs';
 import { Cpu, Terminal, Flame, FileCode, CheckCircle2, AlertOctagon, Sparkles, Layers, ShieldCheck } from 'lucide-react';
 
 export default function ChallengeSection() {
@@ -10,68 +11,17 @@ export default function ChallengeSection() {
     channel: "Registered Email & Discord"
   };
 
-  // Interactive Layer Floating & Magnetic Proximity (B2 & B3)
-  const [stageHover, setStageHover] = useState({
-    active: false,
-    x: 0,
-    y: 0,
-    pill1: { x: 0, y: 0, r: 0 },
-    pill2: { x: 0, y: 0, r: 0 },
-  });
-
-  const handleStageMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cursorX = e.clientX - rect.left;
-    const cursorY = e.clientY - rect.top;
-    const normX = (cursorX / rect.width) * 2 - 1; // -1 to 1
-    const normY = (cursorY / rect.height) * 2 - 1;
-
-    // Magnetic Proximity for Pill 1 (Top-Right: ~rect.width - 50, 30)
-    const p1x = rect.width - 50;
-    const p1y = 30;
-    const d1 = Math.hypot(cursorX - p1x, cursorY - p1y);
-    let pill1Off = { x: 0, y: 0, r: 0 };
-    if (d1 < 140) {
-      const force1 = (1 - d1 / 140);
-      pill1Off = {
-        x: ((p1x - cursorX) / (d1 || 1)) * force1 * 22,
-        y: ((p1y - cursorY) / (d1 || 1)) * force1 * 22,
-        r: (cursorX > p1x ? -5 : 5) * force1
-      };
-    }
-
-    // Magnetic Proximity for Pill 2 (Bottom-Left: ~70, rect.height - 30)
-    const p2x = 70;
-    const p2y = rect.height - 30;
-    const d2 = Math.hypot(cursorX - p2x, cursorY - p2y);
-    let pill2Off = { x: 0, y: 0, r: 0 };
-    if (d2 < 140) {
-      const force2 = (1 - d2 / 140);
-      pill2Off = {
-        x: ((p2x - cursorX) / (d2 || 1)) * force2 * 22,
-        y: ((p2y - cursorY) / (d2 || 1)) * force2 * 22,
-        r: (cursorX > p2x ? -5 : 5) * force2
-      };
-    }
-
-    setStageHover({
-      active: true,
-      x: normX,
-      y: normY,
-      pill1: pill1Off,
-      pill2: pill2Off
-    });
-  };
-
-  const handleStageLeave = () => {
-    setStageHover({
-      active: false,
-      x: 0,
-      y: 0,
-      pill1: { x: 0, y: 0, r: 0 },
-      pill2: { x: 0, y: 0, r: 0 }
-    });
-  };
+  // Interactive Layer Floating & Magnetic Proximity (rAF ref transforms — zero React re-renders)
+  const {
+    layer1Ref,
+    layer2Ref,
+    layer3Ref,
+    layer4Ref,
+    pill1Ref,
+    pill2Ref,
+    handleStageMove,
+    handleStageLeave,
+  } = useStageTiltRefs();
 
   return (
     <section id="challenge" className="py-24 bg-[#0D0D11] text-white relative overflow-hidden border-b-2 border-[#111116]">
@@ -217,10 +167,9 @@ export default function ChallengeSection() {
               
               {/* Layer 1: Giant Solar Wafer Yellow Circle (#FFE500) - Slides / Tilts Left */}
               <div 
+                ref={layer1Ref}
                 style={{
-                  transform: stageHover.active 
-                    ? `translate(-24px, ${stageHover.y * 10}px) rotate(-8deg)` 
-                    : 'none',
+                  transform: 'none',
                   transition: 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)'
                 }}
                 className="absolute w-[320px] h-[320px] sm:w-[380px] sm:h-[380px] rounded-full bg-[#FFE500] border-4 border-[#111116] shadow-[8px_8px_0px_0px_#111116] pointer-events-none"
@@ -233,10 +182,9 @@ export default function ChallengeSection() {
 
               {/* Layer 2: Tilted Hot Magenta Slab (#FF2E93) - Slides / Tilts Right */}
               <div 
+                ref={layer2Ref}
                 style={{
-                  transform: stageHover.active 
-                    ? `translate(28px, ${-stageHover.y * 12}px) rotate(16deg)` 
-                    : 'rotate(-12deg) translate(24px, -16px)',
+                  transform: 'rotate(-12deg) translate(24px, -16px)',
                   transition: 'transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1)'
                 }}
                 className="absolute w-[240px] h-[300px] sm:w-[280px] sm:h-[340px] bg-[#FF2E93] rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#111116] pointer-events-none"
@@ -248,10 +196,9 @@ export default function ChallengeSection() {
 
               {/* Layer 3: Electric Violet Wedge - Lags Slightly */}
               <div 
+                ref={layer3Ref}
                 style={{
-                  transform: stageHover.active 
-                    ? `translate(16px, 24px) rotate(-14deg)` 
-                    : 'rotate(12deg) translate(-48px, 48px)',
+                  transform: 'rotate(12deg) translate(-48px, 48px)',
                   transition: 'transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)'
                 }}
                 className="absolute w-[200px] h-[200px] bg-[#7B2FFF] rounded-2xl border-2 border-[#111116] opacity-90 shadow-[4px_4px_0px_0px_#111116] pointer-events-none" 
@@ -259,10 +206,9 @@ export default function ChallengeSection() {
 
               {/* Layer 4: Exploded 5-Tier 3D ASIC Chip Stack Cutout (B3 Asset Replacement) */}
               <div 
+                ref={layer4Ref}
                 style={{
-                  transform: stageHover.active
-                    ? `perspective(1000px) rotateX(${-stageHover.y * 14}deg) rotateY(${stageHover.x * 14}deg) scale(1.08)`
-                    : 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale(1)',
+                  transform: 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale(1)',
                   transition: 'transform 0.25s ease-out'
                 }}
                 className="relative z-20 w-[95%] h-[95%] flex items-center justify-center filter drop-shadow-[0_25px_45px_rgba(0,0,0,0.65)] pointer-events-none"
@@ -279,8 +225,9 @@ export default function ChallengeSection() {
 
               {/* Layer 5: Floating Badges with Magnetic Pointer Proximity (B2 & B3) */}
               <div 
+                ref={pill1Ref}
                 style={{
-                  transform: `rotate(6deg) translate(${stageHover.pill1.x}px, ${stageHover.pill1.y}px) rotate(${stageHover.pill1.r}deg)`,
+                  transform: 'rotate(6deg) translate(0px, 0px) rotate(0deg)',
                   transition: 'transform 0.2s ease-out'
                 }}
                 className="absolute -top-3 right-0 z-30 bg-[#00E5FF] text-[#111116] font-mono text-xs font-black px-4 py-2 rounded-xl border-2 border-[#111116] shadow-[4px_4px_0px_0px_#111116] pointer-events-none"
@@ -289,8 +236,9 @@ export default function ChallengeSection() {
               </div>
 
               <div 
+                ref={pill2Ref}
                 style={{
-                  transform: `rotate(-6deg) translate(${stageHover.pill2.x}px, ${stageHover.pill2.y}px) rotate(${stageHover.pill2.r}deg)`,
+                  transform: 'rotate(-6deg) translate(0px, 0px) rotate(0deg)',
                   transition: 'transform 0.2s ease-out'
                 }}
                 className="absolute -bottom-4 left-2 z-30 bg-[#B6FF00] text-[#111116] font-mono text-xs font-black px-4 py-2 rounded-xl border-2 border-[#111116] shadow-[4px_4px_0px_0px_#111116] pointer-events-none"

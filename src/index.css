@@ -253,15 +253,12 @@
               box-shadow 260ms ease-out;
 }
 
-.rules-grid .pop-card *,
 .rules-grid .pop-title,
 .rules-grid .pop-body,
 .rules-grid .pop-chip,
 .rules-grid .pop-footer {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
 }
 
 /* Card-Specific Subtle Mischief Rotations & Colored Shadows */

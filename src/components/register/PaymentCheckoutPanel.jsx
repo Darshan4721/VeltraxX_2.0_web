@@ -23,6 +23,83 @@ function makeIdempotencyKey() {
   return `vtx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function CheckoutHoldCountdown({ isPaymentsEnabled, reservation, teamData, windowStatus, onExpiredChange }) {
+  const fallbackMinutes = windowStatus?.payment_reservation_minutes || eventConfig.registration?.paymentReservationMinutes || 5;
+  const [timeLeft, setTimeLeft] = useState({
+    minutes: fallbackMinutes,
+    seconds: 0,
+    isExpired: false
+  });
+  const expiredReportedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isPaymentsEnabled) {
+      expiredReportedRef.current = false;
+      onExpiredChange?.(false);
+      setTimeLeft({ minutes: fallbackMinutes, seconds: 0, isExpired: false });
+      return undefined;
+    }
+
+    const deadlineSource = reservation?.expires_at || reservation?.payment_deadline || teamData?.payment_deadline;
+    const deadlineMs = deadlineSource
+      ? new Date(deadlineSource).getTime()
+      : Date.now() + fallbackMinutes * 60 * 1000;
+
+    const tick = () => {
+      const diff = deadlineMs - Date.now();
+      if (diff <= 0) {
+        if (!expiredReportedRef.current) {
+          expiredReportedRef.current = true;
+          onExpiredChange?.(true);
+        }
+        setTimeLeft({ minutes: 0, seconds: 0, isExpired: true });
+      } else {
+        if (expiredReportedRef.current) {
+          expiredReportedRef.current = false;
+          onExpiredChange?.(false);
+        }
+        const totalSecs = Math.floor(diff / 1000);
+        setTimeLeft({
+          minutes: Math.floor(totalSecs / 60),
+          seconds: totalSecs % 60,
+          isExpired: false
+        });
+      }
+    };
+
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [isPaymentsEnabled, reservation, teamData, fallbackMinutes, onExpiredChange]);
+
+  if (!isPaymentsEnabled) {
+    return (
+      <div className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-white/10 border border-white/20 text-[11px] sm:text-xs font-semibold text-white/80 flex items-center gap-1">
+        <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FFE500]" />
+        <span>Locked</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1 ${
+        timeLeft.isExpired
+          ? 'bg-[#FF2E93] text-white border-white/30'
+          : 'bg-white/10 text-[#FFE500] border-[#FFE500]/40'
+      }`}
+      title="Seat reservation countdown"
+    >
+      <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+      <span>
+        {timeLeft.isExpired
+          ? 'Expired'
+          : `${String(timeLeft.minutes).padStart(2, '0')}:${String(timeLeft.seconds).padStart(2, '0')}`}
+      </span>
+    </div>
+  );
+}
+
 /**
  * Shared Unified Payment Pop-Up Panel.
  * Fixed upper region stays pinned (team name, ₹1,500 total, static QR, live countdown when open)
@@ -55,11 +132,7 @@ export default function PaymentCheckoutPanel({
     reservation?.idempotency_key || makeIdempotencyKey()
   );
 
-  const [timeLeft, setTimeLeft] = useState({
-    minutes: 5,
-    seconds: 0,
-    isExpired: false
-  });
+  const [isHoldExpired, setIsHoldExpired] = useState(false);
 
   useEffect(() => {
     if (initialWindowStatus) {
@@ -85,39 +158,6 @@ export default function PaymentCheckoutPanel({
   const payeeName = eventConfig.registration?.payeeName || 'VELTRAXX 2.0';
   const qrImagePath = eventConfig.registration?.paymentQrPath || '/images/payment-qr.png';
   const displayTeamLabel = unifiedDraft?.team_name || teamData?.team_name || 'Your Squad';
-
-  // Reservation countdown runs ONLY while payments are unlocked
-  useEffect(() => {
-    if (!isPaymentsEnabled) {
-      const resetMinutes = windowStatus?.payment_reservation_minutes || eventConfig.registration?.paymentReservationMinutes || 5;
-      setTimeLeft({ minutes: resetMinutes, seconds: 0, isExpired: false });
-      return undefined;
-    }
-
-    const deadlineSource = reservation?.expires_at || reservation?.payment_deadline || teamData?.payment_deadline;
-    const fallbackMinutes = windowStatus?.payment_reservation_minutes || eventConfig.registration?.paymentReservationMinutes || 5;
-    const deadlineMs = deadlineSource
-      ? new Date(deadlineSource).getTime()
-      : Date.now() + fallbackMinutes * 60 * 1000;
-
-    const tick = () => {
-      const diff = deadlineMs - Date.now();
-      if (diff <= 0) {
-        setTimeLeft({ minutes: 0, seconds: 0, isExpired: true });
-      } else {
-        const totalSecs = Math.floor(diff / 1000);
-        setTimeLeft({
-          minutes: Math.floor(totalSecs / 60),
-          seconds: totalSecs % 60,
-          isExpired: false
-        });
-      }
-    };
-
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [isPaymentsEnabled, reservation, teamData, windowStatus]);
 
   const handleScreenshotChange = (e) => {
     setErrorMsg('');
@@ -247,28 +287,13 @@ export default function PaymentCheckoutPanel({
               ₹{totalAmount.toLocaleString()}
             </span>
 
-            {isPaymentsEnabled ? (
-              <div
-                className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl border text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1 ${
-                  timeLeft.isExpired
-                    ? 'bg-[#FF2E93] text-white border-white/30'
-                    : 'bg-white/10 text-[#FFE500] border-[#FFE500]/40'
-                }`}
-                title="Seat reservation countdown"
-              >
-                <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                <span>
-                  {timeLeft.isExpired
-                    ? 'Expired'
-                    : `${String(timeLeft.minutes).padStart(2, '0')}:${String(timeLeft.seconds).padStart(2, '0')}`}
-                </span>
-              </div>
-            ) : (
-              <div className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-white/10 border border-white/20 text-[11px] sm:text-xs font-semibold text-white/80 flex items-center gap-1">
-                <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FFE500]" />
-                <span>Locked</span>
-              </div>
-            )}
+            <CheckoutHoldCountdown
+              isPaymentsEnabled={isPaymentsEnabled}
+              reservation={reservation}
+              teamData={teamData}
+              windowStatus={windowStatus}
+              onExpiredChange={setIsHoldExpired}
+            />
 
             {onClose && (
               <button
@@ -342,7 +367,7 @@ export default function PaymentCheckoutPanel({
           UTR INPUT, EXPANDABLE SCREENSHOT UPLOAD & PREVIEW, SUBMIT BUTTON
          =================================================================== */}
       <div className="flex-1 overflow-y-auto scroll-smooth p-5 sm:p-6 space-y-5 bg-white">
-        {isPaymentsEnabled && timeLeft.isExpired && (
+        {isPaymentsEnabled && isHoldExpired && (
           <div className="p-3.5 rounded-xl bg-[#FFE500]/20 border-2 border-[#111116] flex items-start gap-2.5 text-xs sm:text-sm text-[#111116]">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#FF2E93]" />
             <div>

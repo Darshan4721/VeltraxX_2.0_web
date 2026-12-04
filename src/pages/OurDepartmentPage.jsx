@@ -3,10 +3,9 @@
 // Shares modular departmental sections from AboutPage with an isolated same-page
 // header (DepartmentNavbar), zero hackathon registration CTAs, and no public Footer.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import SeoHead from '../components/common/SeoHead';
 import DepartmentNavbar from '../components/department/DepartmentNavbar';
-import { smoothScrollTo } from '../components/ScrollManager';
 import AboutHero from '../components/about/AboutHero';
 import AboutMarqueeStats from '../components/about/AboutMarqueeStats';
 import AboutLeadership from '../components/about/AboutLeadership';
@@ -25,17 +24,6 @@ export default function OurDepartmentPage() {
     isOpen: false,
     activeIndex: 0,
   });
-
-  // Handle deep-link #hash navigation cleanly after lazy route mount
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (!hash) return;
-    const id = hash.replace('#', '');
-    const timer = setTimeout(() => {
-      smoothScrollTo(id);
-    }, 120);
-    return () => clearTimeout(timer);
-  }, []);
 
   const openLightbox = (index = 0) => {
     setLightboxState({ isOpen: true, activeIndex: index });

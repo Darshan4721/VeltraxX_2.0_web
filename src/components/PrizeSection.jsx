@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useCallback, useEffect } from 'react';
 import { eventConfig } from '../config/eventConfig';
 import { Award, Trophy, Briefcase, FileCheck, CheckCircle2, Sparkles, ArrowRight, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -6,30 +6,83 @@ import { Link } from 'react-router-dom';
 export default function PrizeSection() {
   const { prizes } = eventConfig;
 
-  // Interactive 3D Trophy Mouse Tilt
-  const [trophyHover, setTrophyHover] = useState({
-    active: false,
-    x: 0,
-    y: 0
-  });
+  // Interactive 3D Trophy Mouse Tilt (rAF ref transforms — zero React re-renders)
+  const layer1Ref = useRef(null);
+  const layer2Ref = useRef(null);
+  const layer3Ref = useRef(null);
+  const layer4Ref = useRef(null);
+  const rafRef = useRef(null);
+  const latestRef = useRef({ el: null, clientX: 0, clientY: 0 });
+  const activeRef = useRef(false);
 
-  const handleTrophyMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cursorX = e.clientX - rect.left;
-    const cursorY = e.clientY - rect.top;
-    const normX = (cursorX / rect.width) * 2 - 1; // -1 to 1
-    const normY = (cursorY / rect.height) * 2 - 1;
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
-    setTrophyHover({
-      active: true,
-      x: normX,
-      y: normY
+  const handleTrophyMove = useCallback((e) => {
+    activeRef.current = true;
+    latestRef.current = {
+      el: e.currentTarget,
+      clientX: e.clientX,
+      clientY: e.clientY,
+    };
+    if (rafRef.current) return;
+
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const { el, clientX, clientY } = latestRef.current;
+      if (!activeRef.current || !el) return;
+
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const normX = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const normY = ((clientY - rect.top) / rect.height) * 2 - 1;
+
+      if (layer1Ref.current) {
+        layer1Ref.current.style.willChange = 'transform';
+        layer1Ref.current.style.transform = `translate(${-normX * 15}px, ${-normY * 15}px) rotate(${normX * -6}deg)`;
+      }
+      if (layer2Ref.current) {
+        layer2Ref.current.style.willChange = 'transform';
+        layer2Ref.current.style.transform = `translate(${normX * 18}px, ${normY * 18}px) rotate(16deg)`;
+      }
+      if (layer3Ref.current) {
+        layer3Ref.current.style.willChange = 'transform';
+        layer3Ref.current.style.transform = `translate(${normX * -10}px, ${normY * 12}px) rotate(-8deg)`;
+      }
+      if (layer4Ref.current) {
+        layer4Ref.current.style.willChange = 'transform';
+        layer4Ref.current.style.transform = `perspective(800px) rotateX(${-normY * 16}deg) rotateY(${normX * 16}deg) scale(1.08)`;
+      }
     });
-  };
+  }, []);
 
-  const handleTrophyLeave = () => {
-    setTrophyHover({ active: false, x: 0, y: 0 });
-  };
+  const handleTrophyLeave = useCallback(() => {
+    activeRef.current = false;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (layer1Ref.current) {
+      layer1Ref.current.style.transform = 'none';
+      layer1Ref.current.style.willChange = 'auto';
+    }
+    if (layer2Ref.current) {
+      layer2Ref.current.style.transform = 'rotate(12deg) translate(16px, -12px)';
+      layer2Ref.current.style.willChange = 'auto';
+    }
+    if (layer3Ref.current) {
+      layer3Ref.current.style.transform = 'rotate(-6deg) translate(-24px, 32px)';
+      layer3Ref.current.style.willChange = 'auto';
+    }
+    if (layer4Ref.current) {
+      layer4Ref.current.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg) scale(1)';
+      layer4Ref.current.style.willChange = 'auto';
+    }
+  }, []);
 
   return (
     <section id="prizes" className="py-24 bg-white relative border-b-3 border-[#111116] overflow-hidden">
@@ -74,10 +127,9 @@ export default function PrizeSection() {
                 
                 {/* Layer 1: Giant Solar Wafer Yellow Circle with Dynamic Counter-Tilt */}
                 <div 
+                  ref={layer1Ref}
                   style={{
-                    transform: trophyHover.active
-                      ? `translate(${-trophyHover.x * 15}px, ${-trophyHover.y * 15}px) rotate(${trophyHover.x * -6}deg)`
-                      : 'none',
+                    transform: 'none',
                     transition: 'transform 0.3s ease-out'
                   }}
                   className="absolute w-[240px] h-[240px] sm:w-[280px] sm:h-[280px] rounded-full bg-[#FFE500] border-4 border-[#111116] shadow-[6px_6px_0px_0px_#111116]"
@@ -87,10 +139,9 @@ export default function PrizeSection() {
 
                 {/* Layer 2: Tilted Hot Magenta Slab */}
                 <div 
+                  ref={layer2Ref}
                   style={{
-                    transform: trophyHover.active
-                      ? `translate(${trophyHover.x * 18}px, ${trophyHover.y * 18}px) rotate(16deg)`
-                      : 'rotate(12deg) translate(16px, -12px)',
+                    transform: 'rotate(12deg) translate(16px, -12px)',
                     transition: 'transform 0.35s ease-out'
                   }}
                   className="absolute w-[190px] h-[240px] sm:w-[220px] sm:h-[270px] bg-[#FF2E93] rounded-2xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116]"
@@ -98,10 +149,9 @@ export default function PrizeSection() {
 
                 {/* Layer 3: Deep Obsidian Shard */}
                 <div 
+                  ref={layer3Ref}
                   style={{
-                    transform: trophyHover.active
-                      ? `translate(${trophyHover.x * -10}px, ${trophyHover.y * 12}px) rotate(-8deg)`
-                      : 'rotate(-6deg) translate(-24px, 32px)',
+                    transform: 'rotate(-6deg) translate(-24px, 32px)',
                     transition: 'transform 0.4s ease-out'
                   }}
                   className="absolute w-[150px] h-[150px] bg-[#0D0D11] rounded-2xl border-2 border-[#111116] opacity-90 shadow-[4px_4px_0px_0px_#111116]"
@@ -109,10 +159,9 @@ export default function PrizeSection() {
 
                 {/* Layer 4: 3D Championship Golden Wafer Trophy Cutout with 3D Perspective Scale */}
                 <div 
+                  ref={layer4Ref}
                   style={{
-                    transform: trophyHover.active
-                      ? `perspective(800px) rotateX(${-trophyHover.y * 16}deg) rotateY(${trophyHover.x * 16}deg) scale(1.08)`
-                      : 'perspective(800px) rotateX(0deg) rotateY(0deg) scale(1)',
+                    transform: 'perspective(800px) rotateX(0deg) rotateY(0deg) scale(1)',
                     transition: 'transform 0.25s ease-out'
                   }}
                   className="relative z-20 w-[95%] h-[95%] flex items-center justify-center filter drop-shadow-[0_25px_40px_rgba(0,0,0,0.35)]"

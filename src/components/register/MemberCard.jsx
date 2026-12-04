@@ -20,11 +20,12 @@ import {
 
 const YEAR_OPTIONS = ["1st", "2nd", "3rd", "4th", "5th", "Final-year passed out", "Not applicable"];
 
-export default function MemberCard({
+const MemberCard = React.memo(function MemberCard({
   index, // 0 for Leader, 1-3 for Members
   member,
   leaderData,
   onChange,
+  onMemberChange,
   errors = {}
 }) {
   const isLeader = index === 0;
@@ -48,7 +49,12 @@ export default function MemberCard({
 
   // Helper updater
   const updateField = (field, val) => {
-    onChange({ ...member, [field]: val });
+    const next = { ...member, [field]: val };
+    if (onMemberChange) {
+      onMemberChange(index, next);
+    } else if (onChange) {
+      onChange(next);
+    }
   };
 
   const degreeOptions = getDegreesForLevel(member.level || 'UG');
@@ -529,4 +535,6 @@ export default function MemberCard({
 
     </div>
   );
-}
+});
+
+export default MemberCard;

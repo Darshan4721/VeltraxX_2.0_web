@@ -18,10 +18,7 @@ import {
   FileText
 } from 'lucide-react';
 
-export default function HeroSection() {
-  const { event, registration, stages } = eventConfig;
-
-  // Real-time Countdown calculation to Round 1 Close (07 Dec 2026, 23:59:59 IST)
+function HeroCountdown({ targetDateStr }) {
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -30,13 +27,11 @@ export default function HeroSection() {
   });
 
   useEffect(() => {
-    const targetDateStr = event?.dates?.registrationClose || event?.dates?.round1RegistrationClose || '2026-12-12T23:59:59+05:30';
     const target = new Date(targetDateStr).getTime();
-    
-    const updateCountdown = () => {
-      const now = new Date().getTime();
-      const diff = Math.max(0, target - now);
 
+    const updateCountdown = () => {
+      const now = Date.now();
+      const diff = Math.max(0, target - now);
       setTimeLeft({
         days: Math.floor(diff / (1000 * 60 * 60 * 24)),
         hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
@@ -48,7 +43,60 @@ export default function HeroSection() {
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [event?.dates?.round1RegistrationClose]);
+  }, [targetDateStr]);
+
+  return (
+    <div className="w-full max-w-xl bg-[#0D0D11] text-white rounded-2xl p-3.5 sm:p-4 border-2 border-[#111116] shadow-[4px_4px_0px_0px_#FFE500] relative overflow-hidden mb-3">
+      {/* Radiant Neon Ambient Halo */}
+      <div className="absolute top-0 right-0 w-36 h-36 bg-[#FF2E93]/20 rounded-full blur-2xl pointer-events-none" />
+
+      <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10 relative z-10">
+        <span className="font-mono text-xs text-white/90 font-bold flex items-center gap-2">
+          <Clock className="w-4 h-4 text-[#FFE500]" />
+          <span>REGISTRATION CLOSES (12 DEC 2026, 11:59 PM IST)</span>
+        </span>
+        <span className="font-mono text-[10px] font-black bg-[#FFE500] text-[#111116] px-2 py-0.5 rounded">
+          MAX 60 TEAMS
+        </span>
+      </div>
+
+      {/* 4 Frosted Translucent Dark Glass Digit Containers with Vivid Neon Values */}
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center relative z-10">
+        <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
+          <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#FFE500]">
+            {String(timeLeft.days).padStart(2, '0')}
+          </div>
+          <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Days</div>
+        </div>
+
+        <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
+          <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#00E5FF]">
+            {String(timeLeft.hours).padStart(2, '0')}
+          </div>
+          <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Hours</div>
+        </div>
+
+        <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
+          <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#B6FF00]">
+            {String(timeLeft.minutes).padStart(2, '0')}
+          </div>
+          <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Mins</div>
+        </div>
+
+        <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
+          <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#FF2E93]">
+            {String(timeLeft.seconds).padStart(2, '0')}
+          </div>
+          <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Secs</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function HeroSection() {
+  const { event, registration, stages } = eventConfig;
+  const targetDateStr = event?.dates?.registrationClose || event?.dates?.round1RegistrationClose || '2026-12-12T23:59:59+05:30';
 
   return (
     <section id="overview" className="relative min-h-[90vh] pt-4 sm:pt-6 md:pt-8 lg:pt-6 pb-6 md:pb-10 overflow-hidden bg-[#FBFBFB] bg-tech-grid border-b-2 border-[#111116]">
@@ -150,53 +198,9 @@ export default function HeroSection() {
             </div>
 
             {/* =========================================================================
-                HIGH-VOLTAGE REALTIME COUNTDOWN STRIP (Positioned right below CTA buttons)
+                HIGH-VOLTAGE REALTIME COUNTDOWN STRIP (Isolated Leaf Component)
                ========================================================================= */}
-            <div className="w-full max-w-xl bg-[#0D0D11] text-white rounded-2xl p-3.5 sm:p-4 border-2 border-[#111116] shadow-[4px_4px_0px_0px_#FFE500] relative overflow-hidden mb-3">
-              {/* Radiant Neon Ambient Halo */}
-              <div className="absolute top-0 right-0 w-36 h-36 bg-[#FF2E93]/20 rounded-full blur-2xl pointer-events-none" />
-              
-              <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10 relative z-10">
-                <span className="font-mono text-xs text-white/90 font-bold flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#FFE500]" />
-                  <span>REGISTRATION CLOSES (12 DEC 2026, 11:59 PM IST)</span>
-                </span>
-                <span className="font-mono text-[10px] font-black bg-[#FFE500] text-[#111116] px-2 py-0.5 rounded">
-                  MAX 60 TEAMS
-                </span>
-              </div>
-
-              {/* 4 Frosted Translucent Dark Glass Digit Containers with Vivid Neon Values */}
-              <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center relative z-10">
-                <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
-                  <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#FFE500]">
-                    {String(timeLeft.days).padStart(2, '0')}
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Days</div>
-                </div>
-
-                <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
-                  <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#00E5FF]">
-                    {String(timeLeft.hours).padStart(2, '0')}
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Hours</div>
-                </div>
-
-                <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
-                  <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#B6FF00]">
-                    {String(timeLeft.minutes).padStart(2, '0')}
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Mins</div>
-                </div>
-
-                <div className="bg-white/10 rounded-xl p-1.5 sm:p-2.5 border border-white/10">
-                  <div className="font-mono text-xl sm:text-2xl md:text-3xl font-black text-[#FF2E93]">
-                    {String(timeLeft.seconds).padStart(2, '0')}
-                  </div>
-                  <div className="text-[9px] sm:text-[10px] font-mono text-white/60 uppercase tracking-wider sm:tracking-widest mt-0.5 font-bold">Secs</div>
-                </div>
-              </div>
-            </div>
+            <HeroCountdown targetDateStr={targetDateStr} />
 
             {/* Single Unified Paid Registration Micro-Note */}
             <div className="font-mono text-xs text-[#111116]/80 flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2">

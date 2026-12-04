@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SeoHead from '../components/common/SeoHead';
 import { eventConfig } from '../config/eventConfig';
@@ -158,13 +158,13 @@ export default function RegisterPage() {
     return () => clearTimeout(timer);
   }, [teamName, teamSize, selectedTrackId, problemCode, academicTier, members, pageState]);
 
-  const handleMemberChange = (index, updated) => {
+  const handleMemberChange = useCallback((index, updated) => {
     setMembers(prev => {
       const next = [...prev];
       next[index] = updated;
       return next;
     });
-  };
+  }, []);
 
   const copyToClipboard = (text, type) => {
     if (navigator?.clipboard?.writeText) {
@@ -845,8 +845,8 @@ export default function RegisterPage() {
                 key={index}
                 index={index}
                 member={member}
-                leaderData={members[0]}
-                onChange={(updated) => handleMemberChange(index, updated)}
+                leaderData={index === 0 ? undefined : members[0]}
+                onMemberChange={handleMemberChange}
                 errors={errors}
               />
             ))}

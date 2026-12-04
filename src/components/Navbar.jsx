@@ -213,14 +213,21 @@ export default function Navbar() {
     return () => clearTimeout(timer);
   }, [activeKey, location.pathname]);
 
-  // Recalibrate line on window resize and font load
+  // Recalibrate line on window resize (debounced + passive) and font load
   useEffect(() => {
-    const handleResize = () => updateActiveLine(false);
-    window.addEventListener('resize', handleResize);
+    let resizeTimer;
+    const handleResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => updateActiveLine(false), 100);
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => updateActiveLine(false));
     }
-    return () => window.removeEventListener('resize', handleResize);
+    return () => {
+      clearTimeout(resizeTimer);
+      window.removeEventListener('resize', handleResize);
+    };
   }, [activeKey, location.pathname]);
 
   // Real-time Scroll Spy on Home Page (rAF throttled + exact viewport bounds)
