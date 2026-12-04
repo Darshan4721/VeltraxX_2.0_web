@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import gsap from 'gsap';
 import { 
   getTrackerRoster, 
   getLiveEventState, 
@@ -9,6 +8,7 @@ import {
   exportRegistrationsToXLSX,
   adminDeleteTeam,
   getAdminOverview,
+  triggerAdminSyncDrain,
   adminUpdateEventState,
   adminVerifyRound2Payment,
   adminGrantPaymentAccess,
@@ -163,32 +163,38 @@ export default function TrackerPage() {
     closeReceiptPreview();
   };
 
+  const receiptCacheRef = useRef(new Map());
+
   const openReceiptPreview = async (team) => {
     setReceiptPreviewTeam(team);
     setReceiptLoadError('');
-    if (receiptBlobUrl) {
-      URL.revokeObjectURL(receiptBlobUrl);
-      setReceiptBlobUrl('');
-    }
+    setReceiptBlobUrl('');
     const rawUrl = team?.payment_screenshot_url || '';
     if (!rawUrl) {
       setReceiptLoadError('No payment screenshot has been uploaded for this team yet.');
       return;
     }
     if (rawUrl.startsWith('/api/admin/action') && authData?.token) {
-      setIsReceiptLoading(true);
-      try {
-        const parsed = new URL(rawUrl, window.location.origin);
-        const fileId = parsed.searchParams.get('fileId') || parsed.searchParams.get('file_id');
-        if (fileId) {
-          const blob = await fetchProtectedDriveFileBlobUrl(authData.token, team.team_id, fileId);
-          setReceiptBlobUrl(blob);
+      const parsed = new URL(rawUrl, window.location.origin);
+      const fileId = parsed.searchParams.get('fileId') || parsed.searchParams.get('file_id');
+      if (fileId) {
+        const cacheKey = `${team.team_id}:${fileId}`;
+        const cached = receiptCacheRef.current.get(cacheKey);
+        if (cached) {
+          setReceiptBlobUrl(cached);
           return;
         }
-      } catch (err) {
-        setReceiptLoadError(err?.message || 'Unable to load private Drive receipt image.');
-      } finally {
-        setIsReceiptLoading(false);
+        setIsReceiptLoading(true);
+        try {
+          const blob = await fetchProtectedDriveFileBlobUrl(authData.token, team.team_id, fileId);
+          receiptCacheRef.current.set(cacheKey, blob);
+          setReceiptBlobUrl(blob);
+          return;
+        } catch (err) {
+          setReceiptLoadError(err?.message || 'Unable to load private Drive receipt image.');
+        } finally {
+          setIsReceiptLoading(false);
+        }
       }
     }
     setReceiptBlobUrl(rawUrl);
@@ -196,9 +202,6 @@ export default function TrackerPage() {
 
   const closeReceiptPreview = () => {
     setReceiptPreviewTeam(null);
-    if (receiptBlobUrl && receiptBlobUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(receiptBlobUrl);
-    }
     setReceiptBlobUrl('');
     setReceiptLoadError('');
   };
@@ -208,13 +211,6 @@ export default function TrackerPage() {
   const [feeSaveMessage, setFeeSaveMessage] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
   const [revokeNotification, setRevokeNotification] = useState(null);
-
-  // Live timer tick for real-time payment deadlines in Tab 2
-  const [nowTime, setNowTime] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNowTime(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Cooldown timer for security exponential backoff
   useEffect(() => {
@@ -246,6 +242,16 @@ export default function TrackerPage() {
 
     if (authData?.token) {
       loadRoster(authData.token);
+    } else {
+      // Load initial public event state only while waiting on login screen
+      getLiveEventState().then(state => {
+        if (state) {
+          setIsClockPublic(Boolean(state.is_clock_public));
+          setClockState(state.clock_state || 'STOPPED');
+          if (state.live_announcement_text) setAnnouncementText(state.live_announcement_text);
+          if (state.round2_fee_per_member) setRound2FeePerMember(state.round2_fee_per_member);
+        }
+      }).catch(() => {});
     }
 
     const authSub = supabase?.auth?.onAuthStateChange((_event, session) => {
@@ -258,19 +264,15 @@ export default function TrackerPage() {
       }
     });
 
-    // Load initial event state
-    getLiveEventState().then(state => {
-      if (state) {
-        setIsClockPublic(Boolean(state.is_clock_public));
-        setClockState(state.clock_state || 'STOPPED');
-        if (state.live_announcement_text) setAnnouncementText(state.live_announcement_text);
-        if (state.round2_fee_per_member) setRound2FeePerMember(state.round2_fee_per_member);
-      }
-    }).catch(() => {});
-
     return () => {
       authSub?.data?.subscription?.unsubscribe?.();
       if (refreshToastTimeoutRef.current) clearTimeout(refreshToastTimeoutRef.current);
+      for (const blobUrl of receiptCacheRef.current.values()) {
+        if (typeof blobUrl === 'string' && blobUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(blobUrl);
+        }
+      }
+      receiptCacheRef.current.clear();
     };
   }, []);
 
@@ -282,12 +284,14 @@ export default function TrackerPage() {
     }
   };
 
-  const loadRoster = async (token, { throwOnError = false } = {}) => {
+  const loadRoster = async (token, { throwOnError = false, skipTokenCheck = false } = {}) => {
     const reqId = ++loadRequestIdRef.current;
     setIsLoading(true);
     setAuthError('');
     try {
-      const activeToken = await getFreshCoordinatorToken(token);
+      const activeToken = skipTokenCheck && token
+        ? String(token).trim()
+        : await getFreshCoordinatorToken(token);
       if (reqId !== loadRequestIdRef.current) return null;
 
       setAuthData(prev => {
@@ -298,8 +302,8 @@ export default function TrackerPage() {
       });
 
       const [data, ov] = await Promise.all([
-        getTrackerRoster(activeToken),
-        getAdminOverview(activeToken).catch(() => null)
+        getTrackerRoster(activeToken, { skipTokenCheck: true }),
+        getAdminOverview(activeToken, { skipTokenCheck: true }).catch(() => null)
       ]);
       if (reqId !== loadRequestIdRef.current) return null;
 
@@ -326,6 +330,27 @@ export default function TrackerPage() {
           setMaxTeamsCapInput(ov.event_state.max_teams_cap ?? 60);
           setReservationMinsInput(ov.event_state.payment_reservation_minutes ?? 5);
           setRegOverride(ov.event_state.registration_override || 'AUTO');
+        }
+        const nowMs = Date.now();
+        const hasDueJobs = Array.isArray(ov.sync_jobs) && ov.sync_jobs.some((j) =>
+          (j.status === 'PENDING' || j.status === 'FAILED') &&
+          (j.attempts || 0) < (j.max_attempts || 6) &&
+          (!j.next_retry_at || new Date(j.next_retry_at).getTime() <= nowMs)
+        );
+        if (hasDueJobs) {
+          triggerAdminSyncDrain(activeToken, { skipTokenCheck: true })
+            .then((summary) => {
+              if (reqId === loadRequestIdRef.current && summary?.processed > 0) {
+                return getAdminOverview(activeToken, { skipTokenCheck: true })
+                  .then((freshOv) => {
+                    if (reqId === loadRequestIdRef.current && freshOv?.success) {
+                      setAdminOverview(freshOv);
+                    }
+                  })
+                  .catch(() => {});
+              }
+            })
+            .catch(() => {});
         }
       }
       return list;
@@ -410,7 +435,7 @@ export default function TrackerPage() {
       sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authResult));
       setAuthData(authResult);
       setFailedAttempts(0);
-      await loadRoster(authResult.token);
+      await loadRoster(authResult.token, { skipTokenCheck: true });
     } catch (err) {
       const newAttempts = failedAttempts + 1;
       setFailedAttempts(newAttempts);
@@ -429,6 +454,12 @@ export default function TrackerPage() {
   const handleLogout = () => {
     supabase?.auth?.signOut?.().catch(() => {});
     try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch {}
+    for (const blobUrl of receiptCacheRef.current.values()) {
+      if (typeof blobUrl === 'string' && blobUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(blobUrl);
+      }
+    }
+    receiptCacheRef.current.clear();
     setAuthData(null);
     setIsUnlocked(false);
     setTeams([]);
@@ -760,37 +791,62 @@ export default function TrackerPage() {
     URL.revokeObjectURL(url);
   };
 
-  // Filtered Teams for Tab 1 - Uniform 3-Status + Multi-Field Search
-  const filteredRound1Teams = teams.filter(t => {
+  // Filtered Teams for Tab 1 - Uniform 3-Status + Multi-Field Search (Memoized)
+  const filteredRound1Teams = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch = !q || (
-      (t.team_id && t.team_id.toLowerCase().includes(q)) ||
-      (t.team_name && t.team_name.toLowerCase().includes(q)) ||
-      (t.problem_code && t.problem_code.toLowerCase().includes(q)) ||
-      (t.track_id && t.track_id.toLowerCase().includes(q)) ||
-      (t.academic_tier && t.academic_tier.toLowerCase().includes(q)) ||
-      (t.round1_status && t.round1_status.toLowerCase().includes(q)) ||
-      (t.utr_number && String(t.utr_number).toLowerCase().includes(q)) ||
-      (Array.isArray(t.members) && t.members.some(m =>
-        (m.full_name || m.name || '').toLowerCase().includes(q) ||
-        (m.email || '').toLowerCase().includes(q) ||
-        String(m.phone || '').toLowerCase().includes(q) ||
-        (m.college_name || m.college || '').toLowerCase().includes(q) ||
-        (m.department || '').toLowerCase().includes(q) ||
-        (m.year_of_study || '').toLowerCase().includes(q) ||
-        String(m.roll_number || m.reg_no || '').toLowerCase().includes(q)
-      ))
-    );
-    if (!matchesSearch) return false;
+    return teams.filter(t => {
+      const matchesSearch = !q || (
+        (t.team_id && t.team_id.toLowerCase().includes(q)) ||
+        (t.team_name && t.team_name.toLowerCase().includes(q)) ||
+        (t.problem_code && t.problem_code.toLowerCase().includes(q)) ||
+        (t.track_id && t.track_id.toLowerCase().includes(q)) ||
+        (t.academic_tier && t.academic_tier.toLowerCase().includes(q)) ||
+        (t.round1_status && t.round1_status.toLowerCase().includes(q)) ||
+        (t.utr_number && String(t.utr_number).toLowerCase().includes(q)) ||
+        (Array.isArray(t.members) && t.members.some(m =>
+          (m.full_name || m.name || '').toLowerCase().includes(q) ||
+          (m.email || '').toLowerCase().includes(q) ||
+          String(m.phone || '').toLowerCase().includes(q) ||
+          (m.college_name || m.college || '').toLowerCase().includes(q) ||
+          (m.department || '').toLowerCase().includes(q) ||
+          (m.year_of_study || '').toLowerCase().includes(q) ||
+          String(m.roll_number || m.reg_no || '').toLowerCase().includes(q)
+        ))
+      );
+      if (!matchesSearch) return false;
 
-    const pState = derivePaymentStatus(t);
-    if (round1Filter === 'ALL') return true;
-    return pState === round1Filter;
-  });
+      const pState = derivePaymentStatus(t);
+      if (round1Filter === 'ALL') return true;
+      return pState === round1Filter;
+    });
+  }, [teams, searchQuery, round1Filter]);
 
-  // Confirmed / Active Teams for Attendance & Payment Ledger
-  const shortlistedTeams = teams.filter(t => t.round1_status !== 'rejected');
+  // Confirmed / Active Teams & KPI Metrics (Memoized)
+  const activeTeamsList = useMemo(() => teams.filter(t => t.round1_status !== 'rejected'), [teams]);
+  const shortlistedTeams = activeTeamsList;
   const waitlistedTeams = [];
+
+  const {
+    totalTeamsCount,
+    paidVerifiedCount,
+    submittedProofCount,
+    notPaidCount,
+    rejectedTeamsCount
+  } = useMemo(() => ({
+    totalTeamsCount: activeTeamsList.length,
+    paidVerifiedCount: activeTeamsList.filter(t => !!t.is_paid_verified).length,
+    submittedProofCount: activeTeamsList.filter(t => !t.is_paid_verified && !!t.utr_number).length,
+    notPaidCount: activeTeamsList.filter(t => !t.is_paid_verified && !t.utr_number).length,
+    rejectedTeamsCount: teams.length - activeTeamsList.length
+  }), [teams, activeTeamsList]);
+
+  const gmailComposeUrlMap = useMemo(() => {
+    const map = new Map();
+    for (const t of teams) {
+      map.set(t.team_id, buildGmailComposeUrl(t));
+    }
+    return map;
+  }, [teams]);
 
   // =========================================================================
   // COORDINATOR AUTHENTICATION SCREEN
@@ -879,13 +935,6 @@ export default function TrackerPage() {
   // =========================================================================
   // UNLOCKED 4-TAB ADMIN COMMAND CENTER
   // =========================================================================
-  // Executive KPI Roster Metrics (Single-Round 60-Team Cap)
-  const activeTeamsList = teams.filter(t => t.round1_status !== 'rejected');
-  const totalTeamsCount = activeTeamsList.length;
-  const paidVerifiedCount = activeTeamsList.filter(t => !!t.is_paid_verified).length;
-  const submittedProofCount = activeTeamsList.filter(t => !t.is_paid_verified && !!t.utr_number).length;
-  const notPaidCount = activeTeamsList.filter(t => !t.is_paid_verified && !t.utr_number).length;
-  const rejectedTeamsCount = teams.filter(t => t.round1_status === 'rejected').length;
 
   return (
     <div className="min-h-screen bg-[#F4F4F6] pb-24">
@@ -1292,7 +1341,7 @@ export default function TrackerPage() {
                           )}
 
                           <a
-                            href={buildGmailComposeUrl(team)}
+                            href={gmailComposeUrlMap.get(team.team_id) || buildGmailComposeUrl(team)}
                             onClick={() => handleOpenGmailWithRichCopy(team)}
                             target="_blank"
                             rel="noopener noreferrer"
@@ -1540,7 +1589,7 @@ export default function TrackerPage() {
                               </button>
                             )}
                             <a
-                              href={buildGmailComposeUrl(team)}
+                              href={gmailComposeUrlMap.get(team.team_id) || buildGmailComposeUrl(team)}
                               onClick={() => handleOpenGmailWithRichCopy(team)}
                               target="_blank"
                               rel="noopener noreferrer"

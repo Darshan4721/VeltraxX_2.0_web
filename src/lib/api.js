@@ -1209,8 +1209,8 @@ export async function getFreshCoordinatorToken(fallbackToken = '') {
 /**
  * Coordinator Roster (Fetch all teams with deadlines and secret passcodes)
  */
-export async function getTrackerRoster(authToken) {
-  const token = await getFreshCoordinatorToken(authToken);
+export async function getTrackerRoster(authToken, { skipTokenCheck = false } = {}) {
+  const token = skipTokenCheck && authToken ? String(authToken).trim() : await getFreshCoordinatorToken(authToken);
 
   if (!IS_MOCK_ENV && isSupabaseConfigured && supabase) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_coordinator_roster`, {
@@ -1480,8 +1480,8 @@ export async function revokeExpiredSeatAndPromote(authToken) {
 /**
  * Server-Backed Coordinator Overview (event_state, sync_jobs, ppt_submission_attempts, admin_audit_logs)
  */
-export async function getAdminOverview(authToken) {
-  const token = await getFreshCoordinatorToken(authToken);
+export async function getAdminOverview(authToken, { skipTokenCheck = false } = {}) {
+  const token = skipTokenCheck && authToken ? String(authToken).trim() : await getFreshCoordinatorToken(authToken);
 
   if (!IS_MOCK_ENV) {
     const res = await fetch('/api/admin/action?op=overview', {
@@ -1503,6 +1503,21 @@ export async function getAdminOverview(authToken) {
     recent_attempts: [],
     audit_logs: []
   };
+}
+
+export async function triggerAdminSyncDrain(authToken, { skipTokenCheck = false } = {}) {
+  if (IS_MOCK_ENV) return { processed: 0, synced: 0, failed: 0 };
+  const token = skipTokenCheck && authToken ? String(authToken).trim() : await getFreshCoordinatorToken(authToken);
+  const res = await fetch('/api/admin/action?op=cron_drain', {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.success === false) {
+    throw new Error(data?.error || 'Background sync drain failed.');
+  }
+  return data;
 }
 
 export async function adminUpdateEventState(authToken, patch) {
