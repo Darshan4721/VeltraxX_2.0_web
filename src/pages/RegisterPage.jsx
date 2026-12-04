@@ -515,6 +515,7 @@ export default function RegisterPage() {
             <PaymentCheckoutPanel
               unifiedDraft={pendingCheckout.draft}
               reservation={pendingCheckout.reservation}
+              initialWindowStatus={windowStatus}
               isModal={true}
               onClose={() => setIsPaymentModalOpen(false)}
               onRegistrationComplete={handleRegistrationComplete}

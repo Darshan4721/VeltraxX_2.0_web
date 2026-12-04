@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { getPublicCapacity } from '../lib/api';
 import { Menu, X, ArrowRight, FileText, Sparkles, Minus, Maximize2 } from 'lucide-react';
 import { smoothScrollTo } from './ScrollManager';
 import SocialLinks from './common/SocialLinks';
@@ -11,7 +10,6 @@ import veltraxxLogoDark from '../assets/veltraxx-logo-dark.png';
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [capacity, setCapacity] = useState({ claimed_teams: 42, max_teams: 2000 });
   const location = useLocation();
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const isHomePage = normalizedPath === '/';
@@ -65,18 +63,6 @@ export default function Navbar() {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
-
-  // Fetch live public capacity count (skipped on isolated admin & department portals)
-  useEffect(() => {
-    if (isAdminPage || isDepartmentPortal) return;
-    let mounted = true;
-    getPublicCapacity().then((cap) => {
-      if (mounted && cap) setCapacity(cap);
-    }).catch((err) => {
-      console.warn('[Capacity] Offline fallback or fetch error:', err);
-    });
-    return () => { mounted = false; };
-  }, [isAdminPage, isDepartmentPortal, normalizedPath]);
 
   // Auto-close mobile drawer on route change
   useEffect(() => {

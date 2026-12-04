@@ -2,10 +2,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   getTrackerRoster, 
-  getLiveEventState, 
   adminUpdateTeamStatus,
   adminLogin,
-  exportRegistrationsToXLSX,
   adminDeleteTeam,
   getAdminOverview,
   triggerAdminSyncDrain,
@@ -16,6 +14,8 @@ import {
   fetchProtectedDriveFileBlobUrl,
   getFreshCoordinatorToken
 } from '../lib/api';
+import { getLiveEventState } from '../lib/publicApi';
+import { exportRegistrationsToXLSX } from '../lib/exportRoster';
 import {
   deriveTeamPaymentStatus,
   isVerifiedForWelcomeEmail,
@@ -1161,7 +1161,13 @@ export default function TrackerPage() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => exportRegistrationsToXLSX(teams)}
+                  onClick={async () => {
+                    try {
+                      await exportRegistrationsToXLSX(teams);
+                    } catch (err) {
+                      showRefreshToast(err?.message || 'Excel export failed.');
+                    }
+                  }}
                   className="h-10 px-4 bg-[#B6FF00] hover:bg-[#B6FF00]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap shrink-0"
                 >
                   <Download className="w-4 h-4 shrink-0" />

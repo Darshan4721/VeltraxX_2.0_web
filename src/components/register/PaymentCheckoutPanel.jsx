@@ -32,6 +32,7 @@ function makeIdempotencyKey() {
 export default function PaymentCheckoutPanel({
   unifiedDraft = null,
   reservation = null,
+  initialWindowStatus = null,
   teamData = null,
   onClose,
   onRegistrationComplete,
@@ -48,7 +49,7 @@ export default function PaymentCheckoutPanel({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [windowStatus, setWindowStatus] = useState(null);
+  const [windowStatus, setWindowStatus] = useState(initialWindowStatus);
 
   const idempotencyKeyRef = useRef(
     reservation?.idempotency_key || makeIdempotencyKey()
@@ -61,10 +62,14 @@ export default function PaymentCheckoutPanel({
   });
 
   useEffect(() => {
+    if (initialWindowStatus) {
+      setWindowStatus(initialWindowStatus);
+      return;
+    }
     getWindowStatus().then((ws) => {
       if (ws) setWindowStatus(ws);
     }).catch(() => {});
-  }, []);
+  }, [initialWindowStatus]);
 
   const teamSize = eventConfig.registration?.teamSize || 3;
   const feePerMember = reservation?.fee_per_member || teamData?.fee_per_member || eventConfig.registration?.feePerMemberINR || 500;

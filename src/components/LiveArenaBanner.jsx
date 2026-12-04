@@ -1,28 +1,43 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Zap, Radio, Clock, ArrowRight } from 'lucide-react';
-import { getLiveEventState } from '../lib/api';
+import { Radio, Clock, ArrowRight } from 'lucide-react';
+import { getLiveEventState } from '../lib/publicApi';
 
 export default function LiveArenaBanner() {
   const [eventState, setEventState] = useState(null);
+  const isClockPublic = Boolean(eventState?.is_clock_public);
 
   useEffect(() => {
     let mounted = true;
-    getLiveEventState().then(state => {
-      if (mounted && state) setEventState(state);
-    });
 
-    const interval = setInterval(() => {
+    const refreshState = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       getLiveEventState().then(state => {
         if (mounted && state) setEventState(state);
       });
-    }, 15000);
+    };
+
+    refreshState();
+    const pollMs = isClockPublic ? 15000 : 60000;
+    const interval = setInterval(refreshState, pollMs);
+
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshState();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
 
     return () => {
       mounted = false;
       clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
     };
-  }, []);
+  }, [isClockPublic]);
 
   if (!eventState || !eventState.is_clock_public) {
     return null;

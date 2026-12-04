@@ -14,7 +14,8 @@ import {
   isPreviewWriteBlocked,
   getPreviewProtectionError
 } from './supabaseClient.js';
-import * as XLSX from 'xlsx';
+import { getLiveEventState } from './publicApi.js';
+export { getLiveEventState };
 
 function assertWritableEnvironment(actionLabel = 'Mutation') {
   if (isPreviewWriteBlocked()) {
@@ -123,192 +124,25 @@ function normalizePhone(phone) {
   return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
-// ==============================================================================
-// SEED TRACKER TEAMS (REALISTIC TEST MATRIX FOR DEADLINES, TIERS & WAITLIST)
-// ==============================================================================
-export const SEED_TRACKER_TEAMS = [
-  // 1. Paid & Verified Shortlisted Team (Round 2 Confirmed)
-  {
-    team_id: "VTX2-001",
-    team_name: "Silicon Synapse",
-    track_id: "track_01",
-    problem_code: "VTX-T1-01",
-    academic_tier: "tier_b",
-    team_size: 3,
-    round1_status: "shortlisted",
-    is_shortlisted: true,
-    secret_passcode: "SILK94",
-    ppt_pdf_drive_url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OIvE2up00/preview",
-    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
-    shortlisted_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    payment_deadline: new Date(Date.now() - 86400000 * 0.5).toISOString(),
-    utr_number: "983271829102",
-    payment_screenshot_url: "/images/trophy-transparent.webp",
-    is_paid_verified: true,
-    members: [
-      { role: "leader", full_name: "Arunachalam S", email: "arun.vlsi@psgtech.ac.in", phone: "9842154321", gender: "Male", department: "ECE", year_of_study: "4th Year", level: "UG", college_name: "PSG College of Technology" },
-      { role: "member_2", full_name: "Karthikeyan M", email: "karthik.m@psgtech.ac.in", phone: "9842154322", gender: "Male", department: "ECE", year_of_study: "4th Year", level: "UG", college_name: "PSG College of Technology" },
-      { role: "member_3", full_name: "Deepika R", email: "deepika.r@psgtech.ac.in", phone: "9842154323", gender: "Female", department: "ECE", year_of_study: "4th Year", level: "UG", college_name: "PSG College of Technology" }
-    ]
-  },
-  // 2. Pending Evaluation Team (Junior UG Division)
-  {
-    team_id: "VTX2-002",
-    team_name: "Verilog Vanguards",
-    track_id: "track_02",
-    problem_code: "VTX-T2-01",
-    academic_tier: "tier_a",
-    team_size: 3,
-    round1_status: "pending",
-    is_shortlisted: false,
-    secret_passcode: "VANG02",
-    ppt_pdf_drive_url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OIvE2up00/preview",
-    created_at: new Date(Date.now() - 86400000 * 1.5).toISOString(),
-    shortlisted_at: null,
-    payment_deadline: null,
-    utr_number: null,
-    payment_screenshot_url: null,
-    is_paid_verified: false,
-    members: [
-      { role: "leader", full_name: "Naveen Prakash T", email: "naveen.p@siet.ac.in", phone: "9789012345", gender: "Male", department: "ECE", year_of_study: "2nd Year", level: "UG", college_name: "Sri Shakthi Institute of Engineering and Technology" },
-      { role: "member_2", full_name: "Harish Kumar B", email: "harish.b@siet.ac.in", phone: "9789012346", gender: "Male", department: "ECE", year_of_study: "2nd Year", level: "UG", college_name: "Sri Shakthi Institute of Engineering and Technology" },
-      { role: "member_3", full_name: "Sneha Varshini S", email: "sneha.v@siet.ac.in", phone: "9789012347", gender: "Female", department: "ECE", year_of_study: "2nd Year", level: "UG", college_name: "Sri Shakthi Institute of Engineering and Technology" }
-    ]
-  },
-  // 3. Active Shortlisted Team (Remaining ~28h on 36h Payment Deadline)
-  {
-    team_id: "VTX2-003",
-    team_name: "Quantum Core",
-    track_id: "track_03",
-    problem_code: "VTX-T3-01",
-    academic_tier: "tier_b",
-    team_size: 3,
-    round1_status: "shortlisted",
-    is_shortlisted: true,
-    secret_passcode: "QNTM03",
-    ppt_pdf_drive_url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OIvE2up00/preview",
-    created_at: new Date(Date.now() - 86400000 * 1.2).toISOString(),
-    shortlisted_at: new Date(Date.now() - 8 * 3600 * 1000).toISOString(),
-    payment_deadline: new Date(Date.now() + 28 * 3600 * 1000).toISOString(),
-    utr_number: null,
-    payment_screenshot_url: null,
-    is_paid_verified: false,
-    members: [
-      { role: "leader", full_name: "Aditya Mohan", email: "aditya.m@iitm.ac.in", phone: "9876543210", gender: "Male", department: "EE", year_of_study: "3rd Year", level: "UG", college_name: "IIT Madras" },
-      { role: "member_2", full_name: "Pooja Sundaram", email: "pooja.s@iitm.ac.in", phone: "9876543211", gender: "Female", department: "EE", year_of_study: "3rd Year", level: "UG", college_name: "IIT Madras" },
-      { role: "member_3", full_name: "Rohan Varma", email: "rohan.v@iitm.ac.in", phone: "9876543212", gender: "Male", department: "CSE", year_of_study: "3rd Year", level: "UG", college_name: "IIT Madras" }
-    ]
-  },
-  // 4. Expired Shortlisted Team (Lapsed 36h Window, Unpaid - Ready for Revocation)
-  {
-    team_id: "VTX2-004",
-    team_name: "Neural Nexus",
-    track_id: "track_04",
-    problem_code: "VTX-T4-02",
-    academic_tier: "tier_a",
-    team_size: 3,
-    round1_status: "shortlisted",
-    is_shortlisted: true,
-    secret_passcode: "NEX404",
-    ppt_pdf_drive_url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OIvE2up00/preview",
-    created_at: new Date(Date.now() - 86400000 * 2.5).toISOString(),
-    shortlisted_at: new Date(Date.now() - 40 * 3600 * 1000).toISOString(),
-    payment_deadline: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-    utr_number: null,
-    payment_screenshot_url: null,
-    is_paid_verified: false,
-    members: [
-      { role: "leader", full_name: "Vikram Seth", email: "vikram.seth@cit.edu.in", phone: "9443123456", gender: "Male", department: "ECE", year_of_study: "1st Year", level: "UG", college_name: "Coimbatore Institute of Technology" },
-      { role: "member_2", full_name: "Meera Krishnan", email: "meera.k@cit.edu.in", phone: "9443123457", gender: "Female", department: "ECE", year_of_study: "2nd Year", level: "UG", college_name: "Coimbatore Institute of Technology" },
-      { role: "member_3", full_name: "Rahul S", email: "rahul.s@cit.edu.in", phone: "9443123458", gender: "Male", department: "ECE", year_of_study: "2nd Year", level: "UG", college_name: "Coimbatore Institute of Technology" }
-    ]
-  },
-  // 5. Waitlisted Team 1 (Earliest in Queue - Priority Candidate for Promotion)
-  {
-    team_id: "VTX2-005",
-    team_name: "RoboRangers",
-    track_id: "track_05",
-    problem_code: "VTX-T5-01",
-    academic_tier: "tier_a",
-    team_size: 3,
-    round1_status: "waitlisted",
-    is_shortlisted: false,
-    secret_passcode: "ROBO05",
-    ppt_pdf_drive_url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OIvE2up00/preview",
-    created_at: new Date(Date.now() - 86400000 * 2.2).toISOString(),
-    shortlisted_at: null,
-    payment_deadline: null,
-    utr_number: null,
-    payment_screenshot_url: null,
-    is_paid_verified: false,
-    members: [
-      { role: "leader", full_name: "Gokul Nath C", email: "gokul.c@kct.ac.in", phone: "9894123450", gender: "Male", department: "MCT", year_of_study: "2nd Year", level: "UG", college_name: "Kumaraguru College of Technology" },
-      { role: "member_2", full_name: "Siddharth B", email: "siddharth.b@kct.ac.in", phone: "9894123451", gender: "Male", department: "MCT", year_of_study: "2nd Year", level: "UG", college_name: "Kumaraguru College of Technology" },
-      { role: "member_3", full_name: "Kavya S", email: "kavya.s@kct.ac.in", phone: "9894123452", gender: "Female", department: "ECE", year_of_study: "2nd Year", level: "UG", college_name: "Kumaraguru College of Technology" }
-    ]
-  },
-  // 6. Waitlisted Team 2 (Next in Queue)
-  {
-    team_id: "VTX2-006",
-    team_name: "CyberSentinels",
-    track_id: "track_01",
-    problem_code: "VTX-T1-02",
-    academic_tier: "tier_b",
-    team_size: 3,
-    round1_status: "waitlisted",
-    is_shortlisted: false,
-    secret_passcode: "CYBR06",
-    ppt_pdf_drive_url: "https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OIvE2up00/preview",
-    created_at: new Date(Date.now() - 86400000 * 1.8).toISOString(),
-    shortlisted_at: null,
-    payment_deadline: null,
-    utr_number: null,
-    payment_screenshot_url: null,
-    is_paid_verified: false,
-    members: [
-      { role: "leader", full_name: "Tarun Raj P", email: "tarun.raj@gct.ac.in", phone: "9790123401", gender: "Male", department: "EEE", year_of_study: "3rd Year", level: "UG", college_name: "Government College of Technology" },
-      { role: "member_2", full_name: "Dharani M", email: "dharani.m@gct.ac.in", phone: "9790123402", gender: "Female", department: "EEE", year_of_study: "3rd Year", level: "UG", college_name: "Government College of Technology" },
-      { role: "member_3", full_name: "Bala Murugan K", email: "bala.k@gct.ac.in", phone: "9790123403", gender: "Male", department: "ECE", year_of_study: "4th Year", level: "UG", college_name: "Government College of Technology" }
-    ]
-  },
-  // 7. Rejected Team
-  {
-    team_id: "VTX2-007",
-    team_name: "BioSignal Synapse",
-    track_id: "track_02",
-    problem_code: "VTX-T2-02",
-    academic_tier: "tier_a",
-    team_size: 3,
-    round1_status: "rejected",
-    is_shortlisted: false,
-    secret_passcode: "BIOS07",
-    ppt_pdf_drive_url: null,
-    created_at: new Date(Date.now() - 86400000 * 3.5).toISOString(),
-    shortlisted_at: null,
-    payment_deadline: null,
-    utr_number: null,
-    payment_screenshot_url: null,
-    is_paid_verified: false,
-    members: [
-      { role: "leader", full_name: "Praveen V", email: "praveen.v@srec.ac.in", phone: "9655123456", gender: "Male", department: "BME", year_of_study: "2nd Year", level: "UG", college_name: "Sri Ramakrishna Engineering College" },
-      { role: "member_2", full_name: "Divya N", email: "divya.n@srec.ac.in", phone: "9655123457", gender: "Female", department: "BME", year_of_study: "2nd Year", level: "UG", college_name: "Sri Ramakrishna Engineering College" },
-      { role: "member_3", full_name: "Anand K", email: "anand.k@srec.ac.in", phone: "9655123458", gender: "Male", department: "BME", year_of_study: "2nd Year", level: "UG", college_name: "Sri Ramakrishna Engineering College" }
-    ]
-  }
-];
+// Seed teams loaded dynamically ONLY in Mock mode (src/data/mockTeams.js)
+async function getSeedTeams() {
+  const { SEED_TRACKER_TEAMS } = await import('../data/mockTeams.js');
+  return SEED_TRACKER_TEAMS;
+}
 
-function getStoredTeams() {
+async function getStoredTeams() {
+  const seedTeams = await getSeedTeams();
   try {
-    if (typeof localStorage === 'undefined') return SEED_TRACKER_TEAMS;
+    if (typeof localStorage === 'undefined') return seedTeams;
     const raw = localStorage.getItem(REGISTERED_TEAMS_KEY);
     if (!raw) {
-      localStorage.setItem(REGISTERED_TEAMS_KEY, JSON.stringify(SEED_TRACKER_TEAMS));
-      return SEED_TRACKER_TEAMS;
+      localStorage.setItem(REGISTERED_TEAMS_KEY, JSON.stringify(seedTeams));
+      return seedTeams;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_TRACKER_TEAMS;
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : seedTeams;
   } catch {
-    return SEED_TRACKER_TEAMS;
+    return seedTeams;
   }
 }
 
@@ -325,50 +159,15 @@ function saveStoredTeams(teams) {
 /**
  * Reset local storage back to seed baseline (useful for test resets)
  */
-export function resetMockStorage() {
+export async function resetMockStorage() {
+  const seedTeams = await getSeedTeams();
   if (typeof localStorage !== 'undefined') {
-    localStorage.setItem(REGISTERED_TEAMS_KEY, JSON.stringify(SEED_TRACKER_TEAMS));
+    localStorage.setItem(REGISTERED_TEAMS_KEY, JSON.stringify(seedTeams));
   }
-  return SEED_TRACKER_TEAMS;
+  return seedTeams;
 }
 
-/**
- * Fetch Live Event State (Live Clock & Dynamic Round 2 Per-Member Fee)
- */
-export async function getLiveEventState() {
-  if (!IS_MOCK_ENV) {
-    try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/event_state?id=eq.1&select=*`, {
-        cache: 'no-store',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
-        }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data[0]) return data[0];
-      }
-    } catch (err) {
-      console.warn('[EventState] Live fetch error:', err);
-    }
-  }
 
-  // Development Mock
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(EVENT_STATE_KEY) : null;
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return {
-    id: 1,
-    is_clock_public: false,
-    clock_state: 'STOPPED',
-    clock_start_timestamp: null,
-    clock_end_timestamp: null,
-    live_announcement_text: 'Welcome to VELTRAXX 2.0. The 24-Hour Offline Arena is initializing.',
-    round2_fee_per_member: 500
-  };
-}
 
 export async function getWindowStatus() {
   if (!IS_MOCK_ENV) {
@@ -388,7 +187,7 @@ export async function getWindowStatus() {
       console.warn('[WindowStatus] Live fetch notice:', err);
     }
   }
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const holds = getMockCheckoutHolds();
   const claimed = stored.filter(t => t.round1_status !== 'rejected').length + holds.length;
   return {
@@ -449,7 +248,7 @@ export async function reserveCheckoutSlot(payload) {
     throw new Error("Team name must be at least 3 characters.");
   }
 
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const seenEmails = new Set();
   const seenPhones = new Set();
 
@@ -545,7 +344,7 @@ export async function completeUnifiedRegistration({
   }
 
   let screenshotBase64 = payment_screenshot_url || '';
-  if (screenshotFile instanceof File || screenshotFile instanceof Blob) {
+  if (!screenshotBase64.startsWith('data:image/') && (screenshotFile instanceof File || screenshotFile instanceof Blob)) {
     screenshotBase64 = await fileOrBlobToDataUrl(screenshotFile);
   }
 
@@ -572,7 +371,7 @@ export async function completeUnifiedRegistration({
 
   // Mock Unified Completion
   await new Promise(r => setTimeout(r, 400));
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
 
   if (idempotency_key) {
     const replay = stored.find(t => t.idempotency_key === idempotency_key);
@@ -703,7 +502,7 @@ export async function recoverTeamIdentity({ email, phone }) {
   }
 
   await new Promise(r => setTimeout(r, 200));
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const match = stored.find(t =>
     t.round1_status !== 'rejected' &&
     Array.isArray(t.members) &&
@@ -786,7 +585,7 @@ export async function verifyTeamSubmissionStatus({ team_id, passcode }) {
   }
 
   await new Promise(r => setTimeout(r, 200));
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === cleanId && (t.secret_passcode || '').toUpperCase() === cleanPass);
   if (!team) throw new Error("Incorrect Team ID or team passcode.");
   return {
@@ -829,7 +628,7 @@ export async function submitRound1PptWithRetries({
   if (IS_MOCK_ENV) {
     onProgress?.('Verifying credentials (mock)...');
     await new Promise(r => setTimeout(r, 350));
-    const stored = getStoredTeams();
+    const stored = await getStoredTeams();
     const team = stored.find(t => t.team_id.toUpperCase() === cleanId);
     if (!team) throw new Error("Incorrect Team ID or team passcode.");
     const nextVer = (team.ppt_current_version || 0) + 1;
@@ -962,7 +761,7 @@ export async function verifyRound2Gatekeeper(teamId, passcode) {
 
   // Development Mock Gatekeeper
   await new Promise(r => setTimeout(r, 300));
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
 
   const team = stored.find(t =>
     t.team_id.toUpperCase() === cleanTeamId &&
@@ -1068,7 +867,7 @@ export async function submitRound2Payment(payload) {
 
   // Mock Payment
   await new Promise(r => setTimeout(r, 350));
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === (team_id || '').trim().toUpperCase());
   if (!team) throw new Error("Team not found.");
   const cleanUtr = String(utr_number || '').trim();
@@ -1114,7 +913,7 @@ export async function getPublicCapacity() {
     }
   }
 
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const holds = getMockCheckoutHolds();
   const activeCount = stored.filter(t => t.round1_status !== 'rejected').length + holds.length;
   return {
@@ -1238,7 +1037,7 @@ export async function getTrackerRoster(authToken, { skipTokenCheck = false } = {
   if (!token.startsWith('vtx-coord-token-') && token.length < 10) {
     throw new Error("UNAUTHORIZED: Invalid coordinator authorization token.");
   }
-  return getStoredTeams();
+  return await getStoredTeams();
 }
 
 /**
@@ -1285,7 +1084,7 @@ export async function adminUpdateTeamStatus(authToken, teamId, status, isShortli
     throw new Error("UNAUTHORIZED: Invalid coordinator authorization token.");
   }
 
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === teamId.toUpperCase());
   if (!team) throw new Error("Team not found.");
 
@@ -1379,7 +1178,7 @@ export async function adminDeleteTeam(authToken, teamId, { confirmed = false } =
 
   // Also purge from local storage cache
   try {
-    const stored = getStoredTeams();
+    const stored = await getStoredTeams();
     const updated = stored.filter(t => t.team_id.toUpperCase() !== teamId.toUpperCase());
     saveStoredTeams(updated);
   } catch (err) {
@@ -1431,7 +1230,7 @@ export async function revokeExpiredSeatAndPromote(authToken) {
     throw new Error("UNAUTHORIZED: Invalid coordinator authorization token.");
   }
 
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const now = new Date();
   let revokedCount = 0;
   const revokedTeams = [];
@@ -1563,7 +1362,7 @@ export async function adminVerifyRound2Payment(authToken, teamId, isVerified) {
     return data;
   }
 
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === String(teamId || '').toUpperCase());
   if (!team) throw new Error("Team not found.");
   team.is_paid_verified = !!isVerified;
@@ -1597,7 +1396,7 @@ export async function adminGrantPaymentAccess(authToken, teamId, hours = 24) {
     return data;
   }
 
-  const stored = getStoredTeams();
+  const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === String(teamId || '').toUpperCase());
   if (!team) throw new Error("Team not found.");
   const newDeadline = new Date(Date.now() + hours * 3600 * 1000).toISOString();
@@ -1684,277 +1483,9 @@ export async function sendShortlistNotificationEmail({ authToken, team, customNo
 }
 
 /**
- * Vertically Merged Management Excel Roster & Google Sheets Format (.xlsx)
- * Overhauled to match Official Management Team Block Format for Chairman, Principal & HOD.
- * 
- * Tab 1: "Management_Team_Roster"
- * - Grouped visually by vertically merging Team-Level columns across team.members.length rows.
- * - Member-Level columns remain individual unmerged rows.
- * 
- * Tab 2: "Filterable_All_Contacts"
- * - Same 13 columns with team data repeated on every row (unmerged) for autofilter / sorting.
+ * Lazy-loaded Excel roster export wrapper (delegates to ./exportRoster.js with dynamic import('xlsx')).
  */
-export function exportRegistrationsToXLSX(teams) {
-  if (!Array.isArray(teams) || teams.length === 0) {
-    throw new Error("No teams data available to export.");
-  }
-
-  const colHeaders = [
-    'S.No',
-    'Team ID',
-    'Team Name',
-    'Problem Statement',
-    'Role',
-    'Student Name',
-    'Phone Number',
-    'Email ID',
-    'College',
-    'Dept',
-    'Year',
-    'Payment Status',
-    'Participation Status'
-  ];
-
-  const colWidths = [
-    { wch: 6 },  // S.No
-    { wch: 12 }, // Team ID
-    { wch: 22 }, // Team Name
-    { wch: 18 }, // Problem Statement
-    { wch: 10 }, // Role
-    { wch: 24 }, // Student Name
-    { wch: 15 }, // Phone Number
-    { wch: 28 }, // Email ID
-    { wch: 32 }, // College
-    { wch: 14 }, // Dept
-    { wch: 12 }, // Year
-    { wch: 22 }, // Payment Status
-    { wch: 20 }  // Participation Status
-  ];
-
-  const formatYear = (rawYear) => {
-    if (!rawYear) return '1st Year';
-    const y = String(rawYear).trim();
-    if (y.toLowerCase().includes('1')) return '1st Year';
-    if (y.toLowerCase().includes('2')) return '2nd Year';
-    if (y.toLowerCase().includes('3')) return '3rd Year';
-    if (y.toLowerCase().includes('4')) return '4th Year';
-    return y;
-  };
-
-  const cleanPhone = (raw) => {
-    if (!raw) return '';
-    const digits = String(raw).replace(/[^0-9]/g, '');
-    return digits.length >= 10 ? digits.slice(-10) : digits;
-  };
-
-  // Sort teams in chronological ascending order (1st registered team = S.No 1)
-  const sortedTeams = [...teams].sort((a, b) => {
-    const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-    if (timeA && timeB && timeA !== timeB) {
-      return timeA - timeB;
-    }
-    return String(a.team_id || '').localeCompare(String(b.team_id || ''), undefined, { numeric: true, sensitivity: 'base' });
-  });
-
-  // =========================================================================
-  // TAB 1: Management_Team_Roster (VERTICALLY MERGED OFFICIAL FORMAT)
-  // =========================================================================
-  const aoaManagement = [colHeaders];
-  const mergesManagement = [];
-  let currentRow = 1; // Row 0 is headers
-
-  sortedTeams.forEach((team, teamIdx) => {
-    const sNo = teamIdx + 1;
-    const teamId = team.team_id || '';
-    const teamName = team.team_name || '';
-    const problemStatement = team.problem_code 
-      ? (team.track_id ? `${team.problem_code} (${team.track_id})` : team.problem_code)
-      : (team.track_id || 'OPEN');
-    const rawStatus = (team.round1_status || '').toLowerCase();
-    
-    const pptSubmitted = rawStatus === 'rejected' || rawStatus === 'cancelled'
-      ? 'REJECTED'
-      : team.is_paid_verified
-        ? (team.utr_number ? `VERIFIED / PAID (UTR: ${team.utr_number})` : 'VERIFIED / PAID')
-        : team.utr_number
-          ? `PENDING VERIFICATION (UTR: ${team.utr_number})`
-          : 'PENDING VERIFICATION';
-    
-    let r1Status = 'PENDING VERIFICATION';
-    if (rawStatus === 'rejected' || rawStatus === 'cancelled') {
-      r1Status = 'REJECTED';
-    } else if (team.is_paid_verified) {
-      r1Status = 'CONFIRMED';
-    }
-
-    const members = (Array.isArray(team.members) && team.members.length > 0)
-      ? team.members
-      : [{ full_name: 'Not Provided', email: '', phone: '', college_name: '', department: '', year_of_study: '' }];
-
-    const memberCount = members.length;
-    const startRow = currentRow;
-
-    members.forEach((m, idx) => {
-      const isLeader = idx === 0;
-      const role = isLeader ? 'Leader' : `M${idx}`;
-      const studentName = m.full_name || m.name || '';
-      const phone = cleanPhone(m.phone);
-      const email = (m.email || '').trim().toLowerCase();
-      const college = m.college_name || m.college || '';
-      const dept = m.degree ? `${m.degree} - ${m.department || m.dept || ''}` : (m.department || m.dept || '');
-      const year = formatYear(m.year_of_study || m.year);
-
-      // On first row of team, populate team fields; on subsequent member rows, leave empty strings
-      if (isLeader) {
-        aoaManagement.push([
-          sNo,
-          teamId,
-          teamName,
-          problemStatement,
-          role,
-          studentName,
-          phone,
-          email,
-          college,
-          dept,
-          year,
-          pptSubmitted,
-          r1Status
-        ]);
-      } else {
-        aoaManagement.push([
-          '',
-          '',
-          '',
-          '',
-          role,
-          studentName,
-          phone,
-          email,
-          college,
-          dept,
-          year,
-          '',
-          ''
-        ]);
-      }
-      currentRow++;
-    });
-
-    // Vertical merges for Team-Level columns across member rows
-    if (memberCount > 1) {
-      // Columns: 0 (S.No), 1 (Team ID), 2 (Team Name), 3 (Problem Statement), 11 (PPT Submitted), 12 (Round 1 Status)
-      const teamColsToMerge = [0, 1, 2, 3, 11, 12];
-      teamColsToMerge.forEach(colIndex => {
-        mergesManagement.push({
-          s: { r: startRow, c: colIndex },
-          e: { r: startRow + memberCount - 1, c: colIndex }
-        });
-      });
-    }
-  });
-
-  const wsManagement = XLSX.utils.aoa_to_sheet(aoaManagement);
-  wsManagement['!merges'] = mergesManagement;
-  wsManagement['!cols'] = colWidths;
-
-  // Force string format (@) on Phone Number (col 6) and Team ID (col 1)
-  const rangeManagement = XLSX.utils.decode_range(wsManagement['!ref'] || 'A1:A1');
-  for (let R = rangeManagement.s.r + 1; R <= rangeManagement.e.r; ++R) {
-    [1, 6].forEach(c => {
-      const cellAddress = XLSX.utils.encode_cell({ r: R, c: c });
-      const cell = wsManagement[cellAddress];
-      if (cell && cell.v !== undefined && cell.v !== null && cell.v !== '') {
-        cell.t = 's';
-        cell.z = '@';
-        cell.v = String(cell.v);
-      }
-    });
-  }
-
-  // =========================================================================
-  // TAB 2: Filterable_All_Contacts (UNMERGED COMPANION SHEET FOR COORDINATORS)
-  // =========================================================================
-  const aoaFilterable = [colHeaders];
-
-  sortedTeams.forEach((team, teamIdx) => {
-    const sNo = teamIdx + 1;
-    const teamId = team.team_id || '';
-    const teamName = team.team_name || '';
-    const problemStatement = team.problem_code 
-      ? (team.track_id ? `${team.problem_code} (${team.track_id})` : team.problem_code)
-      : (team.track_id || 'OPEN');
-    const rawStatus = (team.round1_status || '').toLowerCase();
-    
-    const pptSubmitted = rawStatus === 'rejected' || rawStatus === 'cancelled'
-      ? 'REJECTED'
-      : team.is_paid_verified
-        ? (team.utr_number ? `VERIFIED / PAID (UTR: ${team.utr_number})` : 'VERIFIED / PAID')
-        : team.utr_number
-          ? `PENDING VERIFICATION (UTR: ${team.utr_number})`
-          : 'PENDING VERIFICATION';
-    
-    let r1Status = 'PENDING VERIFICATION';
-    if (rawStatus === 'rejected' || rawStatus === 'cancelled') {
-      r1Status = 'REJECTED';
-    } else if (team.is_paid_verified) {
-      r1Status = 'CONFIRMED';
-    }
-
-    const members = (Array.isArray(team.members) && team.members.length > 0)
-      ? team.members
-      : [{ full_name: 'Not Provided', email: '', phone: '', college_name: '', department: '', year_of_study: '' }];
-
-    members.forEach((m, idx) => {
-      const isLeader = idx === 0;
-      const role = isLeader ? 'Leader' : `M${idx}`;
-      const studentName = m.full_name || m.name || '';
-      const phone = cleanPhone(m.phone);
-      const email = (m.email || '').trim().toLowerCase();
-      const college = m.college_name || m.college || '';
-      const dept = m.degree ? `${m.degree} - ${m.department || m.dept || ''}` : (m.department || m.dept || '');
-      const year = formatYear(m.year_of_study || m.year);
-
-      // Repeat team-level data on every single row (no merges)
-      aoaFilterable.push([
-        sNo,
-        teamId,
-        teamName,
-        problemStatement,
-        role,
-        studentName,
-        phone,
-        email,
-        college,
-        dept,
-        year,
-        pptSubmitted,
-        r1Status
-      ]);
-    });
-  });
-
-  const wsFilterable = XLSX.utils.aoa_to_sheet(aoaFilterable);
-  wsFilterable['!cols'] = colWidths;
-
-  const rangeFilterable = XLSX.utils.decode_range(wsFilterable['!ref'] || 'A1:A1');
-  for (let R = rangeFilterable.s.r + 1; R <= rangeFilterable.e.r; ++R) {
-    [1, 6].forEach(c => {
-      const cellAddress = XLSX.utils.encode_cell({ r: R, c: c });
-      const cell = wsFilterable[cellAddress];
-      if (cell && cell.v !== undefined && cell.v !== null && cell.v !== '') {
-        cell.t = 's';
-        cell.z = '@';
-        cell.v = String(cell.v);
-      }
-    });
-  }
-
-  // Create Workbook with Both Worksheets
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, wsManagement, 'Management_Team_Roster');
-  XLSX.utils.book_append_sheet(workbook, wsFilterable, 'Filterable_All_Contacts');
-
-  XLSX.writeFile(workbook, `VELTRAXX_2.0_Management_Roster_${new Date().toISOString().slice(0, 10)}.xlsx`);
+export async function exportRegistrationsToXLSX(teams) {
+  const { exportRegistrationsToXLSX: runExport } = await import('./exportRoster.js');
+  return runExport(teams);
 }
