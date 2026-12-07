@@ -158,10 +158,10 @@ export default function RegisterPage() {
     return () => clearTimeout(timer);
   }, [teamName, teamSize, selectedTrackId, problemCode, academicTier, members, pageState]);
 
-  const handleMemberChange = useCallback((index, updated) => {
+  const handleMemberChange = useCallback((index, updatedOrFn) => {
     setMembers(prev => {
       const next = [...prev];
-      next[index] = updated;
+      next[index] = typeof updatedOrFn === 'function' ? updatedOrFn(prev[index]) : updatedOrFn;
       return next;
     });
   }, []);

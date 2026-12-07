@@ -187,7 +187,7 @@ export default function CollegeSearchSelect({
                           setActiveIndex(-1);
                           triggerRef.current?.focus();
                         } else if (activeIndex === filtered.length) {
-                          onToggleOther(true);
+                          onToggleOther(true, searchTerm.trim());
                           setIsOpen(false);
                           setActiveIndex(-1);
                         } else if (filtered.length > 0) {
@@ -254,7 +254,7 @@ export default function CollegeSearchSelect({
                 <div
                   role="option"
                   onClick={() => {
-                    onToggleOther(true);
+                    onToggleOther(true, searchTerm.trim());
                     setIsOpen(false);
                     setActiveIndex(-1);
                   }}
@@ -263,7 +263,11 @@ export default function CollegeSearchSelect({
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>College not listed? Enter custom name...</span>
+                  <span>
+                    {searchTerm.trim()
+                      ? `Use "${searchTerm.trim()}" as custom college...`
+                      : 'College not listed? Enter custom name...'}
+                  </span>
                 </div>
               </div>
             </div>

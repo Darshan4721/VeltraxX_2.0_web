@@ -47,14 +47,17 @@ const MemberCard = React.memo(function MemberCard({
     'bg-[#B6FF00] text-[#111116]',
   ];
 
-  // Helper updater
-  const updateField = (field, val) => {
-    const next = { ...member, [field]: val };
+  // Helper updaters: always route through onMemberChange(index, updaterOrNext) or fallback onChange(next)
+  const commitMember = (updaterOrNext) => {
     if (onMemberChange) {
-      onMemberChange(index, next);
+      onMemberChange(index, updaterOrNext);
     } else if (onChange) {
-      onChange(next);
+      onChange(typeof updaterOrNext === 'function' ? updaterOrNext(member) : updaterOrNext);
     }
+  };
+
+  const updateField = (field, val) => {
+    commitMember((cur) => ({ ...cur, [field]: val }));
   };
 
   const degreeOptions = getDegreesForLevel(member.level || 'UG');
@@ -69,7 +72,7 @@ const MemberCard = React.memo(function MemberCard({
     const keepDegree = validDegrees.includes(member.degree) ? member.degree : '';
     const validDepts = getDepartmentsForDegree(keepDegree);
     const keepDept = validDepts.includes(member.department) ? member.department : '';
-    onChange({
+    commitMember({
       ...member,
       level: newLevel,
       degree: keepDegree,
@@ -82,7 +85,7 @@ const MemberCard = React.memo(function MemberCard({
   const handleDegreeChange = (newDegree) => {
     const validDepts = getDepartmentsForDegree(newDegree);
     const keepDept = validDepts.includes(member.department) ? member.department : '';
-    onChange({
+    commitMember({
       ...member,
       degree: newDegree,
       department: keepDept,
@@ -344,7 +347,7 @@ const MemberCard = React.memo(function MemberCard({
                   <CollegeSearchSelect
                     value={member.college_name || ''}
                     onChange={(name, city, state) => {
-                      onChange({
+                      commitMember({
                         ...member,
                         college_name: name,
                         college_city: city,
@@ -358,17 +361,25 @@ const MemberCard = React.memo(function MemberCard({
                       state: member.custom_college_state || ''
                     }}
                     onCustomCollegeChange={(custom) => {
-                      onChange({
-                        ...member,
+                      commitMember((cur) => ({
+                        ...cur,
                         custom_college_name: custom.name,
                         custom_college_city: custom.city,
                         custom_college_state: custom.state,
                         college_name: custom.name,
                         is_other_college: true
-                      });
+                      }));
                     }}
                     isOtherSelected={member.is_other_college || false}
-                    onToggleOther={(isOther) => updateField('is_other_college', isOther)}
+                    onToggleOther={(isOther, prefillName) => {
+                      commitMember((cur) => ({
+                        ...cur,
+                        is_other_college: isOther,
+                        ...(isOther && prefillName && !cur.custom_college_name
+                          ? { custom_college_name: prefillName, college_name: prefillName }
+                          : {})
+                      }));
+                    }}
                     id={`college-${index}`}
                     hasError={!!errors[`m${index}_college`]}
                   />
@@ -434,7 +445,7 @@ const MemberCard = React.memo(function MemberCard({
                         value={selectDepartmentValue}
                         onChange={(e) => {
                           const val = e.target.value;
-                          onChange({
+                          commitMember({
                             ...member,
                             department: val,
                             custom_department: val === 'Other' ? (member.custom_department || '') : ''

@@ -1483,3 +1483,11 @@ test('18. Stage B/D Backend & Render Contracts: overview skips GAS drain, retry_
   const stageTiltSrc = await fs.readFile(path.resolve('src', 'hooks', 'useStageTiltRefs.js'), 'utf8');
   assert.ok(stageTiltSrc.includes('requestAnimationFrame'), 'Stage tilt must be rAF-throttled');
 });
+
+test('19. MemberCard routes all state updates through commitMember (never raw onChange({) when onMemberChange is used)', async () => {
+  const memberCardSrc = await fs.readFile(path.resolve('src', 'components', 'register', 'MemberCard.jsx'), 'utf8');
+  assert.ok(memberCardSrc.includes('const commitMember ='), 'MemberCard must centralize updates through commitMember');
+  assert.ok(!/\bonChange\s*\(\s*\{/.test(memberCardSrc), 'MemberCard must never invoke raw onChange({...}) directly');
+  const collegeSelectSrc = await fs.readFile(path.resolve('src', 'components', 'register', 'CollegeSearchSelect.jsx'), 'utf8');
+  assert.ok(collegeSelectSrc.includes('searchTerm.trim()'), 'CollegeSearchSelect should forward typed unlisted search term into custom college');
+});
