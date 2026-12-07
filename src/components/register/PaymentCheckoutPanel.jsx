@@ -139,6 +139,7 @@ export default function PaymentCheckoutPanel({
   isModal = true
 }) {
   const isLegacyRecovery = Boolean(teamData?.team_id && !unifiedDraft);
+  const isUnifiedMode = !isLegacyRecovery;
 
   const [utrNumber, setUtrNumber] = useState(teamData?.submitted_utr || teamData?.utr_number || '');
   const [screenshotFile, setScreenshotFile] = useState(null);

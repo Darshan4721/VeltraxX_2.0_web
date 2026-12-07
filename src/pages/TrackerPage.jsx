@@ -607,30 +607,26 @@ export default function TrackerPage() {
 
   // Tab 3 Attendance Toggles (Persisted immediately via Supabase/Mock)
   const toggleAttendanceCheck = (teamId, checkKey, memberIdx = null) => {
-    let nextEntry = null;
-    setAttendanceData(prev => {
-      const current = prev[teamId] || { checkin: false, audit1: false, audit2: false, members: {} };
-      if (memberIdx !== null) {
-        nextEntry = {
+    const current = attendanceData[teamId] || { checkin: false, audit1: false, audit2: false, members: {} };
+    const nextEntry = memberIdx !== null
+      ? {
           ...current,
           members: {
-            ...current.members,
+            ...(current.members || {}),
             [memberIdx]: !current.members?.[memberIdx]
           }
-        };
-      } else {
-        nextEntry = {
+        }
+      : {
           ...current,
           [checkKey]: !current[checkKey]
         };
-      }
-      return {
-        ...prev,
-        [teamId]: nextEntry
-      };
-    });
 
-    if (authData?.token && nextEntry) {
+    setAttendanceData(prev => ({
+      ...prev,
+      [teamId]: nextEntry
+    }));
+
+    if (authData?.token) {
       adminUpsertAttendance(authData.token, teamId, nextEntry).catch((err) => {
         showRefreshToast(`Attendance save failed for ${teamId}: ${err.message}`, 4000);
       });
