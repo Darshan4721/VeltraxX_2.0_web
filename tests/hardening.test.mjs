@@ -25,6 +25,7 @@ import {
   withDriveConcurrency,
   withGlobalUploadSlot,
   uploadBinaryToDriveAndVerify,
+  ensureChildFolder,
   resetDriveTokenCacheForTests
 } from '../api/_lib/googleDrive.js';
 import { drainDueSyncJobs } from '../api/_lib/gasClient.js';
@@ -34,11 +35,13 @@ import { handlePptUpload } from '../api/ppt/upload.js';
 import { handlePptStatus } from '../api/ppt/status.js';
 import { handleTeamRecovery } from '../api/team/recover.js';
 import { handleReceiptUpload, handleUnifiedPaidRegistration } from '../api/round2/upload-receipt.js';
-import { handleDeleteTeamRequest } from '../api/admin/action.js';
+import { handleDeleteTeamRequest, handleCronDrainRequest } from '../api/admin/action.js';
 import { deleteDriveArtifactsForTeam } from '../api/_lib/googleDrive.js';
 import { assertServerWritable } from '../api/_lib/supabaseAdmin.js';
 import { AUTHORIZED_COORDINATOR_EMAILS } from '../src/lib/supabaseClient.js';
 import { getTrackerRoster, adminUpdateTeamStatus, adminDeleteTeam } from '../src/lib/api.js';
+import { buildVerifiedWelcomeEmail, sortTeamMembersLeaderFirst } from '../src/lib/confirmationEmail.js';
+import { buildRegistrationsWorkbook } from '../src/lib/exportRoster.js';
 
 async function makeObjectStreamPdf(pages = 6) {
   const doc = await PDFDocument.create();
@@ -1634,4 +1637,214 @@ test('20. Batch 1 Remediation: working-prof leader resolution, +91 phone normali
     }
   );
   assert.equal(dupPaid.status, 409);
+});
+
+test('21. Batch 2 ops, SQL 014, confirmationEmail, exportRoster, GAS, Drive & backup/restore parity', async () => {
+  // 1) SQL 014 & rollback contracts
+  const sql014 = await fs.readFile(path.resolve('backend_sql/014_audit_remediation.sql'), 'utf8');
+  const sql014Rollback = await fs.readFile(path.resolve('backend_sql/014_rollback.sql'), 'utf8');
+  const sql012Rollback = await fs.readFile(path.resolve('backend_sql/012_rollback.sql'), 'utf8');
+
+  assert.match(sql014, /college_city/i);
+  assert.match(sql014, /college_state/i);
+  assert.match(sql014, /fee_per_member/i);
+  assert.match(sql014, /receipt_sha256/i);
+  assert.match(sql014, /team_attendance/i);
+  assert.match(sql014, /p_clear_clock_timestamps/i);
+  assert.match(sql014, /p_hours\s+INT/i);
+  assert.match(sql014, /admin_reset_team_sequence/i);
+  assert.match(sql014Rollback, /NON-DESTRUCTIVE ROLLBACK FOR 014_audit_remediation\.sql/i);
+  assert.match(sql014Rollback, /DROP FUNCTION IF EXISTS public\.admin_upsert_attendance/i);
+  assert.match(sql012Rollback, /DROP FUNCTION IF EXISTS public\.reserve_checkout_slot/i);
+
+  // 2) Historical confirmation email fee & Gmail URL length guard + leader sorting
+  const sorted = sortTeamMembersLeaderFirst([
+    { role: 'member2', full_name: 'Bob Member', email: 'bob@siet.ac.in' },
+    { role: 'leader', full_name: 'Alice Leader', email: 'alice@siet.ac.in' },
+    { role: 'member3', full_name: 'Cara Member', email: 'cara@siet.ac.in' }
+  ]);
+  assert.equal(sorted[0].full_name, 'Alice Leader');
+
+  const emailData = buildVerifiedWelcomeEmail({
+    team_id: 'VTX2-042',
+    team_name: 'Historical Fee Squad',
+    track_id: 'track_01',
+    problem_code: 'VTX-T1-01',
+    fee_per_member: 300,
+    total_fee: 900,
+    is_paid_verified: true,
+    round1_status: 'pending',
+    members: [
+      { role: 'member2', full_name: 'Bob Member', email: 'bob@siet.ac.in' },
+      { role: 'leader', full_name: 'Alice Leader', email: 'alice@siet.ac.in' },
+      { role: 'member3', full_name: 'Cara Member', email: 'cara@siet.ac.in' }
+    ]
+  });
+  assert.ok(emailData);
+  assert.equal(emailData.totalFee, 900);
+  assert.match(emailData.plainText, /₹900/);
+  assert.match(emailData.leaderEmail, /alice@siet\.ac\.in/);
+  assert.equal(emailData.gmailUrlTruncated, true, 'Full rich plainText exceeds 2000 chars and must use safe fallback URL');
+  assert.ok(emailData.gmailUrl.length <= 2000, 'Truncated Gmail URL must stay under browser URL limits');
+
+  // 3) XLSX export leader ordering, blank year preservation, Working Professional mapping, City/State columns
+  const capturedSheets = {};
+  const mockXlsx = {
+    utils: {
+      aoa_to_sheet: (aoa) => {
+        const ws = { __aoa: aoa, '!ref': `A1:O${aoa.length}` };
+        aoa.forEach((row, r) => row.forEach((v, c) => {
+          const addr = `${String.fromCharCode(65 + c)}${r + 1}`;
+          ws[addr] = { v, t: typeof v === 'number' ? 'n' : 's' };
+        }));
+        return ws;
+      },
+      decode_range: (ref) => {
+        const m = ref.match(/A1:O(\d+)/);
+        return { s: { r: 0, c: 0 }, e: { r: Number(m?.[1] || 1) - 1, c: 14 } };
+      },
+      encode_cell: ({ r, c }) => `${String.fromCharCode(65 + c)}${r + 1}`,
+      book_new: () => ({ SheetNames: [], Sheets: {} }),
+      book_append_sheet: (wb, ws, name) => {
+        wb.SheetNames.push(name);
+        wb.Sheets[name] = ws;
+        capturedSheets[name] = ws;
+      }
+    }
+  };
+  buildRegistrationsWorkbook([{
+    team_id: 'VTX2-099',
+    team_name: 'Export Parity Squad',
+    track_id: 'track_02',
+    problem_code: 'VTX-T2-01',
+    is_paid_verified: true,
+    utr_number: '112233445566',
+    members: [
+      { role: 'member2', full_name: 'Second FirstInDb', phone: '+91 9842100002', email: 'm2@siet.ac.in', level: 'UG', college_name: 'SIET', department: 'ECE', year_of_study: '', college_city: 'Coimbatore', college_state: 'Tamil Nadu' },
+      { role: 'leader', full_name: 'Working Lead', phone: '9842100001', email: 'lead@acme.com', level: 'Working professional', college_name: 'Acme Silicon', department: 'RTL Architect', year_of_study: '1st Year' }
+    ]
+  }], mockXlsx);
+
+  const mgmtAoa = capturedSheets.Management_Team_Roster.__aoa;
+  assert.equal(mgmtAoa[0][13], 'City');
+  assert.equal(mgmtAoa[0][14], 'State');
+  assert.equal(mgmtAoa[1][4], 'Leader', 'Leader sorted first');
+  assert.equal(mgmtAoa[1][5], 'Working Lead');
+  assert.equal(mgmtAoa[1][8], 'Acme Silicon');
+  assert.equal(mgmtAoa[1][9], 'RTL Architect');
+  assert.equal(mgmtAoa[1][10], '', 'Working professional Year left blank');
+  assert.equal(mgmtAoa[2][10], '', 'Missing student year remains blank instead of defaulting to 1st Year');
+  assert.equal(mgmtAoa[2][13], 'Coimbatore');
+  assert.equal(mgmtAoa[2][14], 'Tamil Nadu');
+
+  // 4) GAS rejects non-JSON HTML error page with HTTP 200 and cleans skipped job claims
+  process.env.GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/mock/exec';
+  process.env.GAS_SHARED_SECRET = 'mock_secret_123';
+  const patchedSkipped = [];
+  const htmlDrain = await drainDueSyncJobs({
+    limit: 5,
+    callRpcFn: async () => ([
+      { id: 'job-missing-team', job_type: 'REGISTER_SYNC', team_id: 'VTX2-404', team: null },
+      {
+        id: 'job-html-200',
+        job_type: 'STATUS_SHEET_SYNC',
+        team_id: 'VTX2-001',
+        team: { team_id: 'VTX2-001', round1_status: 'pending', is_paid_verified: true, utr_number: '123456789012' }
+      }
+    ]),
+    queryRestFn: async (q, init = {}) => {
+      patchedSkipped.push({ q, body: init.body });
+      return [];
+    },
+    fetchImpl: async () => new Response('<html><body>Sign in to Google Apps Script</body></html>', { status: 200 })
+  });
+  delete process.env.GAS_WEBHOOK_URL;
+  delete process.env.GAS_SHARED_SECRET;
+  assert.equal(htmlDrain.synced, 0);
+  assert.equal(htmlDrain.failed, 2);
+  assert.ok(patchedSkipped.some((p) => p.q.includes('job-missing-team') && p.body?.claimed_at === null && p.body?.status === 'FAILED'));
+  assert.ok(patchedSkipped.some((p) => p.q.includes('job-html-200') && p.body?.status === 'FAILED'));
+
+  // 5) Google Drive concurrent folder creation deduplication + partial failure delete reporting
+  resetDriveTokenCacheForTests();
+  let folderPostCount = 0;
+  const dedupFetch = async (url, init = {}) => {
+    if (init.method === 'POST') {
+      folderPostCount++;
+      await new Promise((r) => setTimeout(r, 15));
+      return new Response(JSON.stringify({ id: 'folder_dedup_1' }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ files: [] }), { status: 200 });
+  };
+  const [f1, f2] = await Promise.all([
+    ensureChildFolder('tok', 'parent_1', 'VTX2-555', dedupFetch),
+    ensureChildFolder('tok', 'parent_1', 'VTX2-555', dedupFetch)
+  ]);
+  assert.equal(f1, 'folder_dedup_1');
+  assert.equal(f2, 'folder_dedup_1');
+  assert.equal(folderPostCount, 1, 'Concurrent ensureChildFolder calls must coalesce to one POST');
+
+  process.env.GOOGLE_CLIENT_ID = 'cid';
+  process.env.GOOGLE_CLIENT_SECRET = 'csec';
+  process.env.GOOGLE_REFRESH_TOKEN = 'rtok';
+  process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID = 'root_j';
+  delete process.env.GOOGLE_DRIVE_RECEIPTS_FOLDER_ID;
+  const partialDelRes = await handleDeleteTeamRequest(
+    { team_id: 'VTX2-PART-01', confirm: true },
+    { email: 'admin@veltraxx.com' },
+    {
+      queryRestFn: async (q) => (q.startsWith('teams?team_id=eq.')
+        ? [{ team_id: 'VTX2-PART-01', problem_code: 'VTX-T1-01', round2_receipt_drive_file_id: 'drv_ok_1', ppt_drive_file_id: 'drv_fail_1' }]
+        : []),
+      deleteDriveFn: (args) => deleteDriveArtifactsForTeam(args, async (url, init = {}) => {
+        const u = String(url);
+        if (u.includes('oauth2.googleapis.com/token')) {
+          return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
+        }
+        if (init.method === 'DELETE') {
+          if (u.includes('drv_fail_1')) return new Response('Server error', { status: 500 });
+          return new Response(null, { status: 204 });
+        }
+        return new Response(JSON.stringify({ files: [] }), { status: 200 });
+      })
+    }
+  );
+  delete process.env.GOOGLE_CLIENT_ID;
+  delete process.env.GOOGLE_CLIENT_SECRET;
+  delete process.env.GOOGLE_REFRESH_TOKEN;
+  delete process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
+  assert.equal(partialDelRes.status, 502);
+  assert.equal(partialDelRes.body.code, 'DRIVE_PARTIAL_DELETE_FAILED');
+  assert.ok(partialDelRes.body.deleted_drive_items.includes('drv_ok_1'));
+  assert.equal(partialDelRes.body.failed_drive_items.length, 1);
+
+  // 6) Cron drain preview shield & failed summary 502
+  process.env.VERCEL_ENV = 'preview';
+  process.env.SUPABASE_URL = 'https://krkiwilhwppqauyhwlcw.supabase.co';
+  delete process.env.ALLOW_PREVIEW_WRITES;
+  try {
+    await assert.rejects(
+      () => handleCronDrainRequest({ authHeader: 'Bearer cron123', cronSecret: 'cron123' }),
+      /blocked on preview/i
+    );
+  } finally {
+    delete process.env.VERCEL_ENV;
+    delete process.env.SUPABASE_URL;
+  }
+  const cronFail = await handleCronDrainRequest({
+    authHeader: 'Bearer cron123',
+    cronSecret: 'cron123',
+    drainFn: async () => ({ processed: 2, synced: 1, failed: 1 })
+  });
+  assert.equal(cronFail.status, 502);
+  assert.equal(cronFail.body.success, false);
+
+  // 7) Backup & restore scripts cover team_attendance, checkout_reservations & team sequence sync
+  const backupSrc = await fs.readFile(path.resolve('scripts/backup_supabase.mjs'), 'utf8');
+  const restoreSrc = await fs.readFile(path.resolve('scripts/restore_supabase.mjs'), 'utf8');
+  assert.match(backupSrc, /'team_attendance'/);
+  assert.match(restoreSrc, /table:\s*'team_attendance'/);
+  assert.match(restoreSrc, /table:\s*'checkout_reservations'/);
+  assert.match(restoreSrc, /table:\s*'admin_audit_logs'/);
+  assert.match(restoreSrc, /admin_reset_team_sequence/);
 });

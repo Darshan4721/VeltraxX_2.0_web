@@ -1104,11 +1104,13 @@ export async function getPublicCapacity() {
 
   const stored = await getStoredTeams();
   const holds = getMockCheckoutHolds();
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
   const activeCount = stored.filter(t => t.round1_status !== 'rejected').length + holds.length;
   return {
     claimed_teams: activeCount,
-    max_teams: 60,
-    is_full: activeCount >= 60
+    max_teams: maxCap,
+    is_full: activeCount >= maxCap
   };
 }
 
@@ -1277,8 +1279,20 @@ export async function adminUpdateTeamStatus(authToken, teamId, status, isShortli
   const team = stored.find(t => t.team_id.toUpperCase() === teamId.toUpperCase());
   if (!team) throw new Error("Team not found.");
 
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
+  if (team.round1_status === 'rejected' && normalizedStatus !== 'rejected') {
+    const activeCount = stored.filter(t => t.round1_status !== 'rejected').length;
+    if (activeCount >= maxCap) {
+      throw new Error(`Cannot restore rejected team: max ${maxCap}-team capacity is already filled.`);
+    }
+  }
+
   team.round1_status = normalizedStatus;
   team.is_shortlisted = isShortlisted;
+  if (normalizedStatus === 'rejected') {
+    team.is_paid_verified = false;
+  }
   if (isShortlisted) {
     team.shortlisted_at = team.shortlisted_at || new Date().toISOString();
     team.payment_deadline = team.payment_deadline || new Date(Date.now() + 36 * 3600 * 1000).toISOString();
@@ -1291,7 +1305,7 @@ export async function adminUpdateTeamStatus(authToken, teamId, status, isShortli
   return {
     success: true,
     team_id: team.team_id,
-    round1_status: status,
+    round1_status: normalizedStatus,
     is_shortlisted: isShortlisted,
     shortlisted_at: team.shortlisted_at,
     payment_deadline: team.payment_deadline
@@ -1486,7 +1500,7 @@ export async function getAdminOverview(authToken, { skipTokenCheck = false } = {
   return {
     success: true,
     event_state: await getLiveEventState(),
-    window_status: { registration_open: true, ppt_open: true },
+    window_status: await getWindowStatus(),
     sync_jobs: [],
     recent_attempts: [],
     audit_logs: []
@@ -1528,7 +1542,25 @@ export async function adminUpdateEventState(authToken, patch) {
     return data;
   }
 
-  return { success: true, event_state: patch };
+  const currentState = await getLiveEventState();
+  const nextState = {
+    ...currentState,
+    ...patch,
+    ...(patch?.clock_state === 'STOPPED' || patch?.clear_clock_timestamps
+      ? { clock_start_timestamp: null, clock_end_timestamp: null }
+      : {}),
+    updated_at: new Date().toISOString()
+  };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(EVENT_STATE_KEY, JSON.stringify(nextState));
+    }
+  } catch {}
+  return {
+    success: true,
+    event_state: nextState,
+    window_status: await getWindowStatus()
+  };
 }
 
 export async function adminVerifyRound2Payment(authToken, teamId, isVerified) {
@@ -1554,7 +1586,19 @@ export async function adminVerifyRound2Payment(authToken, teamId, isVerified) {
   const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === String(teamId || '').toUpperCase());
   if (!team) throw new Error("Team not found.");
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
+  if (isVerified && team.round1_status === 'rejected') {
+    const activeCount = stored.filter(t => t.round1_status !== 'rejected').length;
+    if (activeCount >= maxCap) {
+      throw new Error(`Cannot verify/restore rejected team: max ${maxCap}-team capacity is already filled.`);
+    }
+  }
   team.is_paid_verified = !!isVerified;
+  if (team.fee_per_member == null) {
+    team.fee_per_member = Number(liveState?.round2_fee_per_member ?? 500);
+    team.total_fee = (team.team_size || 3) * team.fee_per_member;
+  }
   if (isVerified) {
     team.is_shortlisted = true;
     team.round1_status = 'shortlisted';
@@ -1562,10 +1606,17 @@ export async function adminVerifyRound2Payment(authToken, teamId, isVerified) {
     team.round1_status = 'pending';
   }
   saveStoredTeams([...stored]);
-  return { success: true, team_id: team.team_id, is_paid_verified: !!isVerified, round1_status: team.round1_status };
+  return {
+    success: true,
+    team_id: team.team_id,
+    is_paid_verified: !!isVerified,
+    round1_status: team.round1_status,
+    fee_per_member: team.fee_per_member,
+    total_fee: team.total_fee
+  };
 }
 
-export async function adminGrantPaymentAccess(authToken, teamId, hours = 24) {
+export async function adminGrantPaymentAccess(authToken, teamId, hours = 36) {
   assertWritableEnvironment('Grant payment access');
   const token = await getFreshCoordinatorToken(authToken);
 
@@ -1588,7 +1639,15 @@ export async function adminGrantPaymentAccess(authToken, teamId, hours = 24) {
   const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === String(teamId || '').toUpperCase());
   if (!team) throw new Error("Team not found.");
-  const newDeadline = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
+  if (team.round1_status === 'rejected') {
+    const activeCount = stored.filter(t => t.round1_status !== 'rejected').length;
+    if (activeCount >= maxCap) {
+      throw new Error(`Cannot restore rejected team: max ${maxCap}-team capacity is already filled.`);
+    }
+  }
+  const newDeadline = new Date(Date.now() + Number(hours || 36) * 3600 * 1000).toISOString();
   team.is_shortlisted = true;
   team.payment_deadline = newDeadline;
   if (team.round1_status === 'rejected') {
@@ -1596,6 +1655,70 @@ export async function adminGrantPaymentAccess(authToken, teamId, hours = 24) {
   }
   saveStoredTeams([...stored]);
   return { success: true, team_id: team.team_id, payment_deadline: newDeadline };
+}
+
+const ATTENDANCE_STORAGE_KEY = 'veltraxx_mock_attendance';
+
+export async function adminGetAttendance(authToken) {
+  const token = await getFreshCoordinatorToken(authToken);
+  if (!IS_MOCK_ENV) {
+    const res = await fetch('/api/admin/action?op=attendance', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.success === false) {
+      throw new Error(data?.error || 'Failed loading attendance records.');
+    }
+    return data.attendance || {};
+  }
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ATTENDANCE_STORAGE_KEY) : null;
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function adminUpsertAttendance(authToken, teamId, attendanceEntry) {
+  assertWritableEnvironment('Attendance update');
+  const token = await getFreshCoordinatorToken(authToken);
+  if (!IS_MOCK_ENV) {
+    const res = await fetch('/api/admin/action', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        op: 'attendance',
+        team_id: teamId,
+        attendance: attendanceEntry
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.success === false) {
+      throw new Error(data?.error || 'Failed saving attendance state.');
+    }
+    return data;
+  }
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ATTENDANCE_STORAGE_KEY) : null;
+    const prev = raw ? JSON.parse(raw) : {};
+    const next = {
+      ...prev,
+      [teamId]: {
+        ...(attendanceEntry || {}),
+        updated_at: new Date().toISOString()
+      }
+    };
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(ATTENDANCE_STORAGE_KEY, JSON.stringify(next));
+    }
+    return { success: true, team_id: teamId, attendance: next[teamId] };
+  } catch (err) {
+    throw new Error(err?.message || 'Failed saving mock attendance state.');
+  }
 }
 
 export async function adminRetrySyncJob(authToken, { sync_job_id, team_id, job_type }) {

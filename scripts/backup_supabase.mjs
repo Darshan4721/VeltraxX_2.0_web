@@ -63,6 +63,7 @@ const CANONICAL_TABLES = [
   'coordinator_allowlist',
   'teams',
   'members',
+  'team_attendance',
   'user_reports',
   'ppt_submission_attempts',
   'ppt_submissions',
@@ -78,6 +79,7 @@ const RESTORE_ORDER = [
   'coordinator_allowlist',
   'teams',
   'members',
+  'team_attendance',
   'user_reports',
   'ppt_submission_attempts',
   'ppt_submissions',
@@ -93,6 +95,7 @@ const PRIMARY_KEY_BY_TABLE = {
   coordinator_allowlist: 'email',
   teams: 'team_id',
   members: 'id',
+  team_attendance: 'team_id',
   user_reports: 'id',
   ppt_submission_attempts: 'id',
   ppt_submissions: 'id',
@@ -367,7 +370,7 @@ async function main() {
   const sqlDir = path.resolve(process.cwd(), 'backend_sql');
   const baselineSqlFiles = fs
     .readdirSync(sqlDir)
-    .filter((f) => f.endsWith('.sql') && !f.startsWith('012_'))
+    .filter((f) => f.endsWith('.sql') && !/^01[2-9]_/.test(f))
     .sort();
   for (const f of baselineSqlFiles) {
     fs.copyFileSync(path.join(sqlDir, f), path.join(outDir, 'schema_baseline_sql', f));

@@ -174,6 +174,11 @@ export function buildVerifiedWelcomeEmail(team) {
   const member2Name = resolveMemberName(sortedMembers[1], 'Member 2');
   const member3Name = resolveMemberName(sortedMembers[2], 'Member 3');
 
+  const teamFee = Number(
+    team?.total_fee ??
+    ((team?.team_size || 3) * (team?.fee_per_member ?? eventConfig.registration?.feePerMemberINR ?? 500))
+  );
+  const formattedFee = `₹${teamFee.toLocaleString('en-IN')}`;
   const isTrack05 = isTrack05Team(team);
   const { label: problemLabel } = resolveProblemDetails(team);
   const selectionFieldLabel = isTrack05
@@ -196,7 +201,7 @@ export function buildVerifiedWelcomeEmail(team) {
     member2Name,
     member3Name,
     `${selectionFieldLabel}: ${problemLabel}`,
-    'Registration Fee: ₹1,500 – Payment Verified',
+    `Registration Fee: ${formattedFee} – Payment Verified`,
     '',
     '📲 IMPORTANT – JOIN THE OFFICIAL WHATSAPP GROUP',
     'All confirmed participants are required to join the official WhatsApp group.',
@@ -258,7 +263,7 @@ export function buildVerifiedWelcomeEmail(team) {
       <li style="margin: 0;">${escapeHtml(member3Name)}</li>
     </ul>
     <p style="margin: 0 0 4px 0;"><b style="font-weight: 700;">${escapeHtml(selectionFieldLabel)}:</b> ${escapeHtml(problemLabel)}</p>
-    <p style="margin: 0;"><b style="font-weight: 700;">Registration Fee:</b> &#8377;1,500 &ndash; Payment Verified</p>
+    <p style="margin: 0;"><b style="font-weight: 700;">Registration Fee:</b> ${escapeHtml(formattedFee)} &ndash; Payment Verified</p>
   </div>
 
   <p style="margin: 18px 0 8px 0; font-size: 15px; font-weight: 700; color: #000000;"><b style="font-weight: 700;">&#128242; IMPORTANT &ndash; JOIN THE OFFICIAL WHATSAPP GROUP</b></p>
@@ -296,19 +301,26 @@ ${track05Html}
   <p style="margin: 0;">Warm regards,<br /><b style="font-weight: 700;">VELTRAXX 2.0 Organizing Team</b><br />Department of EE &ndash; VLSI Design &amp; Technology<br />Sri Shakthi Institute of Engineering and Technology<br />VLSI Research Lab<br /><a href="mailto:${escapeHtml(senderEmail)}" style="color: #1155cc;">${escapeHtml(senderEmail)}</a></p>
 </div><!--EndFragment--></body></html>`;
 
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(senderEmail)}&to=${encodeURIComponent(leaderEmail)}&cc=${encodeURIComponent(ccEmails)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+  const baseGmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(senderEmail)}&to=${encodeURIComponent(leaderEmail)}&cc=${encodeURIComponent(ccEmails)}&su=${encodeURIComponent(subject)}`;
+  const fullGmailUrl = `${baseGmailUrl}&body=${encodeURIComponent(plainText)}`;
+  const gmailUrlTruncated = fullGmailUrl.length > 2000;
+  const gmailUrl = gmailUrlTruncated
+    ? `${baseGmailUrl}&body=${encodeURIComponent('Formatted confirmation body copied to clipboard. Press Ctrl+A then Ctrl+V in Gmail compose.')}`
+    : fullGmailUrl;
 
   return {
     teamId,
     teamName,
     isTrack05,
+    totalFee: teamFee,
     senderEmail,
     leaderEmail,
     ccEmails,
     subject,
     plainText,
     html,
-    gmailUrl
+    gmailUrl,
+    gmailUrlTruncated
   };
 }
 

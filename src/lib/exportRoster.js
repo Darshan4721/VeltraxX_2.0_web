@@ -1,3 +1,5 @@
+import { sortTeamMembersLeaderFirst } from './confirmationEmail.js';
+
 /**
  * Lazy-loaded Excel roster export (SheetJS is fetched only when coordinator clicks Export).
  */
@@ -19,7 +21,9 @@ export function buildRegistrationsWorkbook(teams, XLSX) {
     'Dept',
     'Year',
     'Payment Status',
-    'Participation Status'
+    'Participation Status',
+    'City',
+    'State'
   ];
 
   const colWidths = [
@@ -32,15 +36,18 @@ export function buildRegistrationsWorkbook(teams, XLSX) {
     { wch: 15 },
     { wch: 28 },
     { wch: 32 },
-    { wch: 14 },
+    { wch: 18 },
     { wch: 12 },
     { wch: 22 },
-    { wch: 20 }
+    { wch: 20 },
+    { wch: 18 },
+    { wch: 18 }
   ];
 
   const formatYear = (rawYear) => {
-    if (!rawYear) return '1st Year';
+    if (!rawYear) return '';
     const y = String(rawYear).trim();
+    if (!y) return '';
     if (y.toLowerCase().includes('1')) return '1st Year';
     if (y.toLowerCase().includes('2')) return '2nd Year';
     if (y.toLowerCase().includes('3')) return '3rd Year';
@@ -92,7 +99,7 @@ export function buildRegistrationsWorkbook(teams, XLSX) {
     }
 
     const members = (Array.isArray(team.members) && team.members.length > 0)
-      ? team.members
+      ? sortTeamMembersLeaderFirst(team.members)
       : [{ full_name: 'Not Provided', email: '', phone: '', college_name: '', department: '', year_of_study: '' }];
 
     const memberCount = members.length;
@@ -104,21 +111,26 @@ export function buildRegistrationsWorkbook(teams, XLSX) {
       const studentName = m.full_name || m.name || '';
       const phone = cleanPhone(m.phone);
       const email = (m.email || '').trim().toLowerCase();
-      const college = m.college_name || m.college || '';
-      const dept = m.degree ? `${m.degree} - ${m.department || m.dept || ''}` : (m.department || m.dept || '');
-      const year = formatYear(m.year_of_study || m.year);
+      const isProf = String(m.level || '').toLowerCase() === 'working professional';
+      const college = isProf ? (m.organisation || m.college_name || m.college || '') : (m.college_name || m.college || '');
+      const dept = isProf
+        ? (m.designation || m.department || m.dept || '')
+        : (m.degree && (m.department || m.dept) ? `${m.degree} - ${m.department || m.dept}` : (m.department || m.dept || m.degree || ''));
+      const year = isProf ? '' : formatYear(m.year_of_study || m.year);
+      const city = isProf ? '' : (m.college_city || '');
+      const state = isProf ? '' : (m.college_state || '');
 
       if (isLeader) {
         aoaManagement.push([
           sNo, teamId, teamName, problemStatement, role,
           studentName, phone, email, college, dept, year,
-          pptSubmitted, r1Status
+          pptSubmitted, r1Status, city, state
         ]);
       } else {
         aoaManagement.push([
           '', '', '', '', role,
           studentName, phone, email, college, dept, year,
-          '', ''
+          '', '', city, state
         ]);
       }
       currentRow++;
@@ -178,7 +190,7 @@ export function buildRegistrationsWorkbook(teams, XLSX) {
     }
 
     const members = (Array.isArray(team.members) && team.members.length > 0)
-      ? team.members
+      ? sortTeamMembersLeaderFirst(team.members)
       : [{ full_name: 'Not Provided', email: '', phone: '', college_name: '', department: '', year_of_study: '' }];
 
     members.forEach((m, idx) => {
@@ -187,14 +199,19 @@ export function buildRegistrationsWorkbook(teams, XLSX) {
       const studentName = m.full_name || m.name || '';
       const phone = cleanPhone(m.phone);
       const email = (m.email || '').trim().toLowerCase();
-      const college = m.college_name || m.college || '';
-      const dept = m.degree ? `${m.degree} - ${m.department || m.dept || ''}` : (m.department || m.dept || '');
-      const year = formatYear(m.year_of_study || m.year);
+      const isProf = String(m.level || '').toLowerCase() === 'working professional';
+      const college = isProf ? (m.organisation || m.college_name || m.college || '') : (m.college_name || m.college || '');
+      const dept = isProf
+        ? (m.designation || m.department || m.dept || '')
+        : (m.degree && (m.department || m.dept) ? `${m.degree} - ${m.department || m.dept}` : (m.department || m.dept || m.degree || ''));
+      const year = isProf ? '' : formatYear(m.year_of_study || m.year);
+      const city = isProf ? '' : (m.college_city || '');
+      const state = isProf ? '' : (m.college_state || '');
 
       aoaFilterable.push([
         sNo, teamId, teamName, problemStatement, role,
         studentName, phone, email, college, dept, year,
-        pptSubmitted, r1Status
+        pptSubmitted, r1Status, city, state
       ]);
     });
   });

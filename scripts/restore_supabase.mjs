@@ -41,9 +41,12 @@ const RESTORE_ORDER = [
   { table: 'coordinator_allowlist', conflict: 'email' },
   { table: 'teams', conflict: 'team_id' },
   { table: 'members', conflict: 'id' },
+  { table: 'team_attendance', conflict: 'team_id' },
   { table: 'ppt_submission_attempts', conflict: 'id' },
   { table: 'ppt_submissions', conflict: 'id' },
   { table: 'sync_jobs', conflict: 'id' },
+  { table: 'admin_audit_logs', conflict: 'id' },
+  { table: 'checkout_reservations', conflict: 'reservation_token' },
   { table: 'user_reports', conflict: 'id' }
 ];
 
@@ -106,6 +109,21 @@ async function main() {
     console.log(`[RESTORED] ${table}: pushed ${r.restored} rows | staging row count=${actualCount}`);
     if (actualCount !== null && actualCount < entry.rows.length) {
       throw new Error(`Row count verification mismatch on ${table}: expected >= ${entry.rows.length}, got ${actualCount}`);
+    }
+    if (table === 'teams') {
+      const seqRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_reset_team_sequence`, {
+        method: 'POST',
+        headers: {
+          apikey: SERVICE_KEY,
+          Authorization: `Bearer ${SERVICE_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: '{}'
+      });
+      if (seqRes.ok) {
+        const seqInfo = await seqRes.json().catch(() => ({}));
+        console.log(`[SEQUENCE] Synced vtx2_team_seq -> ${JSON.stringify(seqInfo)}`);
+      }
     }
   }
   console.log('[VERIFIED] Staging restore & row count checks passed.');

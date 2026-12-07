@@ -13,9 +13,15 @@ jobs:
       - name: Trigger Background Sync Queue Drain
         run: |
           if [ -z "${{ secrets.CRON_SECRET }}" ]; then
-            echo "CRON_SECRET not configured; skipping."
-            exit 0
+            echo "ERROR: CRON_SECRET is not configured." >&2
+            exit 1
           fi
-          curl -sfS -X POST "${{ vars.SYNC_ENDPOINT_URL }}/api/admin/action?op=cron_drain" \
+          if [ -z "${{ vars.SYNC_ENDPOINT_URL }}" ]; then
+            echo "ERROR: SYNC_ENDPOINT_URL is not configured." >&2
+            exit 1
+          fi
+          RESPONSE=$(curl -sfS -X POST "${{ vars.SYNC_ENDPOINT_URL }}/api/admin/action?op=cron_drain" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json"
+            -H "Content-Type: application/json")
+          echo "$RESPONSE"
+          echo "$RESPONSE" | grep -q '"success":true'
