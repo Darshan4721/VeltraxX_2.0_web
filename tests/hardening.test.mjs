@@ -1848,3 +1848,48 @@ test('21. Batch 2 ops, SQL 014, confirmationEmail, exportRoster, GAS, Drive & ba
   assert.match(restoreSrc, /table:\s*'admin_audit_logs'/);
   assert.match(restoreSrc, /admin_reset_team_sequence/);
 });
+
+test('22. Batch 3 public pages, single-owner SEO, lazy hash scroll, About lightbox mapping & dead-file cleanup', async () => {
+  const [
+    faqSrc,
+    scrollSrc,
+    seoHeadSrc,
+    seoDataSrc,
+    notFoundSrc,
+    natExpSrc,
+    navSrc,
+    heroSrc,
+    bannerSrc,
+    publicApiSrc
+  ] = await Promise.all([
+    fs.readFile(path.resolve('src/components/FaqSection.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/ScrollManager.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/common/SeoHead.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/data/seoData.js'), 'utf8'),
+    fs.readFile(path.resolve('src/pages/NotFoundPage.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/about/AboutNationalExposure.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/Navbar.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/HeroSection.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/LiveArenaBanner.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/lib/publicApi.js'), 'utf8')
+  ]);
+
+  assert.match(faqSrc, /email=\{faculty\.email\}/);
+  assert.match(scrollSrc, /MutationObserver/);
+  assert.match(scrollSrc, /focus\(\{ preventScroll: true \}\)/);
+  assert.match(seoHeadSrc, /return null;/);
+  assert.doesNotMatch(seoHeadSrc, /<link rel="canonical"/);
+  assert.match(seoDataSrc, /'\/404':\s*\{[\s\S]*noindex/);
+  assert.match(notFoundSrc, /<SeoHead route="\/404"/);
+  assert.match(natExpSrc, /galleryItemsData\.findIndex/);
+  assert.match(navSrc, /navigate\('\/#pipeline'\)/);
+  assert.match(navSrc, /overflow-y-auto/);
+  assert.doesNotMatch(publicApiSrc, /@supabase\/supabase-js/);
+  assert.match(publicApiSrc, /getPublicWindowSnapshot/);
+  assert.match(heroSrc, /getPublicWindowSnapshot/);
+  assert.match(bannerSrc, /STANDBY MODE|CLOCK PAUSED|BUILD CONCLUDED/);
+
+  // Unused orphaned files deleted cleanly
+  await assert.rejects(() => fs.access(path.resolve('src/components/ChallengeSection.jsx')));
+  await assert.rejects(() => fs.access(path.resolve('src/components/register/PaymentStep.jsx')));
+});

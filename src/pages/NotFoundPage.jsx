@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { eventConfig } from '../config/eventConfig';
+import SeoHead from '../components/common/SeoHead';
 import { ArrowLeft, Phone, AlertTriangle, Cpu, Wrench, ShieldAlert } from 'lucide-react';
 
 export default function NotFoundPage() {
@@ -8,6 +9,7 @@ export default function NotFoundPage() {
 
   return (
     <div className="min-h-screen bg-[#FBFBFB] text-[#111116] flex flex-col justify-between relative overflow-x-hidden selection:bg-[#FFE500] selection:text-[#111116]">
+      <SeoHead route="/404" />
       {/* Background Tech Grid */}
       <div className="absolute inset-0 opacity-10 bg-tech-grid pointer-events-none" />
 

@@ -497,6 +497,17 @@ export const PRIVATE_PORTAL_SEO = {
     twitterCard: 'summary_large_image',
     schemas: []
   },
+  '/404': {
+    path: '/404',
+    robots: 'noindex, nofollow, noarchive',
+    title: 'Page Not Found (404) · VELTRAXX 2.0 | SIET Coimbatore',
+    description: 'The requested page does not exist on the VELTRAXX 2.0 portal. Return to the main hackathon overview or team registration page.',
+    canonical: `${BASE_URL}/`,
+    ogType: 'website',
+    ogImage: DEFAULT_OG_IMAGE,
+    twitterCard: 'summary_large_image',
+    schemas: []
+  },
   '/our_department': {
     path: '/our_department',
     robots: 'noindex, nofollow, noarchive',

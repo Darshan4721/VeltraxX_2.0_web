@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Atropos from 'atropos/react';
 import { eventConfig } from '../config/eventConfig';
+import { getPublicWindowSnapshot } from '../lib/publicApi';
 import { 
   ArrowRight, 
   Calendar, 
@@ -18,7 +19,7 @@ import {
   FileText
 } from 'lucide-react';
 
-function HeroCountdown({ targetDateStr }) {
+function HeroCountdown({ targetDateStr, maxCap = 60, isFull = false, isClosed = false }) {
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -45,6 +46,12 @@ function HeroCountdown({ targetDateStr }) {
     return () => clearInterval(interval);
   }, [targetDateStr]);
 
+  const headerLabel = isFull
+    ? `CAPACITY FULL (${maxCap}/${maxCap} TEAMS CLAIMED)`
+    : isClosed
+      ? 'REGISTRATION WINDOW CLOSED'
+      : 'REGISTRATION CLOSES (12 DEC 2026, 11:59 PM IST)';
+
   return (
     <div className="w-full max-w-xl bg-[#0D0D11] text-white rounded-2xl p-3.5 sm:p-4 border-2 border-[#111116] shadow-[4px_4px_0px_0px_#FFE500] relative overflow-hidden mb-3">
       {/* Radiant Neon Ambient Halo */}
@@ -53,10 +60,10 @@ function HeroCountdown({ targetDateStr }) {
       <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10 relative z-10">
         <span className="font-mono text-xs text-white/90 font-bold flex items-center gap-2">
           <Clock className="w-4 h-4 text-[#FFE500]" />
-          <span>REGISTRATION CLOSES (12 DEC 2026, 11:59 PM IST)</span>
+          <span>{headerLabel}</span>
         </span>
-        <span className="font-mono text-[10px] font-black bg-[#FFE500] text-[#111116] px-2 py-0.5 rounded">
-          MAX 60 TEAMS
+        <span className={`font-mono text-[10px] font-black px-2 py-0.5 rounded ${isFull || isClosed ? 'bg-[#FF2E93] text-white' : 'bg-[#FFE500] text-[#111116]'}`}>
+          {isFull ? 'FULL' : isClosed ? 'CLOSED' : `MAX ${maxCap} TEAMS`}
         </span>
       </div>
 
@@ -96,7 +103,29 @@ function HeroCountdown({ targetDateStr }) {
 
 export default function HeroSection() {
   const { event, registration, stages } = eventConfig;
-  const targetDateStr = event?.dates?.registrationClose || event?.dates?.round1RegistrationClose || '2026-12-12T23:59:59+05:30';
+  const defaultClose = event?.dates?.registrationClose || event?.dates?.round1RegistrationClose || '2026-12-12T23:59:59+05:30';
+  const [liveWindow, setLiveWindow] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    getPublicWindowSnapshot()
+      .then((snap) => { if (mounted && snap) setLiveWindow(snap); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const targetDateStr = liveWindow?.registration_deadline || defaultClose;
+  const maxCap = Number(liveWindow?.max_teams_cap || registration?.maxTeamsCap || 60);
+  const feePerMember = Number(liveWindow?.round2_fee_per_member ?? registration?.feePerMemberINR ?? 500);
+  const feePerTeam = feePerMember * Number(registration?.teamSize || 3);
+  const isCapacityFull = Boolean(liveWindow?.is_capacity_full);
+  const isRegClosed = liveWindow ? (!liveWindow.round1_open && liveWindow.registration_override !== 'force_open') : false;
+
+  const ctaLabel = isCapacityFull
+    ? 'CAPACITY FULL / VIEW STATUS →'
+    : isRegClosed
+      ? 'REGISTRATION CLOSED / STATUS →'
+      : `REGISTER TEAM (₹${feePerTeam.toLocaleString('en-IN')}) →`;
 
   return (
     <section id="overview" className="relative min-h-[90vh] pt-4 sm:pt-6 md:pt-8 lg:pt-6 pb-6 md:pb-10 overflow-hidden bg-[#FBFBFB] bg-tech-grid border-b-2 border-[#111116]">
@@ -159,12 +188,12 @@ export default function HeroSection() {
             <div className="flex flex-wrap items-center gap-2.5 mb-4 sm:mb-5">
               <div className="bg-[#0D0D11] text-[#FFE500] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm border border-[#FFE500]/30">
                 <Flame className="w-4 h-4 text-[#FF2E93] fill-current" />
-                <span>₹500 / MEMBER · ₹1,500 / TEAM</span>
+                <span>₹{feePerMember.toLocaleString('en-IN')} / MEMBER · ₹{feePerTeam.toLocaleString('en-IN')} / TEAM</span>
               </div>
 
               <div className="bg-[#FF2E93] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
                 <Users className="w-4 h-4 text-[#111116]" />
-                <span>3 MEMBERS · MAX 60 TEAMS</span>
+                <span>3 MEMBERS · MAX {maxCap} TEAMS</span>
               </div>
 
               <div className="bg-[#00E5FF] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
@@ -182,9 +211,9 @@ export default function HeroSection() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto mb-4 sm:mb-5">
               <Link
                 to="/register"
-                className="bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-black text-base px-7 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-3 group h-12 sm:h-13"
+                className={`${isCapacityFull || isRegClosed ? 'bg-white text-[#111116]' : 'bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116]'} font-black text-base px-7 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-3 group h-12 sm:h-13`}
               >
-                <span>REGISTER TEAM (₹1,500) →</span>
+                <span>{ctaLabel}</span>
                 <ArrowRight className="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1.5" />
               </Link>
 
@@ -200,7 +229,12 @@ export default function HeroSection() {
             {/* =========================================================================
                 HIGH-VOLTAGE REALTIME COUNTDOWN STRIP (Isolated Leaf Component)
                ========================================================================= */}
-            <HeroCountdown targetDateStr={targetDateStr} />
+            <HeroCountdown
+              targetDateStr={targetDateStr}
+              maxCap={maxCap}
+              isFull={isCapacityFull}
+              isClosed={isRegClosed}
+            />
 
             {/* Single Unified Paid Registration Micro-Note */}
             <div className="font-mono text-xs text-[#111116]/80 flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2">

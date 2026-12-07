@@ -125,6 +125,7 @@ export default function FaqSection() {
                     name={student.name}
                     role={student.role}
                     phone={student.phone}
+                    email={student.email}
                     showWhatsApp={true}
                     callColor="bg-[#FFE500]"
                     callTitle={`Call ${student.name}`}
@@ -149,6 +150,7 @@ export default function FaqSection() {
                     name={faculty.name}
                     role={`${faculty.role} · SIET EE/VLSI`}
                     phone={faculty.phone}
+                    email={faculty.email}
                     showWhatsApp={false}
                     callColor="bg-[#00E5FF]"
                     callTitle={`Call ${faculty.name}`}
