@@ -8,8 +8,16 @@ import { PDFDocument } from 'pdf-lib';
 import {
   getDegreesForLevel,
   getDepartmentsForDegree,
-  resolveDepartmentDraftCompatibility
+  resolveDepartmentDraftCompatibility,
+  normalizeIndianPhone,
+  resolveMemberAcademicProfile
 } from '../src/data/academics.js';
+import { readJsonBody, readBinaryBody } from '../api/_lib/supabaseAdmin.js';
+
+const VALID_1X1_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
 import { validatePdfBuffer, MAX_PDF_BYTES, MAX_PDF_PAGES } from '../api/_lib/pdfValidator.js';
 import {
   JUDGING_DRIVE_FOLDERS,
@@ -539,7 +547,7 @@ test('1. Academic taxonomy separation, custom Other resolution & draft compatibi
 
 test('2. Unified Paid Registration: Step 1 creates hold only (zero unpaid team); Step 3 commits team, 3 members, Drive & Sheets idempotently', async () => {
   const stage = createInMemoryStage();
-  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
+  const pngBuf = VALID_1X1_PNG;
   let gasCalls = 0;
   let driveUploads = 0;
 
@@ -748,7 +756,7 @@ test('3. PDF validator handles standard, compressed /ObjStm PowerPoint/Canva exp
 
 test('4. Retired PPT/email endpoints return 410 Gone & Email+Phone Recovery remains privacy-preserving', async () => {
   const stage = createInMemoryStage();
-  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
+  const pngBuf = VALID_1X1_PNG;
   const reg = await handleUnifiedPaidRegistration({
     draft: { team_name: 'Verilog Team', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
     utrNumber: '112233445566',
@@ -826,7 +834,7 @@ test('5. Google Drive bounded retry & concurrency semaphore resilience', async (
 });
 
 test('6. Payment receipt upload validates 12-digit UTR & image bytes, blocks duplicate UTR (409), and isolates Finance Drive folder', async () => {
-  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
+  const pngBuf = VALID_1X1_PNG;
   let uploadedFolder = null;
   let gasAction = null;
 
@@ -1042,7 +1050,7 @@ test('12. Coordinator roster surfacing on 401/network failure and no-store cache
 
 test('13. Concurrent unified paid registrations allocate unique Team IDs & capacity blocks overflow while preserving late UTR', async () => {
   const stage = createInMemoryStage({ maxCap: 5 });
-  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
+  const pngBuf = VALID_1X1_PNG;
 
   const regCalls = Array.from({ length: 6 }, (_, idx) => handleUnifiedPaidRegistration({
     draft: {
@@ -1379,7 +1387,7 @@ test('Registration does not block on unrelated backlog drain and sends single GA
     },
     utrNumber: '123456789012',
     consentAccepted: true,
-    buffer: Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52]),
+    buffer: VALID_1X1_PNG,
     clientIp: '10.0.0.2'
   }, {
     callRpcFn: async (fn) => {
@@ -1490,4 +1498,140 @@ test('19. MemberCard routes all state updates through commitMember (never raw on
   assert.ok(!/\bonChange\s*\(\s*\{/.test(memberCardSrc), 'MemberCard must never invoke raw onChange({...}) directly');
   const collegeSelectSrc = await fs.readFile(path.resolve('src', 'components', 'register', 'CollegeSearchSelect.jsx'), 'utf8');
   assert.ok(collegeSelectSrc.includes('searchTerm.trim()'), 'CollegeSearchSelect should forward typed unlisted search term into custom college');
+});
+
+test('20. Batch 1 Remediation: working-prof leader resolution, +91 phone normalization, track pairs, decoded image bytes, byte-bound reuse & EXPIRED_WITH_UTR reconciliation', async () => {
+  // 1) Working Professional Leader disables impossible inheritance & resolves custom college + legacy custom department
+  const profLeader = { level: 'Working professional', organisation: 'Qualcomm', designation: 'Staff Engineer' };
+  const studentMember2 = {
+    level: 'UG',
+    same_college: true,
+    same_academics: true,
+    is_other_college: true,
+    custom_college_name: 'Custom VLSI College',
+    custom_college_city: 'Trichy',
+    custom_college_state: 'Tamil Nadu',
+    degree: 'B.E.',
+    department: 'Mechatronics Special'
+  };
+  const resolvedM2 = resolveMemberAcademicProfile(studentMember2, profLeader, false);
+  assert.equal(resolvedM2.leaderIsWorkingProf, true);
+  assert.equal(resolvedM2.effectiveSameCollege, false);
+  assert.equal(resolvedM2.effectiveSameAcademics, false);
+  assert.equal(resolvedM2.collegeName, 'Custom VLSI College');
+  assert.equal(resolvedM2.collegeCity, 'Trichy');
+  assert.equal(resolvedM2.departmentSelect, 'Other');
+  assert.equal(resolvedM2.department, 'Mechatronics Special');
+
+  // 2) Phone normalization handles pasted +91, 0-prefix, spaces consistently
+  assert.equal(normalizeIndianPhone('+91 98765 43210'), '9876543210');
+  assert.equal(normalizeIndianPhone('09876543210'), '9876543210');
+  assert.equal(normalizeIndianPhone('00919876543210'), '9876543210');
+
+  // 3) Server JSON & Binary limit/status code helpers
+  const badJsonReq = { body: '{bad json' };
+  await assert.rejects(() => readJsonBody(badJsonReq), (e) => e.status === 400);
+  const bigObjReq = { body: { big: 'A'.repeat(2048) } };
+  await assert.rejects(() => readJsonBody(bigObjReq, 512), (e) => e.status === 413 && /512|1 KB/i.test(e.message));
+  const over2MbReq = { body: Buffer.alloc(2 * 1024 * 1024 + 5) };
+  await assert.rejects(() => readBinaryBody(over2MbReq, 2 * 1024 * 1024), (e) => e.status === 413 && /2 MB/.test(e.message));
+
+  // 4) Track/problem pair server check rejects mismatched track & problem
+  const badPair = await handleRegisterRequest(
+    { team_name: 'Mismatch Squad', track_id: 'track_01', problem_code: 'VTX-T3-01', team_size: 3, members: makeThreeMembers() },
+    '10.0.0.1'
+  );
+  assert.equal(badPair.status, 400);
+
+  // 5) Truncated / corrupted PNG rejected (400), hash mismatch rejected (400), Drive reuse skips when attachment hash changes
+  const truncatedPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
+  const badImgRes = await handleUnifiedPaidRegistration({
+    draft: { team_name: 'Bad Img Squad', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
+    utrNumber: '123456789012',
+    consentAccepted: true,
+    buffer: truncatedPng,
+    clientIp: '10.0.0.1'
+  }, { callRpcFn: async () => ({ allowed: true }) });
+  assert.equal(badImgRes.status, 400);
+
+  const mismatchedHashRes = await handleUnifiedPaidRegistration({
+    draft: { team_name: 'Hash Mismatch Squad', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
+    utrNumber: '123456789012',
+    consentAccepted: true,
+    buffer: VALID_1X1_PNG,
+    receiptSha256: 'deadbeef'.repeat(8),
+    clientIp: '10.0.0.1'
+  }, { callRpcFn: async () => ({ allowed: true }) });
+  assert.equal(mismatchedHashRes.status, 400);
+
+  let uploadCalledOnHashChange = false;
+  let commitParams = null;
+  const changedAttachRes = await handleUnifiedPaidRegistration({
+    draft: { team_name: 'Replaced Receipt Squad', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
+    utrNumber: '123456789012',
+    reservationToken: 'HOLD-1',
+    idempotencyKey: 'idem-change-1',
+    consentAccepted: true,
+    buffer: VALID_1X1_PNG,
+    clientIp: '10.0.0.1'
+  }, {
+    callRpcFn: async (fn, params) => {
+      if (fn === 'check_rate_limit') return { allowed: true };
+      if (fn === 'preflight_paid_registration') {
+        return { ok: true, already_completed: false, existing_drive_file_id: 'old_drv', existing_receipt_sha256: '00'.repeat(32) };
+      }
+      if (fn === 'complete_paid_registration') {
+        commitParams = params;
+        return { success: true, team_id: 'VTX2-111', team_name: 'Replaced Receipt Squad', academic_tier: 'tier_a', fee_per_member: 500, total_fee: 1500 };
+      }
+      return {};
+    },
+    queryRestFn: async () => [],
+    uploadDriveFn: async () => { uploadCalledOnHashChange = true; return { fileId: 'new_drv_2' }; },
+    driveCfg: { receiptsFolderId: 'fin', rootFolderId: 'root' },
+    dispatchGasFn: async () => ({ synced: true })
+  });
+  assert.equal(changedAttachRes.status, 200);
+  assert.equal(uploadCalledOnHashChange, true, 'Changed attachment hash MUST trigger fresh Drive upload');
+  assert.equal(commitParams.p_drive_file_id, 'new_drv_2');
+
+  // 6) Reconciliation path logs evidence on EXPIRED_WITH_UTR without creating a team or verifying payment
+  let recCalled = false;
+  let completeCalled = false;
+  const recOut = await handleUnifiedPaidRegistration({
+    draft: { team_name: 'Late Reconciliation', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
+    utrNumber: '555566667777',
+    reservationToken: 'HOLD-EXP',
+    idempotencyKey: 'idem-rec-1',
+    consentAccepted: true,
+    buffer: VALID_1X1_PNG,
+    reconciliationOnly: true,
+    clientIp: '10.0.0.1'
+  }, {
+    callRpcFn: async (fn) => {
+      if (fn === 'check_rate_limit') return { allowed: true };
+      if (fn === 'preflight_paid_registration') return { ok: false, status_code: 409, code: 'EXPIRED_WITH_UTR', error: 'Hold expired' };
+      if (fn === 'log_payment_reconciliation') { recCalled = true; return { success: true, idempotent_replay: false }; }
+      if (fn === 'complete_paid_registration') { completeCalled = true; }
+      return {};
+    },
+    uploadDriveFn: async () => ({ fileId: 'drv_rec_1' }),
+    driveCfg: { receiptsFolderId: 'fin', rootFolderId: 'root' }
+  });
+  assert.equal(recOut.status, 200);
+  assert.equal(recOut.body.reconciliation_logged, true);
+  assert.equal(recOut.body.seat_confirmed, false);
+  assert.equal(recOut.body.is_paid_verified, false);
+  assert.equal(recOut.body.team_id, null);
+  assert.equal(recCalled, true);
+  assert.equal(completeCalled, false);
+
+  // 7) Verified legacy team rejected from duplicate receipt upload (409)
+  const dupPaid = await handleReceiptUpload(
+    { teamId: 'VTX2-034', passcode: 'TOK034', utrNumber: '999988887777', buffer: VALID_1X1_PNG },
+    {
+      callRpcFn: async (fn) => (fn === 'verify_round2_gatekeeper' ? { valid: true, is_legacy_eligible: true, is_paid_verified: true } : {})
+    }
+  );
+  assert.equal(dupPaid.status, 409);
 });

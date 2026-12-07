@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import CollegeSearchSelect from './CollegeSearchSelect';
 import {
   LEVEL_OPTIONS,
   getDegreesForLevel,
   getDepartmentsForDegree,
-  resolveDepartmentDraftCompatibility
+  resolveDepartmentDraftCompatibility,
+  normalizeIndianPhone,
+  resolveMemberAcademicProfile
 } from '../../data/academics';
+import { CANONICAL_COLLEGES } from '../../data/colleges';
 import { 
   Crown, 
   User, 
@@ -31,6 +34,15 @@ const MemberCard = React.memo(function MemberCard({
   const isLeader = index === 0;
   const memberNum = index + 1;
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const hasMemberErrors = Object.keys(errors || {}).some(
+    (k) => k.startsWith(`m${index}_`) && Boolean(errors[k])
+  );
+  useEffect(() => {
+    if (hasMemberErrors && isCollapsed) {
+      setIsCollapsed(false);
+    }
+  }, [hasMemberErrors, isCollapsed]);
 
   // Card border & shadow color mapping
   const shadowClasses = [
@@ -60,37 +72,61 @@ const MemberCard = React.memo(function MemberCard({
     commitMember((cur) => ({ ...cur, [field]: val }));
   };
 
+  const resolvedProfile = resolveMemberAcademicProfile(member, leaderData, isLeader);
+  const {
+    effectiveSameCollege,
+    effectiveSameAcademics,
+    leaderIsWorkingProf,
+    isWorkingProf
+  } = resolvedProfile;
+
+  const activeLevel = resolvedProfile.level || 'UG';
   const degreeOptions = getDegreesForLevel(member.level || 'UG');
   const deptOptions = getDepartmentsForDegree(member.degree);
 
   const handleLevelChange = (newLevel) => {
-    if (newLevel === 'Working professional') {
-      updateField('level', newLevel);
-      return;
-    }
-    const validDegrees = getDegreesForLevel(newLevel);
-    const keepDegree = validDegrees.includes(member.degree) ? member.degree : '';
-    const validDepts = getDepartmentsForDegree(keepDegree);
-    const keepDept = validDepts.includes(member.department) ? member.department : '';
-    commitMember({
-      ...member,
-      level: newLevel,
-      degree: keepDegree,
-      department: keepDept,
-      custom_degree: keepDegree === 'Other' ? (member.custom_degree || '') : '',
-      custom_department: keepDept === 'Other' ? (member.custom_department || '') : ''
+    commitMember((cur) => {
+      if (newLevel === 'Working professional') {
+        return {
+          ...cur,
+          level: newLevel,
+          same_college: false,
+          same_academics: false
+        };
+      }
+      const validDegrees = getDegreesForLevel(newLevel);
+      const keepDegree = validDegrees.includes(cur.degree) ? cur.degree : '';
+      const validDepts = getDepartmentsForDegree(keepDegree);
+      const keepDept = validDepts.includes(cur.department) ? cur.department : '';
+      return {
+        ...cur,
+        level: newLevel,
+        same_academics: isLeader ? cur.same_academics : false,
+        degree: keepDegree,
+        department: keepDept,
+        custom_degree: keepDegree === 'Other' ? (cur.custom_degree || '') : '',
+        custom_department: keepDept === 'Other' ? (cur.custom_department || '') : ''
+      };
     });
   };
 
   const handleDegreeChange = (newDegree) => {
-    const validDepts = getDepartmentsForDegree(newDegree);
-    const keepDept = validDepts.includes(member.department) ? member.department : '';
-    commitMember({
-      ...member,
-      degree: newDegree,
-      department: keepDept,
-      custom_degree: newDegree === 'Other' ? (member.custom_degree || '') : '',
-      custom_department: keepDept === 'Other' ? (member.custom_department || '') : ''
+    commitMember((cur) => {
+      const validDepts = getDepartmentsForDegree(newDegree);
+      const compat = resolveDepartmentDraftCompatibility(newDegree, cur.department);
+      const keepDept = validDepts.includes(cur.department)
+        ? cur.department
+        : (compat.department && validDepts.includes(compat.department) ? compat.department : '');
+      const nextCustomDept = keepDept === 'Other'
+        ? (cur.custom_department || compat.customDepartment || '')
+        : '';
+      return {
+        ...cur,
+        degree: newDegree,
+        department: keepDept,
+        custom_degree: newDegree === 'Other' ? (cur.custom_degree || '') : '',
+        custom_department: nextCustomDept
+      };
     });
   };
 
@@ -98,13 +134,15 @@ const MemberCard = React.memo(function MemberCard({
   const selectDepartmentValue = member.department && deptOptions.includes(member.department)
     ? member.department
     : resolvedDraftDept.department;
+  const customDepartmentInputValue =
+    member.custom_department ||
+    (selectDepartmentValue === 'Other' ? resolvedDraftDept.customDepartment : '') ||
+    '';
 
-  const isComplete = 
-    member.name?.trim()?.length > 1 && 
-    member.email?.trim()?.includes('@') && 
-    member.phone?.trim()?.length >= 10;
-
-  const isWorkingProf = member.level === 'Working professional';
+  const isComplete =
+    member.name?.trim()?.length > 1 &&
+    member.email?.trim()?.includes('@') &&
+    normalizeIndianPhone(member.phone).length === 10;
 
   return (
     <div className={`bg-white rounded-3xl border-3 border-[#111116] ${shadowClasses[index]} transition-all mb-6 overflow-hidden`}>
@@ -133,9 +171,11 @@ const MemberCard = React.memo(function MemberCard({
             </div>
             <div className="text-sm font-bold text-[#111116]">
               {member.name || (isLeader ? "Designated Team Leader" : `Member ${memberNum} Details`)}
-              {isComplete && member.department && (
+              {isComplete && (resolvedProfile.department || resolvedProfile.organisation) && (
                 <span className="text-[#6B6B78] font-normal text-xs ml-2">
-                  ({member.department} · {member.college_name || leaderData?.college_name || ''})
+                  {resolvedProfile.isWorkingProf
+                    ? `(${resolvedProfile.organisation})`
+                    : `(${resolvedProfile.department} · ${resolvedProfile.collegeName || ''})`}
                 </span>
               )}
             </div>
@@ -165,33 +205,45 @@ const MemberCard = React.memo(function MemberCard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Switch 1: Same College */}
-                <label className="flex items-start gap-3 p-3 bg-white rounded-xl border border-[#111116]/15 cursor-pointer hover:border-[#111116] transition-colors">
+                <label className={`flex items-start gap-3 p-3 bg-white rounded-xl border border-[#111116]/15 transition-colors ${
+                  leaderIsWorkingProf || isWorkingProf ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-[#111116]'
+                }`}>
                   <input
                     type="checkbox"
-                    checked={member.same_college ?? true}
+                    checked={effectiveSameCollege}
+                    disabled={leaderIsWorkingProf || isWorkingProf}
                     onChange={(e) => updateField('same_college', e.target.checked)}
-                    className="w-4 h-4 mt-0.5 accent-[#111116] cursor-pointer"
+                    className="w-4 h-4 mt-0.5 accent-[#111116] cursor-pointer disabled:cursor-not-allowed"
                   />
                   <div className="text-xs">
                     <span className="font-bold text-[#111116] block">Same college as Leader</span>
                     <span className="text-[#6B6B78] text-[11px]">
-                      {leaderData?.college_name || "Locks to Leader's institution"}
+                      {leaderIsWorkingProf
+                        ? "Unavailable: Leader is Working Professional"
+                        : (leaderData?.is_other_college ? leaderData?.custom_college_name : leaderData?.college_name) || "Locks to Leader's institution"}
                     </span>
                   </div>
                 </label>
 
                 {/* Switch 2: Same Department, Degree & Year */}
-                <label className="flex items-start gap-3 p-3 bg-white rounded-xl border border-[#111116]/15 cursor-pointer hover:border-[#111116] transition-colors">
+                <label className={`flex items-start gap-3 p-3 bg-white rounded-xl border border-[#111116]/15 transition-colors ${
+                  leaderIsWorkingProf || isWorkingProf ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-[#111116]'
+                }`}>
                   <input
                     type="checkbox"
-                    checked={member.same_academics ?? true}
+                    checked={effectiveSameAcademics}
+                    disabled={leaderIsWorkingProf || isWorkingProf}
                     onChange={(e) => updateField('same_academics', e.target.checked)}
-                    className="w-4 h-4 mt-0.5 accent-[#111116] cursor-pointer"
+                    className="w-4 h-4 mt-0.5 accent-[#111116] cursor-pointer disabled:cursor-not-allowed"
                   />
                   <div className="text-xs">
                     <span className="font-bold text-[#111116] block">Same dept & year as Leader</span>
                     <span className="text-[#6B6B78] text-[11px]">
-                      {leaderData?.department ? `${leaderData.department} · ${leaderData.year_of_study || '3rd'}` : "Locks to Leader's academic batch"}
+                      {leaderIsWorkingProf
+                        ? "Unavailable: Leader is Working Professional"
+                        : leaderData?.department
+                          ? `${leaderData.department} · ${leaderData.year_of_study || '3rd'}`
+                          : "Locks to Leader's academic batch"}
                     </span>
                   </div>
                 </label>
@@ -208,6 +260,7 @@ const MemberCard = React.memo(function MemberCard({
                 Full Name (As on College ID) *
               </label>
               <input
+                id={`m${index}-name`}
                 type="text"
                 autoComplete="name"
                 value={member.name || ''}
@@ -230,6 +283,7 @@ const MemberCard = React.memo(function MemberCard({
                 Email Address *
               </label>
               <input
+                id={`m${index}-email`}
                 type="email"
                 autoComplete="email"
                 value={member.email || ''}
@@ -256,14 +310,25 @@ const MemberCard = React.memo(function MemberCard({
                   +91
                 </span>
                 <input
+                  id={`m${index}-phone`}
                   type="tel"
                   autoComplete="tel"
                   inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={10}
-                  value={member.phone?.replace(/^\+91/, '') || ''}
+                  maxLength={20}
+                  value={normalizeIndianPhone(member.phone || '')}
                   onChange={(e) => {
-                    const clean = e.target.value.replace(/[^0-9]/g, '');
+                    const raw = e.target.value;
+                    const digits = raw.replace(/\D/g, '');
+                    const looksPrefixedOrPasted =
+                      raw.includes('+') ||
+                      e.nativeEvent?.inputType === 'insertFromPaste' ||
+                      (digits.length === 12 && digits.startsWith('91')) ||
+                      (digits.length === 11 && digits.startsWith('0')) ||
+                      (digits.length >= 13 && digits.startsWith('091')) ||
+                      (digits.length >= 14 && digits.startsWith('0091'));
+                    const clean = looksPrefixedOrPasted
+                      ? normalizeIndianPhone(raw)
+                      : (digits.length > 10 ? digits.slice(0, 10) : digits);
                     updateField('phone', clean);
                   }}
                   placeholder="9876543210"
@@ -291,7 +356,7 @@ const MemberCard = React.memo(function MemberCard({
               </label>
               <div className="flex flex-wrap gap-2">
                 {LEVEL_OPTIONS.map((lvl) => {
-                  const isSelected = (member.level || 'UG') === lvl;
+                  const isSelected = activeLevel === lvl;
                   return (
                     <button
                       key={lvl}
@@ -314,46 +379,63 @@ const MemberCard = React.memo(function MemberCard({
             {isWorkingProf ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F4F4F6] p-4 rounded-2xl border-2 border-[#111116]">
                 <div>
-                  <label className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
+                  <label htmlFor={`m${index}-organisation`} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
                     Company / Organization *
                   </label>
                   <input
+                    id={`m${index}-organisation`}
                     type="text"
                     value={member.organisation || ''}
                     onChange={(e) => updateField('organisation', e.target.value)}
                     placeholder="e.g. Texas Instruments / Qualcomm"
-                    className="w-full h-12 bg-white border-2 border-[#111116] rounded-xl px-3.5 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
+                    className={`w-full h-12 bg-white border-2 ${
+                      errors[`m${index}_organisation`] ? 'border-[#FF2E93]' : 'border-[#111116]'
+                    } rounded-xl px-3.5 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
                   />
+                  {errors[`m${index}_organisation`] && (
+                    <span className="text-[11px] font-bold text-[#FF2E93] mt-1 block">
+                      {errors[`m${index}_organisation`]}
+                    </span>
+                  )}
                 </div>
                 <div>
-                  <label className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
+                  <label htmlFor={`m${index}-designation`} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
                     Designation / Role *
                   </label>
                   <input
+                    id={`m${index}-designation`}
                     type="text"
                     value={member.designation || ''}
                     onChange={(e) => updateField('designation', e.target.value)}
                     placeholder="e.g. Physical Design Engineer"
-                    className="w-full h-12 bg-white border-2 border-[#111116] rounded-xl px-3.5 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
+                    className={`w-full h-12 bg-white border-2 ${
+                      errors[`m${index}_designation`] ? 'border-[#FF2E93]' : 'border-[#111116]'
+                    } rounded-xl px-3.5 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
                   />
+                  {errors[`m${index}_designation`] && (
+                    <span className="text-[11px] font-bold text-[#FF2E93] mt-1 block">
+                      {errors[`m${index}_designation`]}
+                    </span>
+                  )}
                 </div>
               </div>
             ) : (
               /* Student Academic Profile */
               <div className="space-y-4">
                 
-                {/* College Selector (Unlocked only if Leader OR member.same_college is false) */}
-                {(isLeader || member.same_college === false) ? (
+                {/* College Selector (Unlocked only if Leader OR !effectiveSameCollege) */}
+                {(isLeader || !effectiveSameCollege) ? (
                   <CollegeSearchSelect
                     value={member.college_name || ''}
                     onChange={(name, city, state) => {
-                      commitMember({
-                        ...member,
+                      commitMember((cur) => ({
+                        ...cur,
+                        same_college: isLeader ? cur.same_college : false,
                         college_name: name,
                         college_city: city,
                         college_state: state,
                         is_other_college: false
-                      });
+                      }));
                     }}
                     customCollege={{
                       name: member.custom_college_name || '',
@@ -361,49 +443,84 @@ const MemberCard = React.memo(function MemberCard({
                       state: member.custom_college_state || ''
                     }}
                     onCustomCollegeChange={(custom) => {
-                      commitMember((cur) => ({
-                        ...cur,
-                        custom_college_name: custom.name,
-                        custom_college_city: custom.city,
-                        custom_college_state: custom.state,
-                        college_name: custom.name,
-                        is_other_college: true
-                      }));
+                      commitMember((cur) => {
+                        const nextName = custom.name !== undefined ? custom.name : (cur.custom_college_name || '');
+                        const nextCity = custom.city !== undefined ? custom.city : (cur.custom_college_city || '');
+                        const nextState = custom.state !== undefined ? custom.state : (cur.custom_college_state || '');
+                        return {
+                          ...cur,
+                          same_college: isLeader ? cur.same_college : false,
+                          custom_college_name: nextName,
+                          custom_college_city: nextCity,
+                          custom_college_state: nextState,
+                          college_name: nextName,
+                          college_city: nextCity,
+                          college_state: nextState,
+                          is_other_college: true
+                        };
+                      });
                     }}
                     isOtherSelected={member.is_other_college || false}
                     onToggleOther={(isOther, prefillName) => {
-                      commitMember((cur) => ({
-                        ...cur,
-                        is_other_college: isOther,
-                        ...(isOther && prefillName && !cur.custom_college_name
-                          ? { custom_college_name: prefillName, college_name: prefillName }
-                          : {})
-                      }));
+                      commitMember((cur) => {
+                        if (isOther) {
+                          const cleanPrefill = (prefillName || '').trim();
+                          const nextCustomName = cleanPrefill || cur.custom_college_name || '';
+                          return {
+                            ...cur,
+                            same_college: isLeader ? cur.same_college : false,
+                            is_other_college: true,
+                            custom_college_name: nextCustomName,
+                            college_name: nextCustomName,
+                            college_city: cur.custom_college_city || '',
+                            college_state: cur.custom_college_state || ''
+                          };
+                        }
+                        const matchedCanonical = CANONICAL_COLLEGES.find((c) => c.name === cur.college_name);
+                        return {
+                          ...cur,
+                          same_college: isLeader ? cur.same_college : false,
+                          is_other_college: false,
+                          college_name: matchedCanonical ? matchedCanonical.name : '',
+                          college_city: matchedCanonical ? matchedCanonical.city : '',
+                          college_state: matchedCanonical ? matchedCanonical.state : ''
+                        };
+                      });
                     }}
                     id={`college-${index}`}
-                    hasError={!!errors[`m${index}_college`]}
+                    hasError={Boolean(
+                      errors[`m${index}_college`] ||
+                      errors[`m${index}_college_city`] ||
+                      errors[`m${index}_college_state`]
+                    )}
+                    errors={{
+                      name: errors[`m${index}_college`],
+                      city: errors[`m${index}_college_city`],
+                      state: errors[`m${index}_college_state`]
+                    }}
                   />
                 ) : (
                   <div className="p-3 bg-[#F4F4F6] border-2 border-[#111116]/15 rounded-xl flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <Building className="w-4 h-4 text-[#0055FF]" />
                       <span className="font-bold text-[#111116]">
-                        Inherited College: {leaderData?.college_name || '(Leader college not selected yet)'}
+                        Inherited College: {resolvedProfile.collegeName ? `${resolvedProfile.collegeName}${resolvedProfile.collegeCity ? ` (${resolvedProfile.collegeCity})` : ''}` : '(Leader college not selected yet)'}
                       </span>
                     </div>
                     <span className="font-mono text-[10px] text-[#6B6B78] uppercase font-bold">LOCKED TO LEADER</span>
                   </div>
                 )}
 
-                {/* Academic Trio: Degree, Department, Year (Unlocked if Leader OR member.same_academics is false) */}
-                {(isLeader || member.same_academics === false) ? (
+                {/* Academic Trio: Degree, Department, Year (Unlocked if Leader OR !effectiveSameAcademics) */}
+                {(isLeader || !effectiveSameAcademics) ? (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     {/* Degree */}
                     <div>
-                      <label className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
+                      <label htmlFor={`m${index}-degree`} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
                         Degree *
                       </label>
                       <select
+                        id={`m${index}-degree`}
                         value={member.degree || ''}
                         onChange={(e) => handleDegreeChange(e.target.value)}
                         className={`w-full h-12 bg-white border-2 ${
@@ -415,6 +532,7 @@ const MemberCard = React.memo(function MemberCard({
                       </select>
                       {member.degree === 'Other' && (
                         <input
+                          id={`m${index}-custom-degree`}
                           type="text"
                           value={member.custom_degree || ''}
                           onChange={(e) => updateField('custom_degree', e.target.value)}
@@ -438,18 +556,19 @@ const MemberCard = React.memo(function MemberCard({
 
                     {/* Department (Locked until Degree is selected) */}
                     <div>
-                      <label className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
+                      <label htmlFor={`m${index}-department`} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
                         Department / Branch *
                       </label>
                       <select
+                        id={`m${index}-department`}
                         value={selectDepartmentValue}
                         onChange={(e) => {
                           const val = e.target.value;
-                          commitMember({
-                            ...member,
+                          commitMember((cur) => ({
+                            ...cur,
                             department: val,
-                            custom_department: val === 'Other' ? (member.custom_department || '') : ''
-                          });
+                            custom_department: val === 'Other' ? (cur.custom_department || '') : ''
+                          }));
                         }}
                         disabled={!member.degree}
                         className={`w-full h-12 bg-white border-2 ${
@@ -463,9 +582,17 @@ const MemberCard = React.memo(function MemberCard({
                       </select>
                       {selectDepartmentValue === 'Other' && (
                         <input
+                          id={`m${index}-custom-department`}
                           type="text"
-                          value={member.custom_department || ''}
-                          onChange={(e) => updateField('custom_department', e.target.value)}
+                          value={customDepartmentInputValue}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            commitMember((cur) => ({
+                              ...cur,
+                              department: 'Other',
+                              custom_department: nextVal
+                            }));
+                          }}
                           placeholder="Enter exact department name *"
                           className={`mt-2 w-full h-12 bg-white border-2 ${
                             errors[`m${index}_custom_department`] ? 'border-[#FF2E93]' : 'border-[#111116]'
@@ -486,10 +613,11 @@ const MemberCard = React.memo(function MemberCard({
 
                     {/* Year of Study */}
                     <div>
-                      <label className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
+                      <label htmlFor={`m${index}-year`} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
                         Year of Study *
                       </label>
                       <select
+                        id={`m${index}-year`}
                         value={member.year_of_study || ''}
                         onChange={(e) => updateField('year_of_study', e.target.value)}
                         className={`w-full h-12 bg-white border-2 ${
@@ -515,7 +643,7 @@ const MemberCard = React.memo(function MemberCard({
                     <div className="flex items-center gap-2">
                       <GraduationCap className="w-4 h-4 text-[#FF2E93]" />
                       <span className="font-bold text-[#111116]">
-                        Inherited Academics: {leaderData?.department ? `${leaderData.department} · ${leaderData.degree || ''} (${leaderData.year_of_study || ''} Year)` : '(Leader degree & department not selected yet)'}
+                        Inherited Academics: {resolvedProfile.department ? `${resolvedProfile.level} · ${resolvedProfile.department} · ${resolvedProfile.degree || ''} (${resolvedProfile.yearOfStudy || ''} Year)` : '(Leader degree & department not selected yet)'}
                       </span>
                     </div>
                     <span className="font-mono text-[10px] text-[#6B6B78] uppercase font-bold">LOCKED TO LEADER</span>

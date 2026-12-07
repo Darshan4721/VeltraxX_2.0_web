@@ -15,6 +15,8 @@ import {
   getPreviewProtectionError
 } from './supabaseClient.js';
 import { getLiveEventState } from './publicApi.js';
+import { normalizeIndianPhone } from '../data/academics.js';
+import { eventConfig } from '../config/eventConfig.js';
 export { getLiveEventState };
 
 function assertWritableEnvironment(actionLabel = 'Mutation') {
@@ -30,6 +32,32 @@ const IS_MOCK_ENV = (typeof import.meta !== 'undefined' && import.meta.env?.VITE
 const REGISTERED_TEAMS_KEY = 'veltraxx_registered_teams';
 const EVENT_STATE_KEY = 'veltraxx_event_state';
 const CHECKOUT_HOLDS_KEY = 'veltraxx_mock_checkout_holds';
+const RECONCILIATIONS_KEY = 'veltraxx_mock_reconciliations';
+
+function getMockReconciliations() {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(RECONCILIATIONS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMockReconciliations(rows) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(RECONCILIATIONS_KEY, JSON.stringify(rows));
+    }
+  } catch {}
+}
+
+function isTrackProblemPairValid(trackId, problemCode) {
+  const track = eventConfig.tracks.find((t) => t.id === trackId);
+  if (!track) return false;
+  return Boolean(track.problems?.some((p) => p.code === problemCode));
+}
 
 function getMockCheckoutHolds() {
   try {
@@ -120,8 +148,7 @@ function normalizeEmail(email) {
 }
 
 function normalizePhone(phone) {
-  const digits = (phone || '').replace(/[^0-9]/g, '');
-  return digits.length >= 10 ? digits.slice(-10) : digits;
+  return normalizeIndianPhone(phone);
 }
 
 // Seed teams loaded dynamically ONLY in Mock mode (src/data/mockTeams.js)
@@ -189,15 +216,21 @@ export async function getWindowStatus() {
   }
   const stored = await getStoredTeams();
   const holds = getMockCheckoutHolds();
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
+  const feePerMember = Number(liveState?.round2_fee_per_member ?? 500);
   const claimed = stored.filter(t => t.round1_status !== 'rejected').length + holds.length;
   return {
-    registration_open: true,
-    payment_open: false,
+    registration_open: liveState?.registration_open ?? true,
+    payment_open: liveState?.payment_open ?? true,
     registration_deadline: '2026-12-12T23:59:59+05:30',
-    max_teams_cap: 60,
+    max_teams_cap: maxCap,
+    fee_per_member: feePerMember,
+    round2_fee_per_member: feePerMember,
     payment_reservation_minutes: 5,
     claimed_teams: claimed,
-    is_full: claimed >= 60,
+    seats_remaining: Math.max(0, maxCap - claimed),
+    is_full: claimed >= maxCap,
     ppt_open: false,
     ppt_window_end: '2026-12-12T23:59:59+05:30',
     ppt_grace_minutes: 0
@@ -218,6 +251,9 @@ export async function reserveCheckoutSlot(payload) {
   }
   if (!Array.isArray(members) || members.length !== 3) {
     throw new Error("Exactly 3 team members (1 Leader + 2 Members) are required.");
+  }
+  if (!isTrackProblemPairValid(track_id, problem_code)) {
+    throw new Error("Invalid Track and Problem Statement combination. Please select a valid matching track and challenge code.");
   }
 
   if (!IS_MOCK_ENV) {
@@ -248,6 +284,12 @@ export async function reserveCheckoutSlot(payload) {
     throw new Error("Team name must be at least 3 characters.");
   }
 
+  const liveState = await getLiveEventState();
+  if (liveState?.registration_open === false || liveState?.payment_open === false) {
+    throw new Error("Registrations or online payments are currently closed by the organizing committee.");
+  }
+  const maxCap = Number(liveState?.max_teams_cap || 60);
+
   const stored = await getStoredTeams();
   const seenEmails = new Set();
   const seenPhones = new Set();
@@ -276,39 +318,49 @@ export async function reserveCheckoutSlot(payload) {
     }
   }
 
-  const existingHolds = getMockCheckoutHolds().filter(h => h.reservation_token !== reservation_token);
+  const allActiveHolds = getMockCheckoutHolds();
+  const matchedExistingHold = allActiveHolds.find(
+    (h) => (idempotency_key && h.idempotency_key === idempotency_key) || (reservation_token && h.reservation_token === reservation_token)
+  );
+  const existingHolds = allActiveHolds.filter(
+    (h) => h.reservation_token !== reservation_token && (!idempotency_key || h.idempotency_key !== idempotency_key)
+  );
   const activeTeamsCount = stored.filter(t => t.round1_status !== 'rejected').length;
-  if (activeTeamsCount + existingHolds.length >= 60) {
-    throw new Error("Maximum arena capacity (60 teams / 180 participants) is currently full or reserved in active checkouts.");
+  if (activeTeamsCount + existingHolds.length >= maxCap) {
+    throw new Error(`Maximum arena capacity (${maxCap} teams / ${maxCap * 3} participants) is currently full or reserved in active checkouts.`);
   }
 
-  const newToken = reservation_token || `HOLD-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+  const newToken = matchedExistingHold?.reservation_token || reservation_token || `HOLD-${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
   const computedTier = computeAcademicTier(members);
+  const feePerMember = Number(matchedExistingHold?.fee_per_member ?? liveState?.round2_fee_per_member ?? 500);
+  const totalFee = 3 * feePerMember;
 
   saveMockCheckoutHolds([
     {
       reservation_token: newToken,
       idempotency_key: idempotency_key || null,
       expires_at: expiresAt,
+      fee_per_member: feePerMember,
+      total_fee: totalFee,
       emails: Array.from(seenEmails),
       phones: Array.from(seenPhones)
     },
     ...existingHolds
   ]);
 
-  const liveState = await getLiveEventState();
   return {
     success: true,
     reservation_token: newToken,
+    idempotency_key: idempotency_key || null,
     payment_deadline: expiresAt,
     expires_at: expiresAt,
     academic_tier: computedTier,
-    fee_per_member: liveState?.round2_fee_per_member || 500,
-    total_fee: 3 * (liveState?.round2_fee_per_member || 500),
-    payment_open: true,
+    fee_per_member: feePerMember,
+    total_fee: totalFee,
+    payment_open: liveState?.payment_open ?? true,
     claimed_teams: activeTeamsCount + existingHolds.length + 1,
-    max_teams: 60
+    max_teams: maxCap
   };
 }
 
@@ -323,7 +375,9 @@ export async function completeUnifiedRegistration({
   idempotency_key = null,
   consent_accepted = false,
   screenshotFile = null,
-  payment_screenshot_url = ''
+  payment_screenshot_url = '',
+  receipt_sha256 = '',
+  reconciliation_only = false
 }) {
   assertWritableEnvironment('Unified paid team registration');
 
@@ -342,6 +396,9 @@ export async function completeUnifiedRegistration({
   if (parsedSize !== 3 || !Array.isArray(draft?.members) || draft.members.length !== 3) {
     throw new Error("Strictly 3 members (1 Team Leader and 2 Team Members) are required.");
   }
+  if (!isTrackProblemPairValid(draft?.track_id, draft?.problem_code)) {
+    throw new Error("Invalid Track and Problem Statement combination.");
+  }
 
   let screenshotBase64 = payment_screenshot_url || '';
   if (!screenshotBase64.startsWith('data:image/') && (screenshotFile instanceof File || screenshotFile instanceof Blob)) {
@@ -359,19 +416,24 @@ export async function completeUnifiedRegistration({
         reservation_token,
         idempotency_key,
         consent_accepted: true,
-        screenshot_base64: screenshotBase64
+        screenshot_base64: screenshotBase64,
+        receipt_sha256: receipt_sha256 || '',
+        reconciliation_only: Boolean(reconciliation_only)
       })
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data?.success === false || !data?.team_id) {
-      throw new Error(data?.error || "Unable to complete registration. Your draft is preserved - please retry.");
+    if (!res.ok || data?.success === false || (!data?.team_id && !data?.reconciliation_logged)) {
+      const err = new Error(data?.error || "Unable to complete registration. Your draft is preserved - please retry.");
+      err.code = data?.code || '';
+      throw err;
     }
     return data;
   }
 
   // Mock Unified Completion
-  await new Promise(r => setTimeout(r, 400));
+  await new Promise(r => setTimeout(r, 350));
   const stored = await getStoredTeams();
+  const mockRecs = getMockReconciliations();
 
   if (idempotency_key) {
     const replay = stored.find(t => t.idempotency_key === idempotency_key);
@@ -384,10 +446,20 @@ export async function completeUnifiedRegistration({
         track_id: replay.track_id,
         problem_code: replay.problem_code,
         academic_tier: replay.academic_tier,
+        fee_per_member: replay.fee_per_member || 500,
+        total_fee: replay.total_fee || 1500,
         payment_token: replay.secret_passcode,
         utr_number: replay.utr_number,
+        receipt_sha256: replay.receipt_sha256 || receipt_sha256 || '',
         payment_status: 'PENDING_VERIFICATION',
         message: "Registration submitted successfully!\nYour payment evidence has been received and is awaiting verification by the organizing committee. You will receive an official confirmation email once your payment is verified."
+      };
+    }
+    const recReplay = mockRecs.find(r => r.idempotency_key === idempotency_key);
+    if (recReplay) {
+      return {
+        ...recReplay,
+        idempotent_replay: true
       };
     }
   }
@@ -395,6 +467,61 @@ export async function completeUnifiedRegistration({
   const dupUtr = stored.find(t => t.round1_status !== 'rejected' && t.utr_number === cleanUtr);
   if (dupUtr) {
     throw new Error(`Duplicate transaction reference: UTR ${cleanUtr} is already linked to Team ${dupUtr.team_id}.`);
+  }
+
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
+  const allHoldsRaw = (() => {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CHECKOUT_HOLDS_KEY) : null;
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  })();
+  const matchedHold = Array.isArray(allHoldsRaw)
+    ? allHoldsRaw.find(h => (reservation_token && h.reservation_token === reservation_token) || (idempotency_key && h.idempotency_key === idempotency_key))
+    : null;
+  const activeFee = Number(draft?.fee_per_member ?? matchedHold?.fee_per_member ?? liveState?.round2_fee_per_member ?? 500);
+  const totalFee = 3 * activeFee;
+
+  const isWindowClosed = liveState?.registration_open === false || liveState?.payment_open === false;
+  const isHoldExpired = Boolean(matchedHold?.expires_at && new Date(matchedHold.expires_at).getTime() <= Date.now());
+  const otherHolds = getMockCheckoutHolds().filter(h => h.reservation_token !== reservation_token);
+  const activeCount = stored.filter(t => t.round1_status !== 'rejected').length;
+  const isFull = activeCount + otherHolds.length >= maxCap;
+
+  if (reconciliation_only || isWindowClosed || isHoldExpired || isFull) {
+    if (!reconciliation_only && isFull) {
+      const err = new Error(`All ${maxCap} team seats have been claimed. Use reconciliation mode below if you already transferred payment for UTR (${cleanUtr}).`);
+      err.code = 'EXPIRED_WITH_UTR';
+      throw err;
+    }
+    if (!reconciliation_only && (isWindowClosed || isHoldExpired)) {
+      const err = new Error(`Your checkout hold elapsed or payments closed. Use reconciliation mode if you already completed transfer for UTR (${cleanUtr}).`);
+      err.code = 'EXPIRED_WITH_UTR';
+      throw err;
+    }
+    const recRecord = {
+      success: true,
+      code: 'EXPIRED_WITH_UTR',
+      reconciliation_logged: true,
+      seat_confirmed: false,
+      is_paid_verified: false,
+      idempotency_key: idempotency_key || null,
+      team_id: null,
+      team_name: draft.team_name.trim(),
+      track_id: draft.track_id,
+      problem_code: draft.problem_code,
+      fee_per_member: activeFee,
+      total_fee: totalFee,
+      utr_number: cleanUtr,
+      receipt_sha256: receipt_sha256 || '',
+      payment_screenshot_url: screenshotBase64 || '/images/trophy-transparent.webp',
+      payment_status: 'PENDING_RECONCILIATION',
+      logged_at: new Date().toISOString(),
+      message: `Payment evidence for UTR ${cleanUtr} has been logged for coordinator reconciliation. A team seat was NOT auto-confirmed because checkout closed or your hold expired.`
+    };
+    saveMockReconciliations([recRecord, ...mockRecs]);
+    return recRecord;
   }
 
   for (const m of draft.members) {
@@ -406,12 +533,6 @@ export async function completeUnifiedRegistration({
         throw new Error(`Member "${m.full_name || m.name || 'Participant'}" (${email}) is already registered with Team ${team.team_id}.`);
       }
     }
-  }
-
-  const otherHolds = getMockCheckoutHolds().filter(h => h.reservation_token !== reservation_token);
-  const activeCount = stored.filter(t => t.round1_status !== 'rejected').length;
-  if (activeCount + otherHolds.length >= 60) {
-    throw new Error(`All 60 team seats have been claimed. Your UTR (${cleanUtr}) cannot be auto-assigned a seat - contact vlsireseachlab@siet.ac.in for refund/reconciliation.`);
   }
 
   const computedTier = computeAcademicTier(draft.members);
@@ -429,6 +550,8 @@ export async function completeUnifiedRegistration({
     problem_code: draft.problem_code,
     academic_tier: computedTier,
     team_size: 3,
+    fee_per_member: activeFee,
+    total_fee: totalFee,
     round1_status: 'pending',
     is_shortlisted: true,
     shortlisted_at: new Date().toISOString(),
@@ -437,6 +560,7 @@ export async function completeUnifiedRegistration({
     ppt_pdf_drive_url: null,
     utr_number: cleanUtr,
     payment_screenshot_url: screenshotBase64 || '/images/trophy-transparent.webp',
+    receipt_sha256: receipt_sha256 || '',
     is_paid_verified: false,
     idempotency_key: idempotency_key || null,
     created_at: new Date().toISOString(),
@@ -446,10 +570,12 @@ export async function completeUnifiedRegistration({
       email: normalizeEmail(m.email),
       phone: normalizePhone(m.phone),
       gender: m.gender || 'Not specified',
-      college_name: m.college_name || 'SIET',
+      college_name: m.college_name || '',
+      college_city: m.college_city || '',
+      college_state: m.college_state || '',
       degree: m.degree || '',
-      department: m.department || 'EE - VDT',
-      year_of_study: m.year_of_study || '1st Year',
+      department: m.department || '',
+      year_of_study: m.year_of_study || '',
       level: m.level || 'UG',
       roll_no: m.roll_no || '',
       organisation: m.organisation || '',
@@ -468,8 +594,11 @@ export async function completeUnifiedRegistration({
     track_id: newTeam.track_id,
     problem_code: newTeam.problem_code,
     academic_tier: computedTier,
+    fee_per_member: activeFee,
+    total_fee: totalFee,
     payment_token: newPasscode,
     utr_number: cleanUtr,
+    receipt_sha256: receipt_sha256 || '',
     payment_status: 'PENDING_VERIFICATION',
     message: "Registration submitted successfully!\nYour payment evidence has been received and is awaiting verification by the organizing committee. You will receive an official confirmation email once your payment is verified."
   };
@@ -509,6 +638,10 @@ export async function recoverTeamIdentity({ email, phone }) {
     t.members.some(m => normalizeEmail(m.email) === cleanEmail && normalizePhone(m.phone) === cleanPhone)
   );
   if (!match) throw new Error("No active team found matching both that email and phone number.");
+  const feePerMember = Number(match.fee_per_member ?? 500);
+  const totalFee = Number(match.total_fee ?? ((match.team_size || 3) * feePerMember));
+  const hasActiveGrant = Boolean(match.payment_deadline && new Date(match.payment_deadline).getTime() > Date.now());
+  const isLegacyEligible = !match.idempotency_key || hasActiveGrant;
   return {
     success: true,
     team_id: match.team_id,
@@ -516,12 +649,14 @@ export async function recoverTeamIdentity({ email, phone }) {
     track_id: match.track_id,
     problem_code: match.problem_code,
     team_size: match.team_size || 3,
-    fee_per_member: 500,
-    total_fee: (match.team_size || 3) * 500,
-    payment_token: match.secret_passcode,
+    fee_per_member: feePerMember,
+    total_fee: totalFee,
+    payment_token: isLegacyEligible ? match.secret_passcode : null,
+    is_legacy_eligible: isLegacyEligible,
     payment_deadline: match.payment_deadline || null,
     is_paid_verified: !!match.is_paid_verified,
     utr_number: match.utr_number || null,
+    submitted_utr: match.utr_number || null,
     round1_status: match.round1_status || 'pending',
     has_submitted: !!match.ppt_pdf_drive_url,
     current_version: match.ppt_current_version || (match.ppt_pdf_drive_url ? 1 : 0),
@@ -777,32 +912,46 @@ export async function verifyRound2Gatekeeper(teamId, passcode) {
     };
   }
 
+  const hasActiveGrant = Boolean(team.payment_deadline && new Date(team.payment_deadline).getTime() > Date.now());
+  const isLegacyEligible = !team.idempotency_key || hasActiveGrant;
+  if (!isLegacyEligible) {
+    return {
+      valid: false,
+      is_expired: false,
+      is_legacy_eligible: false,
+      error: `Team ${team.team_id} registered via unified online checkout and is not eligible for legacy recovery. Check your email or contact vlsireseachlab@siet.ac.in.`
+    };
+  }
+
+  const liveState = await getLiveEventState();
+  const maxCap = Number(liveState?.max_teams_cap || 60);
   const activeTeamsCount = stored.filter(t => t.round1_status !== 'rejected').length;
-  // 5-Minute Reservation Check when capacity >= 60 and payment has not yet been uploaded
+  // Reservation check when payment has not yet been uploaded
   if (
     team.payment_deadline &&
     new Date() > new Date(team.payment_deadline) &&
     !team.is_paid_verified &&
     !team.utr_number &&
-    activeTeamsCount >= 60
+    activeTeamsCount >= maxCap
   ) {
     return {
       valid: false,
       is_expired: true,
-      error: `SEAT RESERVATION EXPIRED: The 5-minute reservation for Team ${team.team_id} lapsed and maximum 60-team capacity is currently filled. Contact vlsireseachlab@siet.ac.in if you already paid.`
+      error: `SEAT RESERVATION EXPIRED: The reservation deadline for Team ${team.team_id} lapsed and maximum ${maxCap}-team capacity is currently filled. Contact vlsireseachlab@siet.ac.in if you already paid.`
     };
   }
 
-  const liveState = await getLiveEventState();
-  const feePerHead = liveState?.round2_fee_per_member || 500;
+  const feePerHead = Number(team.fee_per_member ?? liveState?.round2_fee_per_member ?? 500);
+  const totalFee = Number(team.total_fee ?? ((team.team_size || 3) * feePerHead));
 
   return {
     valid: true,
+    is_legacy_eligible: true,
     team_id: team.team_id,
     team_name: team.team_name,
     team_size: team.team_size,
     fee_per_member: feePerHead,
-    total_fee: team.team_size * feePerHead,
+    total_fee: totalFee,
     is_paid_verified: !!team.is_paid_verified,
     submitted_utr: team.utr_number || null,
     shortlisted_at: team.shortlisted_at || null,
@@ -815,7 +964,17 @@ export async function verifyRound2Gatekeeper(teamId, passcode) {
  */
 export async function submitRound2Payment(payload) {
   assertWritableEnvironment('Round 2 payment confirmation');
-  const { team_id, passcode, secret_passcode, utr_number, screenshotFile, screenshot_url, payment_screenshot_url } = payload;
+  const {
+    team_id,
+    passcode,
+    secret_passcode,
+    utr_number,
+    screenshotFile,
+    screenshot_url,
+    payment_screenshot_url,
+    receipt_sha256 = '',
+    reconciliation_only = false
+  } = payload;
   const pCode = (passcode || secret_passcode || '').trim().toUpperCase();
   const sUrl = (screenshot_url || payment_screenshot_url || '').trim();
 
@@ -828,13 +987,17 @@ export async function submitRound2Payment(payload) {
           'Content-Type': screenshotFile.type || 'image/png',
           'x-team-id': (team_id || '').trim().toUpperCase(),
           'x-passcode': pCode,
-          'x-utr-number': String(utr_number || '').trim()
+          'x-utr-number': String(utr_number || '').trim(),
+          'x-receipt-sha256': String(receipt_sha256 || '').trim(),
+          'x-reconciliation-only': reconciliation_only ? 'true' : 'false'
         },
         body: screenshotFile
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data?.success === false) {
-        throw new Error(data?.error || 'Failed to upload payment receipt.');
+        const err = new Error(data?.error || 'Failed to upload payment receipt.');
+        err.code = data?.code || '';
+        throw err;
       }
       return data;
     }
@@ -870,6 +1033,9 @@ export async function submitRound2Payment(payload) {
   const stored = await getStoredTeams();
   const team = stored.find(t => t.team_id.toUpperCase() === (team_id || '').trim().toUpperCase());
   if (!team) throw new Error("Team not found.");
+  if (team.is_paid_verified) {
+    throw new Error(`Payment for Team ${team.team_id} has already been verified. Duplicate payment uploads are locked.`);
+  }
   const cleanUtr = String(utr_number || '').trim();
   const duplicateTeam = stored.find(
     t => t.team_id !== team.team_id && t.round1_status !== 'rejected' && t.utr_number === cleanUtr
@@ -878,8 +1044,29 @@ export async function submitRound2Payment(payload) {
     throw new Error(`DUPLICATE UTR: Transaction reference ${cleanUtr} is already linked to another active team (${duplicateTeam.team_id}).`);
   }
 
+  if (reconciliation_only) {
+    const mockRecs = getMockReconciliations();
+    const recRecord = {
+      success: true,
+      code: 'EXPIRED_WITH_UTR',
+      reconciliation_logged: true,
+      seat_confirmed: false,
+      is_paid_verified: false,
+      team_id: team.team_id,
+      team_name: team.team_name,
+      utr_number: cleanUtr,
+      receipt_sha256: receipt_sha256 || '',
+      payment_status: 'PENDING_RECONCILIATION',
+      logged_at: new Date().toISOString(),
+      message: `Payment evidence for UTR ${cleanUtr} has been logged for coordinator reconciliation.`
+    };
+    saveMockReconciliations([recRecord, ...mockRecs]);
+    return recRecord;
+  }
+
   team.utr_number = cleanUtr;
   team.payment_screenshot_url = sUrl || (screenshotFile ? '/images/trophy-transparent.webp' : null);
+  team.receipt_sha256 = receipt_sha256 || '';
   team.is_paid_verified = false;
   saveStoredTeams([...stored]);
 
@@ -887,6 +1074,8 @@ export async function submitRound2Payment(payload) {
     success: true,
     team_id: team.team_id,
     utr_number: cleanUtr,
+    receipt_sha256: receipt_sha256 || '',
+    payment_status: 'PENDING_VERIFICATION',
     message: "Payment evidence submitted successfully. Your participation will be confirmed after verification by the organizing team."
   };
 }
