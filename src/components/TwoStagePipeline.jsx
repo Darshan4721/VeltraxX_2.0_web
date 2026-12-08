@@ -81,11 +81,11 @@ export default function TwoStagePipeline() {
       tagText: "LIVE ARENA: 3 MEALS + 2 REFRESHMENTS",
       borderColor: "hover:border-[#FF2E93]",
       numBg: "bg-[#FF2E93] text-white",
-      description: "Bring your verified squad directly to the 24-hour onsite arena at Sri Shakthi Institute of Engineering and Technology, Coimbatore. Compete 1-in-60 for the ₹5,000 Winner-Takes-All cash prize (winning team only), VLSI Internship consideration from a reputed company, and official certificates for all participants.",
+      description: "Bring your verified squad directly to the 24-hour onsite arena at Sri Shakthi Institute of Engineering and Technology, Coimbatore. Build and defend your engineering prototype before the judging panel across our technical tracks, with full hospitality and official recognition.",
       highlights: [
-        "₹5,000 First Winner Cash (Winning Team Only)",
+        "Direct 24-hour onsite sprint across 5 tracks",
         "Food (3 meals) and 2 refreshments included",
-        "VLSI Internship Consideration & Certificates to All"
+        "Official participation certificates for all squads"
       ],
       icon: Cpu,
       accentGlow: "shadow-[4px_4px_0px_0px_#FF2E93]",

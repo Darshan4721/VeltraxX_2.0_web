@@ -613,6 +613,9 @@ export default function PaymentCheckoutPanel({
                 <li>Enter the <strong>12-digit numeric UTR</strong> from your payment receipt below.</li>
                 <li>Attach your payment screenshot and click <strong>{canMakeNewTransfer ? 'Complete Registration' : 'Submit Reconciliation Evidence'}</strong>.</li>
               </ol>
+              <div className="mt-3 pt-2.5 border-t border-[#111116]/15 text-[11px] font-mono text-[#111116]/80 leading-relaxed">
+                Every UTR and receipt is reconciled by the SIET EE-VDT organizing team, with official confirmation dispatched from <strong>vlsireseachlab@siet.ac.in</strong>. Need payment help? Call +91-9751340838 (Student Coordinator) or +91-9629561731 (Faculty Convener).
+              </div>
             </div>
 
             {errorMsg && (

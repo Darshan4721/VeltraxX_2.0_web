@@ -733,21 +733,24 @@ export default function RegisterPage() {
             Strictly 3 members per team (1 Leader + 2 Members) · {formatINR(feePerMember)} per member ({formatINR(totalTeamFee)} total) · Maximum {maxTeamsCap} teams. Complete team details below, then submit your UPI payment evidence to finalize registration.
           </p>
 
-          {/* Compact Arena Value & Odds Bar */}
+          {/* Compact Event Value Summary Bar */}
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
             <div className="bg-[#FFE500] text-[#111116] p-3.5 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#111116]">
-              <div className="text-[10px] font-black uppercase text-[#111116]/75">FIRST WINNER PRIZE</div>
-              <div className="text-sm font-black mt-0.5">₹5,000 Cash (Winning Team Only)</div>
+              <div className="text-[10px] font-black uppercase text-[#111116]/75">WINNING TEAM PRIZE</div>
+              <div className="text-sm font-black mt-0.5">₹5,000 Cash Award</div>
             </div>
             <div className="bg-white text-[#111116] p-3.5 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#00E5FF]">
-              <div className="text-[10px] font-black uppercase text-[#0055FF]">CAREER &amp; FINALE ODDS</div>
-              <div className="text-sm font-black mt-0.5">1-in-{maxTeamsCap} Odds + VLSI Internship</div>
+              <div className="text-[10px] font-black uppercase text-[#0055FF]">CAREER OPPORTUNITY</div>
+              <div className="text-sm font-black mt-0.5">VLSI Internship (Selection-Based)</div>
             </div>
             <div className="bg-white text-[#111116] p-3.5 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#B6FF00]">
-              <div className="text-[10px] font-black uppercase text-emerald-700">INCLUDED FOR ALL SQUADS</div>
+              <div className="text-[10px] font-black uppercase text-emerald-700">INCLUDED FOR ALL</div>
               <div className="text-sm font-black mt-0.5">Certificates + 3 Meals &amp; 2 Breaks</div>
             </div>
           </div>
+          <p className="font-mono text-[11px] text-[#111116]/70 mt-2.5">
+            Draft progress saves automatically on this device so you can review your 3-member roster before payment.
+          </p>
 
           {windowStatus && (windowStatus.registration_open === false || windowStatus.payment_open === false || windowStatus.is_full) && (
             <div className="mt-6 p-4 bg-[#FF2E93]/10 border-3 border-[#FF2E93] rounded-2xl font-mono text-xs font-bold text-[#111116] flex items-center gap-2">

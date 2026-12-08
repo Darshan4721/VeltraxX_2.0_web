@@ -581,7 +581,7 @@ export default function Navbar() {
                       aria-expanded={badgeOpen}
                     >
                       <span className="w-2 h-2 rounded-full bg-[#111116] animate-pulse shrink-0" />
-                      <span>24H OFFLINE · ₹5,000 PRIZE · {navFull ? 'CAP FULL' : navClosed ? 'REG CLOSED' : `MAX ${navCap} TEAMS`}</span>
+                      <span>24H OFFLINE · DEC 15-16 · {navFull ? 'CAP FULL' : navClosed ? 'REG CLOSED' : `MAX ${navCap} TEAMS`}</span>
                       <Sparkles className="w-3.5 h-3.5 text-[#111116] shrink-0" />
                     </button>
 
@@ -620,11 +620,11 @@ export default function Navbar() {
 
                             <div className="bg-[#F4F4F6] border border-[#111116]/30 p-2.5 rounded-xl">
                               <div className="font-black text-[#111116] flex items-center justify-between">
-                                <span>STEP 2 · 24H ONSITE ARENA</span>
-                                <span className="bg-[#FFE500] text-[#111116] font-mono text-[10px] font-black px-1.5 py-0.5 rounded border border-[#111116]">₹5,000 PRIZE</span>
+                                <span>STEP 2 · 24H ONSITE FINALE</span>
+                                <span className="bg-[#FFE500] text-[#111116] font-mono text-[10px] font-black px-1.5 py-0.5 rounded border border-[#111116]">DEC 15-16</span>
                               </div>
                               <p className="text-[11px] text-[#111116]/80 mt-1 leading-relaxed">
-                                Capped at 60 teams at SIET Coimbatore (Dec 15-16): 1-in-60 odds for ₹5,000 Winner-Takes-All cash + VLSI internship consideration, 3 meals &amp; certificates.
+                                Direct 24-hour onsite sprint at SIET Coimbatore (maximum {navCap} teams). 3 meals, 2 refreshments, and official certificates included.
                               </p>
                             </div>
                           </div>

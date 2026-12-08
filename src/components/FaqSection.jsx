@@ -37,7 +37,11 @@ export default function FaqSection() {
     },
     {
       q: "What are the rewards and certificates?",
-      a: "First Winner Cash Prize of ₹5,000 is awarded exclusively to the winning team (winner takes all, 100% unsplit, or 3.3x your ₹1,500 team entry fee). Standout performers earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates are provided to all confirmed participants."
+      a: "First Winner Cash Prize of ₹5,000 is awarded exclusively to the winning team of VELTRAXX 2.0. Standout performers earn consideration for a VLSI internship opportunity, subject to the applicable selection process, and official participation certificates plus 3 meals and 2 refreshments are provided to all confirmed participants."
+    },
+    {
+      q: "What should parents and faculty know about reporting and safety?",
+      a: "VELTRAXX 2.0 is a supervised 24-hour onsite competition inside the Sri Shakthi Institute of Engineering and Technology campus, Coimbatore (Dec 15-16). Participants check in with valid college ID cards and receive 3 meals and 2 refreshments onsite. Parents or faculty with institutional queries may contact Faculty Convener Dr. P. Dhilipkumar (+91-9629561731) or Student Coordinator R.A. Darshan (+91-9751340838)."
     }
   ];
 

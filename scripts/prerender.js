@@ -91,7 +91,7 @@ function buildPublicBodyHtml(route, data) {
       <li><strong>Registration Deadline:</strong> December 12, 2026 (11:59 PM IST).</li>
       <li><strong>Pre-Event Preparation:</strong> Teams may study their challenge, plan architecture, install tools, and bring commercial dev boards and components; actual competition solutions are developed onsite.</li>
       <li><strong>Fair Division Evaluation:</strong> Tier A (1st and 2nd Year Junior UG) and Tier B (Senior UG, PG and Research Scholars) evaluated separately.</li>
-      <li><strong>Hospitality &amp; Rewards:</strong> 3 meals and 2 refreshments included; First Winner Cash Prize of INR 5,000 (winning team only, winner takes all), Reputed Company VLSI Internship Opportunity, and Official Certificates to all participants.</li>
+      <li><strong>Hospitality &amp; Rewards:</strong> 3 meals and 2 refreshments included; First Winner Cash Prize of INR 5,000 (winning team), VLSI Internship Opportunity (subject to selection), and Official Certificates to all participants.</li>
     </ul>
     <p><a href="/register">Register Your 3-Member Squad for VELTRAXX 2.0</a> | <a href="/about">Explore SIET EE-VDT Department Legacy</a></p>
   </section>

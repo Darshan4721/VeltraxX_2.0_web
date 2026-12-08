@@ -3,20 +3,20 @@ import { Zap, Cpu, Users, Award, ShieldCheck, MapPin, Sparkles, Layers } from 'l
 
 export default function MarqueeRibbon() {
   const items = [
-    { text: "₹5,000 CASH · WINNER TAKES ALL", color: "bg-[#FFE500] text-[#111116]", icon: Award },
-    { text: "DIRECT 24H FINALE (1-IN-60 ODDS)", color: "bg-[#B6FF00] text-[#111116]", icon: Zap },
+    { text: "₹5,000 WINNING TEAM CASH PRIZE", color: "bg-[#FFE500] text-[#111116]", icon: Award },
+    { text: "DIRECT 24H ONSITE · NO PRELIMS", color: "bg-[#B6FF00] text-[#111116]", icon: Zap },
     { text: "OPEN TO ALL DISCIPLINES (3 MEMBERS)", color: "bg-white text-[#111116]", icon: Users },
     { text: "ASIC & RTL DIGITAL DESIGN", color: "bg-[#00E5FF] text-[#111116]", icon: Cpu },
     { text: "FPGA ACCELERATION & RISC-V", color: "bg-[#FF2E93] text-white", icon: Layers },
     { text: "EDGE AI & TINYML SYSTEMS", color: "bg-[#7B2FFF] text-white", icon: Sparkles },
-    { text: "REPUTED COMPANY VLSI INTERNSHIP", color: "bg-[#FFE500] text-[#111116]", icon: ShieldCheck },
+    { text: "VLSI INTERNSHIP OPPORTUNITY*", color: "bg-[#FFE500] text-[#111116]", icon: ShieldCheck },
     { text: "15-16 DEC 2026 @ SIET COIMBATORE", color: "bg-[#B6FF00] text-[#111116]", icon: MapPin }
   ];
 
   const subItems = [
-    "₹5,000 FIRST WINNER CASH (WINNING TEAM ONLY)",
-    "3.3x RETURN ON ₹1,500 TEAM ENTRY",
-    "ZERO PRELIMS · MAX 60 TEAMS",
+    "₹5,000 FIRST WINNER CASH (WINNING TEAM)",
+    "MAX 60 PARTICIPATING TEAMS · DIRECT ENTRY",
+    "20 CHALLENGES + 5 OPEN INNOVATION THEMES",
     "3 MEALS + 2 REFRESHMENTS INCLUDED",
     "CERTIFICATES TO ALL PARTICIPANTS",
     "CADENCE INNOVUS & RISC-V TRACKS",
