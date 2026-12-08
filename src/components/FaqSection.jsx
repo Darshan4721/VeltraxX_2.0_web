@@ -37,7 +37,7 @@ export default function FaqSection() {
     },
     {
       q: "What are the rewards and certificates?",
-      a: "Cash Prize rewards (exact amount to be revealed later) are awarded exclusively to the winning team(s). Standout performers earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates are provided to all confirmed participants."
+      a: "First Winner Cash Prize of ₹5,000 is awarded exclusively to the winning team (winner takes all, 100% unsplit, or 3.3x your ₹1,500 team entry fee). Standout performers earn consideration for a VLSI internship opportunity from a reputed company (subject to approved arrangements), and official certificates are provided to all confirmed participants."
     }
   ];
 

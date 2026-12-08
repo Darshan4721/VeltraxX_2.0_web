@@ -260,7 +260,7 @@ export const HOME_FAQ_SCHEMA = {
       name: 'What food and rewards are included?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Food (3 meals) and 2 refreshments are provided during the 24-hour hackathon. Cash prize (to be revealed later) is awarded to the winning team(s), standout performers earn consideration for a VLSI internship from a reputed company, and official certificates are provided to all participants.'
+        text: 'Food (3 meals) and 2 refreshments are provided during the 24-hour hackathon. First Winner Cash Prize of ₹5,000 is awarded exclusively to the winning team (winner takes all), standout performers earn consideration for a VLSI internship from a reputed company, and official certificates are provided to all participants.'
       }
     }
   ]
@@ -273,7 +273,7 @@ export const SEO_CONFIG = {
     '/': {
       path: '/',
       title: 'VELTRAXX 2.0 · 24-Hour Onsite VLSI & Hardware Hackathon | SIET',
-      description: 'VELTRAXX 2.0 at SIET Coimbatore (Dec 15-16, 2026): Direct 24-hour onsite VLSI, FPGA, Edge AI & IoT hackathon. Strictly 3 members, ₹500/head, max 60 teams.',
+      description: 'VELTRAXX 2.0 at SIET Coimbatore (Dec 15-16): Direct 24H onsite VLSI & Hardware hackathon. Win ₹5,000 cash (winning team only) + VLSI internship. Max 60 teams.',
       canonical: `${BASE_URL}/`,
       keywords: 'veltraxx, veltraxx 2.0, hardware hackathon, vlsi hackathon, semiconductor hackathon, engineering hackathons in tamil nadu, siet hackathon, national 24-hour hackathon, fpga hackathon',
       ogType: 'website',

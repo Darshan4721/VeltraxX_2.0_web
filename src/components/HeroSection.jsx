@@ -19,7 +19,7 @@ import {
   FileText
 } from 'lucide-react';
 
-function HeroCountdown({ targetDateStr, maxCap = 60, isFull = false, isClosed = false }) {
+function HeroCountdown({ targetDateStr, maxCap = 60, spotsRemaining = null, isFull = false, isClosed = false }) {
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -50,20 +50,28 @@ function HeroCountdown({ targetDateStr, maxCap = 60, isFull = false, isClosed = 
     ? `CAPACITY FULL (${maxCap}/${maxCap} TEAMS CLAIMED)`
     : isClosed
       ? 'REGISTRATION WINDOW CLOSED'
-      : 'REGISTRATION CLOSES (12 DEC 2026, 11:59 PM IST)';
+      : 'CLOSES 12 DEC (11:59 PM IST) · DIRECT 1-IN-60 FINALE';
+
+  const statusBadge = isFull
+    ? 'FULL'
+    : isClosed
+      ? 'CLOSED'
+      : spotsRemaining !== null && spotsRemaining < maxCap
+        ? `${spotsRemaining} / ${maxCap} SEATS LEFT`
+        : `MAX ${maxCap} TEAMS`;
 
   return (
     <div className="w-full max-w-xl bg-[#0D0D11] text-white rounded-2xl p-3.5 sm:p-4 border-2 border-[#111116] shadow-[4px_4px_0px_0px_#FFE500] relative overflow-hidden mb-3">
       {/* Radiant Neon Ambient Halo */}
       <div className="absolute top-0 right-0 w-36 h-36 bg-[#FF2E93]/20 rounded-full blur-2xl pointer-events-none" />
 
-      <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10 relative z-10">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/10 relative z-10">
         <span className="font-mono text-xs text-white/90 font-bold flex items-center gap-2">
           <Clock className="w-4 h-4 text-[#FFE500]" />
           <span>{headerLabel}</span>
         </span>
-        <span className={`font-mono text-[10px] font-black px-2 py-0.5 rounded ${isFull || isClosed ? 'bg-[#FF2E93] text-white' : 'bg-[#FFE500] text-[#111116]'}`}>
-          {isFull ? 'FULL' : isClosed ? 'CLOSED' : `MAX ${maxCap} TEAMS`}
+        <span className={`font-mono text-[10px] font-black px-2 py-0.5 rounded shrink-0 ${isFull || isClosed ? 'bg-[#FF2E93] text-white' : 'bg-[#FFE500] text-[#111116]'}`}>
+          {statusBadge}
         </span>
       </div>
 
@@ -116,6 +124,7 @@ export default function HeroSection() {
 
   const targetDateStr = liveWindow?.registration_deadline || defaultClose;
   const maxCap = Number(liveWindow?.max_teams_cap || registration?.maxTeamsCap || 60);
+  const spotsRemaining = liveWindow?.spots_remaining !== undefined ? Number(liveWindow.spots_remaining) : null;
   const feePerMember = Number(liveWindow?.round2_fee_per_member ?? registration?.feePerMemberINR ?? 500);
   const feePerTeam = feePerMember * Number(registration?.teamSize || 3);
   const isCapacityFull = Boolean(liveWindow?.is_capacity_full);
@@ -181,29 +190,29 @@ export default function HeroSection() {
 
             {/* Thesis Statement Subtext */}
             <p className="text-base sm:text-lg md:text-xl text-[#111116]/85 font-medium leading-relaxed max-w-2xl mb-4 sm:mb-5">
-              Direct single-round <strong className="text-[#111116] underline decoration-[#B6FF00] decoration-4">24-hour onsite hackathon</strong> at SIET Coimbatore on Dec 15-16, 2026. Pick 1 of 20 predefined challenges or 5 open innovation themes, complete ₹1,500 verification, and build live.
+              Zero prelims. Direct <strong className="text-[#111116] underline decoration-[#B6FF00] decoration-4">24-hour onsite finale</strong> at SIET Coimbatore (Dec 15-16). Compete 1-in-60 for the <strong className="text-[#111116] underline decoration-[#FFE500] decoration-4">₹5,000 Winner-Takes-All Cash Prize</strong> &amp; reputed company VLSI internship consideration.
             </p>
 
             {/* 4 Bold High-Impact Vitals Bar (Restored Vivid Palette) */}
             <div className="flex flex-wrap items-center gap-2.5 mb-4 sm:mb-5">
+              <div className="bg-[#FFE500] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm border-2 border-[#111116]">
+                <Trophy className="w-4 h-4 text-[#111116]" />
+                <span>₹5,000 WINNER CASH (1ST TEAM ONLY)</span>
+              </div>
+
               <div className="bg-[#0D0D11] text-[#FFE500] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm border border-[#FFE500]/30">
                 <Flame className="w-4 h-4 text-[#FF2E93] fill-current" />
-                <span>₹{feePerMember.toLocaleString('en-IN')} / MEMBER · ₹{feePerTeam.toLocaleString('en-IN')} / TEAM</span>
+                <span>₹{feePerMember.toLocaleString('en-IN')} / MEMBER · 3.3x ROI</span>
               </div>
 
-              <div className="bg-[#FF2E93] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
-                <Users className="w-4 h-4 text-[#111116]" />
-                <span>3 MEMBERS · MAX {maxCap} TEAMS</span>
-              </div>
-
-              <div className="bg-[#00E5FF] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
-                <Layers className="w-4 h-4" />
-                <span>5 TRACKS (ASIC · FPGA · AI · IOT · OPEN)</span>
+              <div className="bg-[#FF2E93] text-white px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
+                <Users className="w-4 h-4 text-white" />
+                <span>1-IN-60 ODDS · MAX {maxCap} TEAMS</span>
               </div>
 
               <div className="bg-[#B6FF00] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm hidden sm:flex">
-                <Trophy className="w-4 h-4" />
-                <span>EVENT: 15-16 DEC 2026</span>
+                <Layers className="w-4 h-4" />
+                <span>5 TRACKS + VLSI INTERNSHIP</span>
               </div>
             </div>
 
@@ -218,11 +227,11 @@ export default function HeroSection() {
               </Link>
 
               <a
-                href="#downloads"
+                href="#prizes"
                 className="bg-white hover:bg-[#111116] text-[#111116] hover:text-white font-black text-base px-5 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-2 h-12 sm:h-13"
               >
-                <Download className="w-4 h-4" />
-                <span>Download Problem Book &amp; Rules ↓</span>
+                <Trophy className="w-4 h-4" />
+                <span>₹5,000 Prize &amp; Perks ↓</span>
               </a>
             </div>
 
@@ -232,6 +241,7 @@ export default function HeroSection() {
             <HeroCountdown
               targetDateStr={targetDateStr}
               maxCap={maxCap}
+              spotsRemaining={spotsRemaining}
               isFull={isCapacityFull}
               isClosed={isRegClosed}
             />
@@ -409,11 +419,11 @@ export default function HeroSection() {
             {/* Vital 4: Championship */}
             <div className="vital-tilt-box vital-tilt-4 bg-white p-5 rounded-2xl border-2 border-[#111116] shadow-[4px_4px_0px_0px_#B6FF00] cursor-pointer select-none">
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs text-[#111116] font-black uppercase tracking-wider">04 // REWARDS</span>
+                <span className="font-mono text-xs text-[#111116] font-black uppercase tracking-wider">04 // WINNER TAKES ALL</span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#B6FF00]" />
               </div>
-              <div className="font-black text-lg text-[#111116]">Winner Cash + Internship + Certificates</div>
-              <div className="font-mono text-xs text-emerald-600 mt-1 font-bold">Reputed Company VLSI Internship · Certificates to All</div>
+              <div className="font-black text-lg text-[#111116]">₹5,000 Cash + VLSI Internship</div>
+              <div className="font-mono text-xs text-emerald-700 mt-1 font-bold">100% to Winning Team · Certificates to All</div>
             </div>
 
           </div>

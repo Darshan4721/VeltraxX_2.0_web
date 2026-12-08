@@ -102,11 +102,10 @@ export default function PrizeSection() {
             <span>CHAPTER 05 // REWARDS & RECOGNITION</span>
           </div>
           <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#111116] leading-tight">
-            Built for Real Impact. <br />
-            <span className="text-[#FF2E93] underline decoration-[#FFE500] decoration-wavy decoration-2">A Direct Career Gate</span>.
+            Zero Split. <span className="text-[#FF2E93] underline decoration-[#FFE500] decoration-wavy decoration-2">₹5,000 Winner Takes All</span>.
           </h2>
           <p className="text-base sm:text-lg text-[#6B6B78] mt-4 leading-relaxed font-normal">
-            Standout engineering deserves real impact. Top teams secure winner honours, industry jury mentorship, and verified institutional certificates.
+            No 5,000-team online prelims. Compete directly in a capped 60-team arena (1-in-60 odds) where one winning squad takes the entire ₹5,000 cash purse plus VLSI internship consideration, while every team eats well and earns verified certificates.
           </p>
         </div>
 
@@ -177,12 +176,12 @@ export default function PrizeSection() {
                 </div>
 
                 {/* Tilted Neon Badges Overlapping Trophy */}
-                <div className="absolute -top-3 right-0 z-30 bg-[#00E5FF] text-[#111116] font-mono text-xs font-black px-3.5 py-1.5 rounded-xl border-2 border-[#111116] shadow-[3px_3px_0px_0px_#111116] transform rotate-6 group-hover:scale-105 transition-transform">
-                  CHAMPIONS
+                <div className="absolute -top-3 right-0 z-30 bg-[#111116] text-[#FFE500] font-mono text-sm sm:text-base font-black px-4 py-2 rounded-xl border-2 border-[#FFE500] shadow-[4px_4px_0px_0px_#111116] transform rotate-6 group-hover:scale-105 transition-transform">
+                  ₹5,000 CASH · 1ST ONLY
                 </div>
 
                 <div className="absolute -bottom-3 -left-2 z-30 bg-[#B6FF00] text-[#111116] font-mono text-xs font-black px-3.5 py-1.5 rounded-xl border-2 border-[#111116] shadow-[3px_3px_0px_0px_#111116] transform -rotate-4 group-hover:scale-105 transition-transform">
-                  ALL TRACKS
+                  1-IN-60 ODDS · 3.3x ROI
                 </div>
               </div>
             </div>
@@ -192,31 +191,51 @@ export default function PrizeSection() {
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-4">
                   <span className="font-mono text-[11px] font-black bg-[#FFE500] text-[#111116] px-3 py-1 rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] uppercase">
-                    WINNERS ONLY · CASH PRIZE (TBA)
+                    WINNER TAKES ALL · ₹5,000
                   </span>
                   <span className="font-mono text-[11px] font-black bg-[#00E5FF] text-[#111116] px-3 py-1 rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] uppercase">
-                    CERTIFICATES TO ALL
+                    1-IN-60 DIRECT FINALE
                   </span>
                   <span className="font-mono text-[11px] font-black bg-[#B6FF00] text-[#111116] px-3 py-1 rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] uppercase">
-                    REPUTED COMPANY VLSI INTERNSHIP
+                    VLSI INTERNSHIP + ALL CERTIFICATES
                   </span>
                 </div>
 
-                <h3 className="text-2xl sm:text-3xl font-black text-[#111116] tracking-tight mb-4">
-                  Winner Cash Prize (TBA), Reputed Company VLSI Internship &amp; Certificates to All
+                <h3 className="text-2xl sm:text-3xl font-black text-[#111116] tracking-tight mb-3">
+                  <span className="bg-[#FFE500] px-2 py-0.5 rounded-lg border-2 border-[#111116] mr-2 inline-block">₹5,000 Cash</span>
+                  Winning Team Takes All + VLSI Internship Gate
                 </h3>
 
-                <p className="text-sm text-[#111116]/80 leading-relaxed mb-6 font-normal">
-                  Cash Prize rewards (to be revealed later) are awarded exclusively to the winning team(s). Standout performers earn consideration for a VLSI Internship from a reputed company, and all participants receive official certificates.
+                <p className="text-sm text-[#111116]/80 leading-relaxed mb-5 font-normal">
+                  The <strong>₹5,000 First Winner Cash Prize</strong> goes 100% exclusively to the single winning team (over <strong>3.3x your ₹1,500 squad entry</strong>), alongside direct VLSI Internship consideration for standout builders and full meals + certificates for every confirmed participant.
                 </p>
+
+                {/* Behavioral Odds & Value Breakdown Strip */}
+                <div className="grid grid-cols-3 gap-2.5 mb-5">
+                  <div className="bg-white p-3 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_#FFE500]">
+                    <div className="font-mono text-[10px] font-black text-[#111116]/60 uppercase">GRAND PRIZE</div>
+                    <div className="text-lg sm:text-xl font-black text-[#111116]">₹5,000</div>
+                    <div className="font-mono text-[10px] font-bold text-[#0055FF]">100% Unsplit</div>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_#FF2E93]">
+                    <div className="font-mono text-[10px] font-black text-[#111116]/60 uppercase">WIN ODDS</div>
+                    <div className="text-lg sm:text-xl font-black text-[#111116]">1 in 60</div>
+                    <div className="font-mono text-[10px] font-bold text-[#FF2E93]">Zero Prelims</div>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_#B6FF00]">
+                    <div className="font-mono text-[10px] font-black text-[#111116]/60 uppercase">CAREER + FOOD</div>
+                    <div className="text-lg sm:text-xl font-black text-[#111116]">Included</div>
+                    <div className="font-mono text-[10px] font-bold text-emerald-700">3 Meals + Certs</div>
+                  </div>
+                </div>
 
                 {/* 3 Interactive Highlight Pillars */}
                 <div className="space-y-3 mb-6">
                   <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] hover:translate-x-1 transition-transform">
                     <Trophy className="w-5 h-5 text-[#FFE500] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-black text-xs uppercase text-[#111116]">Winner Cash Prize (TBA)</div>
-                      <div className="text-xs text-[#111116]/75 mt-0.5">Cash prize rewards are reserved exclusively for winning team(s), with runners-up receiving official merit recognition.</div>
+                      <div className="font-black text-xs uppercase text-[#111116]">₹5,000 First Winner Cash Prize (Winning Team Only)</div>
+                      <div className="text-xs text-[#111116]/75 mt-0.5">Awarded exclusively to the overall winning team (winner takes all). Runners-up earn official merit recognition in front of visiting jury experts.</div>
                     </div>
                   </div>
 
@@ -231,21 +250,22 @@ export default function PrizeSection() {
                   <div className="flex items-start gap-3 bg-white p-3.5 rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] hover:translate-x-1 transition-transform">
                     <FileCheck className="w-5 h-5 text-[#B6FF00] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-black text-xs uppercase text-[#111116]">Official Certificates to All Participants</div>
-                      <div className="text-xs text-[#111116]/75 mt-0.5">Every confirmed participating team receives official participation certificates, with merit recognition for winners and runners-up.</div>
+                      <div className="font-black text-xs uppercase text-[#111116]">Every Confirmed Squad Gets Certificates + Full Hospitality</div>
+                      <div className="text-xs text-[#111116]/75 mt-0.5">Official certificates, 3 meals, and 2 refreshments across 24 hours make your ₹500/member entry worthwhile from check-in to valedictory.</div>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t-2 border-[#111116]/10 flex items-center justify-between">
+                <div className="pt-4 border-t-2 border-[#111116]/10 flex flex-wrap items-center justify-between gap-3">
                   <span className="font-mono text-xs font-bold text-[#111116]/70">
-                    ₹500/MEMBER · ₹1,500/TEAM · MAX 60 TEAMS
+                    CLOSES 12 DEC · ₹500/MEMBER · MAX 60 TEAMS
                   </span>
                   <Link
                     to="/register"
-                    className="inline-flex items-center gap-1.5 font-mono text-xs font-black text-[#111116] hover:text-[#0055FF] underline"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-xs font-black transition-all hover:translate-x-[1px] hover:translate-y-[1px]"
                   >
-                    <span>Register Team Now →</span>
+                    <span>Claim 1 of 60 Seats Now</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               </div>
@@ -263,7 +283,7 @@ export default function PrizeSection() {
                 🏆
               </div>
               <span className="font-mono text-[10px] font-black uppercase bg-[#111116] text-[#FFE500] px-2 py-0.5 rounded border border-[#111116]">
-                CASH POOL
+                1ST TEAM ONLY
               </span>
             </div>
             <h4 className="text-lg font-black text-[#111116] mb-2">

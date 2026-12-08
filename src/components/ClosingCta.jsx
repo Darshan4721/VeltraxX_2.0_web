@@ -23,12 +23,12 @@ export default function ClosingCta() {
         </div>
 
         <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight mb-6">
-          Ready to Enter the <br />
-          <span className="text-[#FFE500]">24-Hour Arena</span>?
+          1-in-60 Shot at <br />
+          <span className="text-[#FFE500]">₹5,000 + VLSI Career Impact</span>.
         </h2>
 
         <p className="text-base sm:text-lg md:text-xl text-white/75 max-w-2xl mx-auto mb-10 leading-relaxed font-medium">
-          Form your squad of <span className="text-white font-bold underline decoration-[#FFE500]">strictly 3 members</span> (₹500 per member · ₹1,500 per team), pick 1 of 20 predefined challenges or 5 Track 05 open themes, and verify your seat before the 60-team cap fills.
+          Form your squad of <span className="text-white font-bold underline decoration-[#FFE500]">strictly 3 members</span> (₹500/member · ₹1,500/team), pick 1 challenge, and compete directly for the <span className="text-[#FFE500] font-bold">₹5,000 Winner-Takes-All Cash Prize</span> (winning team only) plus VLSI internship consideration.
         </p>
 
         {/* 4-Step Flow Badges */}
@@ -53,8 +53,8 @@ export default function ClosingCta() {
 
           <div className="bg-white/5 border border-white/10 p-3.5 rounded-xl hover:bg-white/10 transition-colors">
             <div className="font-mono text-xs text-[#FF2E93] font-black">STEP 04</div>
-            <div className="font-bold text-xs text-white mt-1">24H Hackathon</div>
-            <div className="text-[11px] font-mono text-white/50 mt-0.5">Dec 15-16 @ SIET</div>
+            <div className="font-bold text-xs text-white mt-1">Compete 1-in-60 Onsite</div>
+            <div className="text-[11px] font-mono text-white/50 mt-0.5">₹5,000 Cash + Internship</div>
           </div>
         </div>
 
