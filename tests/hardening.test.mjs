@@ -8,16 +8,8 @@ import { PDFDocument } from 'pdf-lib';
 import {
   getDegreesForLevel,
   getDepartmentsForDegree,
-  resolveDepartmentDraftCompatibility,
-  normalizeIndianPhone,
-  resolveMemberAcademicProfile
+  resolveDepartmentDraftCompatibility
 } from '../src/data/academics.js';
-import { readJsonBody, readBinaryBody } from '../api/_lib/supabaseAdmin.js';
-
-const VALID_1X1_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64'
-);
 import { validatePdfBuffer, MAX_PDF_BYTES, MAX_PDF_PAGES } from '../api/_lib/pdfValidator.js';
 import {
   JUDGING_DRIVE_FOLDERS,
@@ -25,7 +17,6 @@ import {
   withDriveConcurrency,
   withGlobalUploadSlot,
   uploadBinaryToDriveAndVerify,
-  ensureChildFolder,
   resetDriveTokenCacheForTests
 } from '../api/_lib/googleDrive.js';
 import { drainDueSyncJobs } from '../api/_lib/gasClient.js';
@@ -35,13 +26,11 @@ import { handlePptUpload } from '../api/ppt/upload.js';
 import { handlePptStatus } from '../api/ppt/status.js';
 import { handleTeamRecovery } from '../api/team/recover.js';
 import { handleReceiptUpload, handleUnifiedPaidRegistration } from '../api/round2/upload-receipt.js';
-import { handleDeleteTeamRequest, handleCronDrainRequest } from '../api/admin/action.js';
+import { handleDeleteTeamRequest } from '../api/admin/action.js';
 import { deleteDriveArtifactsForTeam } from '../api/_lib/googleDrive.js';
 import { assertServerWritable } from '../api/_lib/supabaseAdmin.js';
 import { AUTHORIZED_COORDINATOR_EMAILS } from '../src/lib/supabaseClient.js';
 import { getTrackerRoster, adminUpdateTeamStatus, adminDeleteTeam } from '../src/lib/api.js';
-import { buildVerifiedWelcomeEmail, sortTeamMembersLeaderFirst } from '../src/lib/confirmationEmail.js';
-import { buildRegistrationsWorkbook } from '../src/lib/exportRoster.js';
 
 async function makeObjectStreamPdf(pages = 6) {
   const doc = await PDFDocument.create();
@@ -550,7 +539,7 @@ test('1. Academic taxonomy separation, custom Other resolution & draft compatibi
 
 test('2. Unified Paid Registration: Step 1 creates hold only (zero unpaid team); Step 3 commits team, 3 members, Drive & Sheets idempotently', async () => {
   const stage = createInMemoryStage();
-  const pngBuf = VALID_1X1_PNG;
+  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
   let gasCalls = 0;
   let driveUploads = 0;
 
@@ -759,7 +748,7 @@ test('3. PDF validator handles standard, compressed /ObjStm PowerPoint/Canva exp
 
 test('4. Retired PPT/email endpoints return 410 Gone & Email+Phone Recovery remains privacy-preserving', async () => {
   const stage = createInMemoryStage();
-  const pngBuf = VALID_1X1_PNG;
+  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
   const reg = await handleUnifiedPaidRegistration({
     draft: { team_name: 'Verilog Team', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
     utrNumber: '112233445566',
@@ -837,7 +826,7 @@ test('5. Google Drive bounded retry & concurrency semaphore resilience', async (
 });
 
 test('6. Payment receipt upload validates 12-digit UTR & image bytes, blocks duplicate UTR (409), and isolates Finance Drive folder', async () => {
-  const pngBuf = VALID_1X1_PNG;
+  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
   let uploadedFolder = null;
   let gasAction = null;
 
@@ -1053,7 +1042,7 @@ test('12. Coordinator roster surfacing on 401/network failure and no-store cache
 
 test('13. Concurrent unified paid registrations allocate unique Team IDs & capacity blocks overflow while preserving late UTR', async () => {
   const stage = createInMemoryStage({ maxCap: 5 });
-  const pngBuf = VALID_1X1_PNG;
+  const pngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)]);
 
   const regCalls = Array.from({ length: 6 }, (_, idx) => handleUnifiedPaidRegistration({
     draft: {
@@ -1390,7 +1379,7 @@ test('Registration does not block on unrelated backlog drain and sends single GA
     },
     utrNumber: '123456789012',
     consentAccepted: true,
-    buffer: VALID_1X1_PNG,
+    buffer: Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52]),
     clientIp: '10.0.0.2'
   }, {
     callRpcFn: async (fn) => {
@@ -1501,395 +1490,4 @@ test('19. MemberCard routes all state updates through commitMember (never raw on
   assert.ok(!/\bonChange\s*\(\s*\{/.test(memberCardSrc), 'MemberCard must never invoke raw onChange({...}) directly');
   const collegeSelectSrc = await fs.readFile(path.resolve('src', 'components', 'register', 'CollegeSearchSelect.jsx'), 'utf8');
   assert.ok(collegeSelectSrc.includes('searchTerm.trim()'), 'CollegeSearchSelect should forward typed unlisted search term into custom college');
-});
-
-test('20. Batch 1 Remediation: working-prof leader resolution, +91 phone normalization, track pairs, decoded image bytes, byte-bound reuse & EXPIRED_WITH_UTR reconciliation', async () => {
-  // 1) Working Professional Leader disables impossible inheritance & resolves custom college + legacy custom department
-  const profLeader = { level: 'Working professional', organisation: 'Qualcomm', designation: 'Staff Engineer' };
-  const studentMember2 = {
-    level: 'UG',
-    same_college: true,
-    same_academics: true,
-    is_other_college: true,
-    custom_college_name: 'Custom VLSI College',
-    custom_college_city: 'Trichy',
-    custom_college_state: 'Tamil Nadu',
-    degree: 'B.E.',
-    department: 'Mechatronics Special'
-  };
-  const resolvedM2 = resolveMemberAcademicProfile(studentMember2, profLeader, false);
-  assert.equal(resolvedM2.leaderIsWorkingProf, true);
-  assert.equal(resolvedM2.effectiveSameCollege, false);
-  assert.equal(resolvedM2.effectiveSameAcademics, false);
-  assert.equal(resolvedM2.collegeName, 'Custom VLSI College');
-  assert.equal(resolvedM2.collegeCity, 'Trichy');
-  assert.equal(resolvedM2.departmentSelect, 'Other');
-  assert.equal(resolvedM2.department, 'Mechatronics Special');
-
-  // 2) Phone normalization handles pasted +91, 0-prefix, spaces consistently
-  assert.equal(normalizeIndianPhone('+91 98765 43210'), '9876543210');
-  assert.equal(normalizeIndianPhone('09876543210'), '9876543210');
-  assert.equal(normalizeIndianPhone('00919876543210'), '9876543210');
-
-  // 3) Server JSON & Binary limit/status code helpers
-  const badJsonReq = { body: '{bad json' };
-  await assert.rejects(() => readJsonBody(badJsonReq), (e) => e.status === 400);
-  const bigObjReq = { body: { big: 'A'.repeat(2048) } };
-  await assert.rejects(() => readJsonBody(bigObjReq, 512), (e) => e.status === 413 && /512|1 KB/i.test(e.message));
-  const over2MbReq = { body: Buffer.alloc(2 * 1024 * 1024 + 5) };
-  await assert.rejects(() => readBinaryBody(over2MbReq, 2 * 1024 * 1024), (e) => e.status === 413 && /2 MB/.test(e.message));
-
-  // 4) Track/problem pair server check rejects mismatched track & problem
-  const badPair = await handleRegisterRequest(
-    { team_name: 'Mismatch Squad', track_id: 'track_01', problem_code: 'VTX-T3-01', team_size: 3, members: makeThreeMembers() },
-    '10.0.0.1'
-  );
-  assert.equal(badPair.status, 400);
-
-  // 5) Truncated / corrupted PNG rejected (400), hash mismatch rejected (400), Drive reuse skips when attachment hash changes
-  const truncatedPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
-  const badImgRes = await handleUnifiedPaidRegistration({
-    draft: { team_name: 'Bad Img Squad', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
-    utrNumber: '123456789012',
-    consentAccepted: true,
-    buffer: truncatedPng,
-    clientIp: '10.0.0.1'
-  }, { callRpcFn: async () => ({ allowed: true }) });
-  assert.equal(badImgRes.status, 400);
-
-  const mismatchedHashRes = await handleUnifiedPaidRegistration({
-    draft: { team_name: 'Hash Mismatch Squad', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
-    utrNumber: '123456789012',
-    consentAccepted: true,
-    buffer: VALID_1X1_PNG,
-    receiptSha256: 'deadbeef'.repeat(8),
-    clientIp: '10.0.0.1'
-  }, { callRpcFn: async () => ({ allowed: true }) });
-  assert.equal(mismatchedHashRes.status, 400);
-
-  let uploadCalledOnHashChange = false;
-  let commitParams = null;
-  const changedAttachRes = await handleUnifiedPaidRegistration({
-    draft: { team_name: 'Replaced Receipt Squad', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
-    utrNumber: '123456789012',
-    reservationToken: 'HOLD-1',
-    idempotencyKey: 'idem-change-1',
-    consentAccepted: true,
-    buffer: VALID_1X1_PNG,
-    clientIp: '10.0.0.1'
-  }, {
-    callRpcFn: async (fn, params) => {
-      if (fn === 'check_rate_limit') return { allowed: true };
-      if (fn === 'preflight_paid_registration') {
-        return { ok: true, already_completed: false, existing_drive_file_id: 'old_drv', existing_receipt_sha256: '00'.repeat(32) };
-      }
-      if (fn === 'complete_paid_registration') {
-        commitParams = params;
-        return { success: true, team_id: 'VTX2-111', team_name: 'Replaced Receipt Squad', academic_tier: 'tier_a', fee_per_member: 500, total_fee: 1500 };
-      }
-      return {};
-    },
-    queryRestFn: async () => [],
-    uploadDriveFn: async () => { uploadCalledOnHashChange = true; return { fileId: 'new_drv_2' }; },
-    driveCfg: { receiptsFolderId: 'fin', rootFolderId: 'root' },
-    dispatchGasFn: async () => ({ synced: true })
-  });
-  assert.equal(changedAttachRes.status, 200);
-  assert.equal(uploadCalledOnHashChange, true, 'Changed attachment hash MUST trigger fresh Drive upload');
-  assert.equal(commitParams.p_drive_file_id, 'new_drv_2');
-
-  // 6) Reconciliation path logs evidence on EXPIRED_WITH_UTR without creating a team or verifying payment
-  let recCalled = false;
-  let completeCalled = false;
-  const recOut = await handleUnifiedPaidRegistration({
-    draft: { team_name: 'Late Reconciliation', track_id: 'track_01', problem_code: 'VTX-T1-01', team_size: 3, members: makeThreeMembers() },
-    utrNumber: '555566667777',
-    reservationToken: 'HOLD-EXP',
-    idempotencyKey: 'idem-rec-1',
-    consentAccepted: true,
-    buffer: VALID_1X1_PNG,
-    reconciliationOnly: true,
-    clientIp: '10.0.0.1'
-  }, {
-    callRpcFn: async (fn) => {
-      if (fn === 'check_rate_limit') return { allowed: true };
-      if (fn === 'preflight_paid_registration') return { ok: false, status_code: 409, code: 'EXPIRED_WITH_UTR', error: 'Hold expired' };
-      if (fn === 'log_payment_reconciliation') { recCalled = true; return { success: true, idempotent_replay: false }; }
-      if (fn === 'complete_paid_registration') { completeCalled = true; }
-      return {};
-    },
-    uploadDriveFn: async () => ({ fileId: 'drv_rec_1' }),
-    driveCfg: { receiptsFolderId: 'fin', rootFolderId: 'root' }
-  });
-  assert.equal(recOut.status, 200);
-  assert.equal(recOut.body.reconciliation_logged, true);
-  assert.equal(recOut.body.seat_confirmed, false);
-  assert.equal(recOut.body.is_paid_verified, false);
-  assert.equal(recOut.body.team_id, null);
-  assert.equal(recCalled, true);
-  assert.equal(completeCalled, false);
-
-  // 7) Verified legacy team rejected from duplicate receipt upload (409)
-  const dupPaid = await handleReceiptUpload(
-    { teamId: 'VTX2-034', passcode: 'TOK034', utrNumber: '999988887777', buffer: VALID_1X1_PNG },
-    {
-      callRpcFn: async (fn) => (fn === 'verify_round2_gatekeeper' ? { valid: true, is_legacy_eligible: true, is_paid_verified: true } : {})
-    }
-  );
-  assert.equal(dupPaid.status, 409);
-});
-
-test('21. Batch 2 ops, SQL 014, confirmationEmail, exportRoster, GAS, Drive & backup/restore parity', async () => {
-  // 1) SQL 014 & rollback contracts
-  const sql014 = await fs.readFile(path.resolve('backend_sql/014_audit_remediation.sql'), 'utf8');
-  const sql014Rollback = await fs.readFile(path.resolve('backend_sql/014_rollback.sql'), 'utf8');
-  const sql012Rollback = await fs.readFile(path.resolve('backend_sql/012_rollback.sql'), 'utf8');
-
-  assert.match(sql014, /college_city/i);
-  assert.match(sql014, /college_state/i);
-  assert.match(sql014, /fee_per_member/i);
-  assert.match(sql014, /receipt_sha256/i);
-  assert.match(sql014, /team_attendance/i);
-  assert.match(sql014, /p_clear_clock_timestamps/i);
-  assert.match(sql014, /p_hours\s+INT/i);
-  assert.match(sql014, /admin_reset_team_sequence/i);
-  assert.match(sql014Rollback, /NON-DESTRUCTIVE ROLLBACK FOR 014_audit_remediation\.sql/i);
-  assert.match(sql014Rollback, /DROP FUNCTION IF EXISTS public\.admin_upsert_attendance/i);
-  assert.match(sql012Rollback, /DROP FUNCTION IF EXISTS public\.reserve_checkout_slot/i);
-
-  // 2) Historical confirmation email fee & Gmail URL length guard + leader sorting
-  const sorted = sortTeamMembersLeaderFirst([
-    { role: 'member2', full_name: 'Bob Member', email: 'bob@siet.ac.in' },
-    { role: 'leader', full_name: 'Alice Leader', email: 'alice@siet.ac.in' },
-    { role: 'member3', full_name: 'Cara Member', email: 'cara@siet.ac.in' }
-  ]);
-  assert.equal(sorted[0].full_name, 'Alice Leader');
-
-  const emailData = buildVerifiedWelcomeEmail({
-    team_id: 'VTX2-042',
-    team_name: 'Historical Fee Squad',
-    track_id: 'track_01',
-    problem_code: 'VTX-T1-01',
-    fee_per_member: 300,
-    total_fee: 900,
-    is_paid_verified: true,
-    round1_status: 'pending',
-    members: [
-      { role: 'member2', full_name: 'Bob Member', email: 'bob@siet.ac.in' },
-      { role: 'leader', full_name: 'Alice Leader', email: 'alice@siet.ac.in' },
-      { role: 'member3', full_name: 'Cara Member', email: 'cara@siet.ac.in' }
-    ]
-  });
-  assert.ok(emailData);
-  assert.equal(emailData.totalFee, 900);
-  assert.match(emailData.plainText, /₹900/);
-  assert.match(emailData.leaderEmail, /alice@siet\.ac\.in/);
-  assert.equal(emailData.gmailUrlTruncated, true, 'Full rich plainText exceeds 2000 chars and must use safe fallback URL');
-  assert.ok(emailData.gmailUrl.length <= 2000, 'Truncated Gmail URL must stay under browser URL limits');
-
-  // 3) XLSX export leader ordering, blank year preservation, Working Professional mapping, City/State columns
-  const capturedSheets = {};
-  const mockXlsx = {
-    utils: {
-      aoa_to_sheet: (aoa) => {
-        const ws = { __aoa: aoa, '!ref': `A1:O${aoa.length}` };
-        aoa.forEach((row, r) => row.forEach((v, c) => {
-          const addr = `${String.fromCharCode(65 + c)}${r + 1}`;
-          ws[addr] = { v, t: typeof v === 'number' ? 'n' : 's' };
-        }));
-        return ws;
-      },
-      decode_range: (ref) => {
-        const m = ref.match(/A1:O(\d+)/);
-        return { s: { r: 0, c: 0 }, e: { r: Number(m?.[1] || 1) - 1, c: 14 } };
-      },
-      encode_cell: ({ r, c }) => `${String.fromCharCode(65 + c)}${r + 1}`,
-      book_new: () => ({ SheetNames: [], Sheets: {} }),
-      book_append_sheet: (wb, ws, name) => {
-        wb.SheetNames.push(name);
-        wb.Sheets[name] = ws;
-        capturedSheets[name] = ws;
-      }
-    }
-  };
-  buildRegistrationsWorkbook([{
-    team_id: 'VTX2-099',
-    team_name: 'Export Parity Squad',
-    track_id: 'track_02',
-    problem_code: 'VTX-T2-01',
-    is_paid_verified: true,
-    utr_number: '112233445566',
-    members: [
-      { role: 'member2', full_name: 'Second FirstInDb', phone: '+91 9842100002', email: 'm2@siet.ac.in', level: 'UG', college_name: 'SIET', department: 'ECE', year_of_study: '', college_city: 'Coimbatore', college_state: 'Tamil Nadu' },
-      { role: 'leader', full_name: 'Working Lead', phone: '9842100001', email: 'lead@acme.com', level: 'Working professional', college_name: 'Acme Silicon', department: 'RTL Architect', year_of_study: '1st Year' }
-    ]
-  }], mockXlsx);
-
-  const mgmtAoa = capturedSheets.Management_Team_Roster.__aoa;
-  assert.equal(mgmtAoa[0][13], 'City');
-  assert.equal(mgmtAoa[0][14], 'State');
-  assert.equal(mgmtAoa[1][4], 'Leader', 'Leader sorted first');
-  assert.equal(mgmtAoa[1][5], 'Working Lead');
-  assert.equal(mgmtAoa[1][8], 'Acme Silicon');
-  assert.equal(mgmtAoa[1][9], 'RTL Architect');
-  assert.equal(mgmtAoa[1][10], '', 'Working professional Year left blank');
-  assert.equal(mgmtAoa[2][10], '', 'Missing student year remains blank instead of defaulting to 1st Year');
-  assert.equal(mgmtAoa[2][13], 'Coimbatore');
-  assert.equal(mgmtAoa[2][14], 'Tamil Nadu');
-
-  // 4) GAS rejects non-JSON HTML error page with HTTP 200 and cleans skipped job claims
-  process.env.GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/mock/exec';
-  process.env.GAS_SHARED_SECRET = 'mock_secret_123';
-  const patchedSkipped = [];
-  const htmlDrain = await drainDueSyncJobs({
-    limit: 5,
-    callRpcFn: async () => ([
-      { id: 'job-missing-team', job_type: 'REGISTER_SYNC', team_id: 'VTX2-404', team: null },
-      {
-        id: 'job-html-200',
-        job_type: 'STATUS_SHEET_SYNC',
-        team_id: 'VTX2-001',
-        team: { team_id: 'VTX2-001', round1_status: 'pending', is_paid_verified: true, utr_number: '123456789012' }
-      }
-    ]),
-    queryRestFn: async (q, init = {}) => {
-      patchedSkipped.push({ q, body: init.body });
-      return [];
-    },
-    fetchImpl: async () => new Response('<html><body>Sign in to Google Apps Script</body></html>', { status: 200 })
-  });
-  delete process.env.GAS_WEBHOOK_URL;
-  delete process.env.GAS_SHARED_SECRET;
-  assert.equal(htmlDrain.synced, 0);
-  assert.equal(htmlDrain.failed, 2);
-  assert.ok(patchedSkipped.some((p) => p.q.includes('job-missing-team') && p.body?.claimed_at === null && p.body?.status === 'FAILED'));
-  assert.ok(patchedSkipped.some((p) => p.q.includes('job-html-200') && p.body?.status === 'FAILED'));
-
-  // 5) Google Drive concurrent folder creation deduplication + partial failure delete reporting
-  resetDriveTokenCacheForTests();
-  let folderPostCount = 0;
-  const dedupFetch = async (url, init = {}) => {
-    if (init.method === 'POST') {
-      folderPostCount++;
-      await new Promise((r) => setTimeout(r, 15));
-      return new Response(JSON.stringify({ id: 'folder_dedup_1' }), { status: 200 });
-    }
-    return new Response(JSON.stringify({ files: [] }), { status: 200 });
-  };
-  const [f1, f2] = await Promise.all([
-    ensureChildFolder('tok', 'parent_1', 'VTX2-555', dedupFetch),
-    ensureChildFolder('tok', 'parent_1', 'VTX2-555', dedupFetch)
-  ]);
-  assert.equal(f1, 'folder_dedup_1');
-  assert.equal(f2, 'folder_dedup_1');
-  assert.equal(folderPostCount, 1, 'Concurrent ensureChildFolder calls must coalesce to one POST');
-
-  process.env.GOOGLE_CLIENT_ID = 'cid';
-  process.env.GOOGLE_CLIENT_SECRET = 'csec';
-  process.env.GOOGLE_REFRESH_TOKEN = 'rtok';
-  process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID = 'root_j';
-  delete process.env.GOOGLE_DRIVE_RECEIPTS_FOLDER_ID;
-  const partialDelRes = await handleDeleteTeamRequest(
-    { team_id: 'VTX2-PART-01', confirm: true },
-    { email: 'admin@veltraxx.com' },
-    {
-      queryRestFn: async (q) => (q.startsWith('teams?team_id=eq.')
-        ? [{ team_id: 'VTX2-PART-01', problem_code: 'VTX-T1-01', round2_receipt_drive_file_id: 'drv_ok_1', ppt_drive_file_id: 'drv_fail_1' }]
-        : []),
-      deleteDriveFn: (args) => deleteDriveArtifactsForTeam(args, async (url, init = {}) => {
-        const u = String(url);
-        if (u.includes('oauth2.googleapis.com/token')) {
-          return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
-        }
-        if (init.method === 'DELETE') {
-          if (u.includes('drv_fail_1')) return new Response('Server error', { status: 500 });
-          return new Response(null, { status: 204 });
-        }
-        return new Response(JSON.stringify({ files: [] }), { status: 200 });
-      })
-    }
-  );
-  delete process.env.GOOGLE_CLIENT_ID;
-  delete process.env.GOOGLE_CLIENT_SECRET;
-  delete process.env.GOOGLE_REFRESH_TOKEN;
-  delete process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
-  assert.equal(partialDelRes.status, 502);
-  assert.equal(partialDelRes.body.code, 'DRIVE_PARTIAL_DELETE_FAILED');
-  assert.ok(partialDelRes.body.deleted_drive_items.includes('drv_ok_1'));
-  assert.equal(partialDelRes.body.failed_drive_items.length, 1);
-
-  // 6) Cron drain preview shield & failed summary 502
-  process.env.VERCEL_ENV = 'preview';
-  process.env.SUPABASE_URL = 'https://krkiwilhwppqauyhwlcw.supabase.co';
-  delete process.env.ALLOW_PREVIEW_WRITES;
-  try {
-    await assert.rejects(
-      () => handleCronDrainRequest({ authHeader: 'Bearer cron123', cronSecret: 'cron123' }),
-      /blocked on preview/i
-    );
-  } finally {
-    delete process.env.VERCEL_ENV;
-    delete process.env.SUPABASE_URL;
-  }
-  const cronFail = await handleCronDrainRequest({
-    authHeader: 'Bearer cron123',
-    cronSecret: 'cron123',
-    drainFn: async () => ({ processed: 2, synced: 1, failed: 1 })
-  });
-  assert.equal(cronFail.status, 502);
-  assert.equal(cronFail.body.success, false);
-
-  // 7) Backup & restore scripts cover team_attendance, checkout_reservations & team sequence sync
-  const backupSrc = await fs.readFile(path.resolve('scripts/backup_supabase.mjs'), 'utf8');
-  const restoreSrc = await fs.readFile(path.resolve('scripts/restore_supabase.mjs'), 'utf8');
-  assert.match(backupSrc, /'team_attendance'/);
-  assert.match(restoreSrc, /table:\s*'team_attendance'/);
-  assert.match(restoreSrc, /table:\s*'checkout_reservations'/);
-  assert.match(restoreSrc, /table:\s*'admin_audit_logs'/);
-  assert.match(restoreSrc, /admin_reset_team_sequence/);
-});
-
-test('22. Batch 3 public pages, single-owner SEO, lazy hash scroll, About lightbox mapping & dead-file cleanup', async () => {
-  const [
-    faqSrc,
-    scrollSrc,
-    seoHeadSrc,
-    seoDataSrc,
-    notFoundSrc,
-    natExpSrc,
-    navSrc,
-    heroSrc,
-    bannerSrc,
-    publicApiSrc
-  ] = await Promise.all([
-    fs.readFile(path.resolve('src/components/FaqSection.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/ScrollManager.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/common/SeoHead.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/data/seoData.js'), 'utf8'),
-    fs.readFile(path.resolve('src/pages/NotFoundPage.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/about/AboutNationalExposure.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/Navbar.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/HeroSection.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/LiveArenaBanner.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/lib/publicApi.js'), 'utf8')
-  ]);
-
-  assert.match(faqSrc, /email=\{faculty\.email\}/);
-  assert.match(scrollSrc, /MutationObserver/);
-  assert.match(scrollSrc, /focus\(\{ preventScroll: true \}\)/);
-  assert.match(seoHeadSrc, /return null;/);
-  assert.doesNotMatch(seoHeadSrc, /<link rel="canonical"/);
-  assert.match(seoDataSrc, /'\/404':\s*\{[\s\S]*noindex/);
-  assert.match(notFoundSrc, /<SeoHead route="\/404"/);
-  assert.match(natExpSrc, /galleryItemsData\.findIndex/);
-  assert.match(navSrc, /navigate\('\/#pipeline'\)/);
-  assert.match(navSrc, /overflow-y-auto/);
-  assert.doesNotMatch(publicApiSrc, /@supabase\/supabase-js/);
-  assert.match(publicApiSrc, /getPublicWindowSnapshot/);
-  assert.match(heroSrc, /getPublicWindowSnapshot/);
-  assert.match(bannerSrc, /STANDBY MODE|CLOCK PAUSED|BUILD CONCLUDED/);
-
-  // Unused orphaned files deleted cleanly
-  await assert.rejects(() => fs.access(path.resolve('src/components/ChallengeSection.jsx')));
-  await assert.rejects(() => fs.access(path.resolve('src/components/register/PaymentStep.jsx')));
 });

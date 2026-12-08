@@ -12,9 +12,7 @@ import {
   adminGrantPaymentAccess,
   adminRetrySyncJob,
   fetchProtectedDriveFileBlobUrl,
-  getFreshCoordinatorToken,
-  adminGetAttendance,
-  adminUpsertAttendance
+  getFreshCoordinatorToken
 } from '../lib/api';
 import { getLiveEventState } from '../lib/publicApi';
 import { exportRegistrationsToXLSX } from '../lib/exportRoster';
@@ -22,8 +20,7 @@ import {
   deriveTeamPaymentStatus,
   isVerifiedForWelcomeEmail,
   buildTeamGmailDraftUrl,
-  copyFormattedEmailToClipboard,
-  sortTeamMembersLeaderFirst
+  copyFormattedEmailToClipboard
 } from '../lib/confirmationEmail';
 import { eventConfig } from '../config/eventConfig';
 import { supabase, isPreviewWriteBlocked } from '../lib/supabaseClient';
@@ -152,11 +149,7 @@ export default function TrackerPage() {
   const handleOpenGmailWithRichCopy = (team) => {
     if (isVerifiedForWelcomeEmail(team)) {
       handleCopyFormattedEmail(team, { silent: true });
-      const checkUrl = gmailComposeUrlMap.get(team.team_id) || buildGmailComposeUrl(team);
-      const truncNotice = checkUrl.includes('Paste formatted confirmation body')
-        ? ' (Full Track 05 text copied to clipboard — press Ctrl+A then Ctrl+V in Gmail!)'
-        : ' — press Ctrl+A then Ctrl+V inside Gmail body!';
-      showRefreshToast(`✓ Gmail opened & bold email copied for ${team.team_id}${truncNotice}`, 6500);
+      showRefreshToast(`✓ Gmail opened & bold email copied for ${team.team_id} — press Ctrl+A then Ctrl+V inside Gmail body!`, 6000);
     }
   };
 
@@ -166,20 +159,16 @@ export default function TrackerPage() {
   };
 
   const closeInspectRegistration = () => {
-    receiptLoadSeqRef.current += 1;
     setInspectModalTeam(null);
     closeReceiptPreview();
   };
 
   const receiptCacheRef = useRef(new Map());
-  const receiptLoadSeqRef = useRef(0);
 
   const openReceiptPreview = async (team) => {
-    const reqSeq = ++receiptLoadSeqRef.current;
     setReceiptPreviewTeam(team);
     setReceiptLoadError('');
     setReceiptBlobUrl('');
-    setIsReceiptLoading(false);
     const rawUrl = team?.payment_screenshot_url || '';
     if (!rawUrl) {
       setReceiptLoadError('No payment screenshot has been uploaded for this team yet.');
@@ -192,49 +181,34 @@ export default function TrackerPage() {
         const cacheKey = `${team.team_id}:${fileId}`;
         const cached = receiptCacheRef.current.get(cacheKey);
         if (cached) {
-          if (reqSeq === receiptLoadSeqRef.current) {
-            setReceiptBlobUrl(cached);
-          }
+          setReceiptBlobUrl(cached);
           return;
         }
         setIsReceiptLoading(true);
         try {
           const blob = await fetchProtectedDriveFileBlobUrl(authData.token, team.team_id, fileId);
-          if (reqSeq !== receiptLoadSeqRef.current) return;
           receiptCacheRef.current.set(cacheKey, blob);
           setReceiptBlobUrl(blob);
           return;
         } catch (err) {
-          if (reqSeq !== receiptLoadSeqRef.current) return;
           setReceiptLoadError(err?.message || 'Unable to load private Drive receipt image.');
-          return;
         } finally {
-          if (reqSeq === receiptLoadSeqRef.current) {
-            setIsReceiptLoading(false);
-          }
+          setIsReceiptLoading(false);
         }
       }
-      setReceiptLoadError('Protected receipt link requires valid Drive file identifier.');
-      return;
     }
-    if (reqSeq === receiptLoadSeqRef.current) {
-      setReceiptBlobUrl(rawUrl);
-    }
+    setReceiptBlobUrl(rawUrl);
   };
 
   const closeReceiptPreview = () => {
-    receiptLoadSeqRef.current += 1;
     setReceiptPreviewTeam(null);
     setReceiptBlobUrl('');
     setReceiptLoadError('');
-    setIsReceiptLoading(false);
   };
 
   // Tab 2: Dynamic Fee State & Seat Revocation / Waitlist State
   const [round2FeePerMember, setRound2FeePerMember] = useState(500);
   const [feeSaveMessage, setFeeSaveMessage] = useState('');
-  const [verifyingTeamId, setVerifyingTeamId] = useState(null);
-  const [attendanceShowAll, setAttendanceShowAll] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
   const [revokeNotification, setRevokeNotification] = useState(null);
 
@@ -327,16 +301,11 @@ export default function TrackerPage() {
         return next;
       });
 
-      const [data, ov, savedAtt] = await Promise.all([
+      const [data, ov] = await Promise.all([
         getTrackerRoster(activeToken, { skipTokenCheck: true }),
-        getAdminOverview(activeToken, { skipTokenCheck: true }).catch(() => null),
-        adminGetAttendance(activeToken).catch(() => ({}))
+        getAdminOverview(activeToken, { skipTokenCheck: true }).catch(() => null)
       ]);
       if (reqId !== loadRequestIdRef.current) return null;
-
-      if (savedAtt && typeof savedAtt === 'object') {
-        setAttendanceData(savedAtt);
-      }
 
       const list = Array.isArray(data) ? data : [];
       setTeams(list);
@@ -568,69 +537,71 @@ export default function TrackerPage() {
     }
   };
 
-  // 1-Click Paid & Verified Toggle (Commits on server BEFORE unlocking Verified-only emails)
+  // 1-Click Paid & Verified Toggle (Persisted in Supabase)
   const togglePaidVerified = async (teamIdToToggle) => {
     const target = teams.find(t => t.team_id === teamIdToToggle);
-    if (!target || verifyingTeamId === teamIdToToggle) return;
+    if (!target) return;
+    const prevTarget = { ...target };
     const nextVal = !target.is_paid_verified;
-
-    if (!authData?.token) {
-      showRefreshToast('Coordinator authorization token is required.', 3500);
-      return;
-    }
-
-    setVerifyingTeamId(teamIdToToggle);
-    try {
-      const res = await adminVerifyRound2Payment(authData.token, teamIdToToggle, nextVal);
-      const applyVerifiedUpdate = (item) => ({
-        ...item,
-        is_paid_verified: res?.is_paid_verified ?? nextVal,
+      setTeams(prev => prev.map(t => t.team_id === teamIdToToggle ? {
+        ...t,
+        is_paid_verified: nextVal,
         is_shortlisted: true,
-        round1_status: res?.round1_status ?? (nextVal ? 'shortlisted' : 'pending'),
-        fee_per_member: res?.fee_per_member ?? item.fee_per_member,
-        total_fee: res?.total_fee ?? item.total_fee
-      });
-      setTeams(prev => prev.map(t => (t.team_id === teamIdToToggle ? applyVerifiedUpdate(t) : t)));
+        round1_status: nextVal ? 'shortlisted' : 'pending'
+      } : t));
       if (inspectModalTeam?.team_id === teamIdToToggle) {
-        setInspectModalTeam(prev => (prev ? applyVerifiedUpdate(prev) : prev));
+        setInspectModalTeam(prev => prev ? {
+          ...prev,
+          is_paid_verified: nextVal,
+          is_shortlisted: true,
+          round1_status: nextVal ? 'shortlisted' : 'pending'
+        } : prev);
       }
       if (receiptPreviewTeam?.team_id === teamIdToToggle) {
-        setReceiptPreviewTeam(prev => (prev ? applyVerifiedUpdate(prev) : prev));
+        setReceiptPreviewTeam(prev => prev ? {
+          ...prev,
+          is_paid_verified: nextVal,
+          is_shortlisted: true,
+          round1_status: nextVal ? 'shortlisted' : 'pending'
+        } : prev);
       }
-      showRefreshToast(`✓ ${teamIdToToggle} marked ${nextVal ? 'VERIFIED / PAID' : 'PENDING VERIFICATION'}!`, 3000);
-    } catch (err) {
-      showRefreshToast(`Payment verification update failed: ${err.message}`, 4500);
-    } finally {
-      setVerifyingTeamId(null);
+    if (authData?.token) {
+      try {
+        await adminVerifyRound2Payment(authData.token, teamIdToToggle, nextVal);
+        showRefreshToast(`✓ ${teamIdToToggle} marked ${nextVal ? 'VERIFIED / PAID' : 'PENDING VERIFICATION'}!`, 3000);
+      } catch (err) {
+        setTeams(prev => prev.map(t => t.team_id === teamIdToToggle ? prevTarget : t));
+        if (inspectModalTeam?.team_id === teamIdToToggle) setInspectModalTeam(prevTarget);
+        if (receiptPreviewTeam?.team_id === teamIdToToggle) setReceiptPreviewTeam(prevTarget);
+        showRefreshToast(`Payment verification update failed: ${err.message}`, 4500);
+      }
     }
   };
 
-  // Tab 3 Attendance Toggles (Persisted immediately via Supabase/Mock)
+  // Tab 3 Attendance Toggles
   const toggleAttendanceCheck = (teamId, checkKey, memberIdx = null) => {
-    const current = attendanceData[teamId] || { checkin: false, audit1: false, audit2: false, members: {} };
-    const nextEntry = memberIdx !== null
-      ? {
-          ...current,
-          members: {
-            ...(current.members || {}),
-            [memberIdx]: !current.members?.[memberIdx]
+    setAttendanceData(prev => {
+      const current = prev[teamId] || { checkin: false, audit1: false, audit2: false, members: {} };
+      if (memberIdx !== null) {
+        return {
+          ...prev,
+          [teamId]: {
+            ...current,
+            members: {
+              ...current.members,
+              [memberIdx]: !current.members[memberIdx]
+            }
           }
-        }
-      : {
+        };
+      }
+      return {
+        ...prev,
+        [teamId]: {
           ...current,
           [checkKey]: !current[checkKey]
-        };
-
-    setAttendanceData(prev => ({
-      ...prev,
-      [teamId]: nextEntry
-    }));
-
-    if (authData?.token) {
-      adminUpsertAttendance(authData.token, teamId, nextEntry).catch((err) => {
-        showRefreshToast(`Attendance save failed for ${teamId}: ${err.message}`, 4000);
-      });
-    }
+        }
+      };
+    });
   };
 
   // Save Dynamic Fee to Supabase event_state
@@ -638,16 +609,9 @@ export default function TrackerPage() {
     const fee = parseInt(round2FeePerMember, 10) || 500;
     try {
       if (authData?.token) {
-        const res = await adminUpdateEventState(authData.token, { round2_fee_per_member: fee });
-        if (res?.event_state) {
-          setAdminOverview(prev => ({
-            ...prev,
-            event_state: res.event_state,
-            window_status: res.window_status || prev.window_status
-          }));
-        }
+        await adminUpdateEventState(authData.token, { round2_fee_per_member: fee });
       }
-      setFeeSaveMessage("Team fee saved to database!");
+      setFeeSaveMessage("Team fee saved to Supabase!");
       setTimeout(() => setFeeSaveMessage(''), 3000);
     } catch (err) {
       setFeeSaveMessage(`Error: ${err.message}`);
@@ -707,25 +671,12 @@ export default function TrackerPage() {
         clock_state: newClockState,
         live_announcement_text: announcementText
       };
-      if (newClockState === 'STOPPED') {
-        patch.clock_start_timestamp = null;
-        patch.clock_end_timestamp = null;
-        patch.clear_clock_timestamps = true;
-      } else if (newClockState === 'RUNNING') {
-        const hasValidPrior = clockState !== 'STOPPED' && adminOverview?.event_state?.clock_start_timestamp && adminOverview?.event_state?.clock_end_timestamp;
-        patch.clock_start_timestamp = hasValidPrior ? adminOverview.event_state.clock_start_timestamp : new Date().toISOString();
-        patch.clock_end_timestamp = hasValidPrior ? adminOverview.event_state.clock_end_timestamp : new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-        patch.clear_clock_timestamps = false;
+      if (newClockState === 'RUNNING') {
+        patch.clock_start_timestamp = adminOverview?.event_state?.clock_start_timestamp || new Date().toISOString();
+        patch.clock_end_timestamp = adminOverview?.event_state?.clock_end_timestamp || new Date(Date.now() + 24 * 3600 * 1000).toISOString();
       }
       if (authData?.token) {
-        const res = await adminUpdateEventState(authData.token, patch);
-        if (res?.event_state) {
-          setAdminOverview(prev => ({
-            ...prev,
-            event_state: res.event_state,
-            window_status: res.window_status || prev.window_status
-          }));
-        }
+        await adminUpdateEventState(authData.token, patch);
       }
       setClockBroadcastMsg(`Clock status: ${newClockState} saved live to database!`);
       setTimeout(() => setClockBroadcastMsg(''), 3000);
@@ -734,7 +685,7 @@ export default function TrackerPage() {
     }
   };
 
-  // Download Filterable CSV (15 Synchronized Columns matching Excel Roster)
+  // Download Filterable CSV (13 Synchronized Columns)
   const downloadMasterCsv = () => {
     const headers = [
       "S.No",
@@ -749,9 +700,7 @@ export default function TrackerPage() {
       "Dept",
       "Year",
       "Payment Status",
-      "Participation Status",
-      "City",
-      "State"
+      "Participation Status"
     ];
 
     const cleanPhone = (raw) => {
@@ -761,9 +710,8 @@ export default function TrackerPage() {
     };
 
     const formatYear = (rawYear) => {
-      if (!rawYear) return '';
+      if (!rawYear) return '1st Year';
       const y = String(rawYear).trim();
-      if (!y) return '';
       if (y.toLowerCase().includes('1')) return '1st Year';
       if (y.toLowerCase().includes('2')) return '2nd Year';
       if (y.toLowerCase().includes('3')) return '3rd Year';
@@ -785,7 +733,7 @@ export default function TrackerPage() {
     sortedTeams.forEach((team, teamIdx) => {
       const sNo = teamIdx + 1;
       const teamMembers = (Array.isArray(team.members) && team.members.length > 0)
-        ? sortTeamMembersLeaderFirst(team.members)
+        ? team.members
         : [{ full_name: 'Not Provided', email: '', phone: '', college_name: '', department: '', year_of_study: '' }];
 
       const problemStatement = team.problem_code 
@@ -812,14 +760,6 @@ export default function TrackerPage() {
         const isLeader = idx === 0;
         const role = isLeader ? 'Leader' : `M${idx}`;
         const phone = cleanPhone(m.phone);
-        const isProf = String(m.level || '').toLowerCase() === 'working professional';
-        const collegeVal = isProf ? (m.organisation || '') : (m.college_name || m.college || '');
-        const deptVal = isProf
-          ? (m.designation || '')
-          : (m.degree && (m.department || m.dept) ? `${m.degree} - ${m.department || m.dept}` : (m.department || m.dept || m.degree || ''));
-        const yearVal = isProf ? '' : formatYear(m.year_of_study || m.year);
-        const cityVal = isProf ? '' : (m.college_city || '');
-        const stateVal = isProf ? '' : (m.college_state || '');
 
         rows.push([
           sNo,
@@ -830,13 +770,11 @@ export default function TrackerPage() {
           `"${(m.full_name || m.name || '').replace(/"/g, '""')}"`,
           `"\t${phone}"`, // Tab-prefix in CSV ensures Excel treats phone as pure string
           `"${(m.email || '').replace(/"/g, '""')}"`,
-          `"${collegeVal.replace(/"/g, '""')}"`,
-          `"${deptVal.replace(/"/g, '""')}"`,
-          `"${yearVal.replace(/"/g, '""')}"`,
+          `"${(m.college_name || m.college || '').replace(/"/g, '""')}"`,
+          `"${(m.department || m.dept || '').replace(/"/g, '""')}"`,
+          `"${formatYear(m.year_of_study || m.year)}"`,
           `"${pptSubmitted}"`,
-          `"${r1Status}"`,
-          `"${cityVal.replace(/"/g, '""')}"`,
-          `"${stateVal.replace(/"/g, '""')}"`
+          `"${r1Status}"`
         ]);
       });
     });
@@ -885,16 +823,6 @@ export default function TrackerPage() {
 
   // Confirmed / Active Teams & KPI Metrics (Memoized)
   const activeTeamsList = useMemo(() => teams.filter(t => t.round1_status !== 'rejected'), [teams]);
-  const verifiedTeamsList = useMemo(() => teams.filter(t => derivePaymentStatus(t) === 'VERIFIED'), [teams]);
-  const attendanceTeams = attendanceShowAll ? activeTeamsList : verifiedTeamsList;
-  const capLimit = Number(
-    adminOverview?.event_state?.max_teams_cap ||
-    adminOverview?.window_status?.max_teams_cap ||
-    maxTeamsCapInput ||
-    60
-  );
-  const getTeamFeePerMember = (t) => Number(t?.fee_per_member ?? 500);
-  const getTeamTotalFee = (t) => Number(t?.total_fee ?? ((t?.team_size || 3) * getTeamFeePerMember(t)));
   const shortlistedTeams = activeTeamsList;
   const waitlistedTeams = [];
 
@@ -1106,7 +1034,7 @@ export default function TrackerPage() {
             }`}
           >
             <DollarSign className="w-4 h-4 text-[#B6FF00]" />
-            <span>Payment Ledger ({activeTeamsList.length}/{capLimit})</span>
+            <span>Payment Ledger ({activeTeamsList.length}/60)</span>
           </button>
 
           <button
@@ -1160,8 +1088,8 @@ export default function TrackerPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
               <div className="bg-white p-4 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#111116]">
                 <div className="text-[10px] font-mono font-black uppercase text-[#111116]/60">Active Teams / Cap</div>
-                <div className="text-2xl sm:text-3xl font-black text-[#111116] mt-0.5">{totalTeamsCount} / {capLimit}</div>
-                <div className="text-[10px] font-mono text-[#0055FF] font-bold mt-1">{totalTeamsCount * 3} / {capLimit * 3} Participants</div>
+                <div className="text-2xl sm:text-3xl font-black text-[#111116] mt-0.5">{totalTeamsCount} / 60</div>
+                <div className="text-[10px] font-mono text-[#0055FF] font-bold mt-1">{totalTeamsCount * 3} / 180 Participants</div>
               </div>
 
               <div className="bg-white p-4 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#FFE500]">
@@ -1182,7 +1110,7 @@ export default function TrackerPage() {
               <div className="bg-white p-4 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#111116]">
                 <div className="text-[10px] font-mono font-black uppercase text-[#111116]/60">Rejected</div>
                 <div className="text-2xl sm:text-3xl font-black text-[#FF2E93] mt-0.5">{rejectedTeamsCount}</div>
-                <div className="text-[10px] font-mono text-[#FF2E93] font-bold mt-1">Released from {capLimit}-Team Cap</div>
+                <div className="text-[10px] font-mono text-[#FF2E93] font-bold mt-1">Released from 60-Team Cap</div>
               </div>
             </div>
 
@@ -1335,7 +1263,7 @@ export default function TrackerPage() {
 
                       {/* Three Registered Members Grid */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4">
-                        {sortTeamMembersLeaderFirst(team.members || []).map((m, mIdx) => (
+                        {team.members?.map((m, mIdx) => (
                           <div key={mIdx} className="p-2.5 bg-[#FBFBFB] rounded-xl border border-[#111116]/15 text-xs font-mono">
                             <div className="flex items-center justify-between mb-1">
                               <span className="font-black text-[#111116] truncate">{m.full_name || m.name}</span>
@@ -1345,11 +1273,7 @@ export default function TrackerPage() {
                                 {mIdx === 0 ? 'LEADER' : `M${mIdx + 1}`}
                               </span>
                             </div>
-                            <div className="text-[11px] text-[#111116]/80 truncate">
-                              {String(m.level || '').toLowerCase() === 'working professional'
-                                ? `${m.designation || 'Industry'} · ${m.organisation || ''}`
-                                : `${m.department || '-'} · ${m.college_name || '-'}`}
-                            </div>
+                            <div className="text-[11px] text-[#111116]/80 truncate">{m.department || 'EE - VDT'} · {m.college_name || 'SIET'}</div>
                             <div className="text-[10px] text-[#6B6B78] truncate mt-0.5">{m.email} · {m.phone}</div>
                           </div>
                         ))}
@@ -1360,23 +1284,18 @@ export default function TrackerPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            disabled={verifyingTeamId === team.team_id}
                             onClick={() => togglePaidVerified(team.team_id)}
-                            className={`px-3 py-1.5 font-mono text-xs font-black rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] cursor-pointer disabled:opacity-60 ${
+                            className={`px-3 py-1.5 font-mono text-xs font-black rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] cursor-pointer ${
                               isPaid ? 'bg-[#B6FF00] text-[#111116]' : 'bg-[#B6FF00]/80 hover:bg-[#B6FF00] text-[#111116]'
                             }`}
                             title="Confirm bank credit verified before marking Paid"
                           >
-                            {verifyingTeamId === team.team_id
-                              ? 'Saving...'
-                              : isPaid
-                                ? '✓ Verified / Paid (Mark Pending)'
-                                : 'Verify Payment'}
+                            {isPaid ? '✓ Verified / Paid (Mark Pending)' : 'Verify Payment'}
                           </button>
 
                           <button
                             type="button"
-                            onClick={() => updateTeamStatus(team.team_id, isRejected ? 'pending' : 'rejected', isRejected)}
+                            onClick={() => updateTeamStatus(team.team_id, isRejected ? 'pending' : 'rejected', !isRejected)}
                             className={`px-3 py-1.5 font-mono text-xs font-black rounded-lg border-2 border-[#111116] shadow-[2px_2px_0px_#111116] cursor-pointer ${
                               isRejected ? 'bg-[#111116] text-white' : 'bg-white hover:bg-[#FF2E93] hover:text-white text-[#111116]'
                             }`}
@@ -1387,7 +1306,7 @@ export default function TrackerPage() {
                           {!team.utr_number && !isPaid && !isRejected && (
                             <button
                               type="button"
-                              onClick={() => handleGrantPaymentAccess(team.team_id, 36)}
+                              onClick={() => handleGrantPaymentAccess(team.team_id, 24)}
                               className="px-2.5 py-1.5 bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-mono text-[11px] font-black rounded-lg border-2 border-[#111116] cursor-pointer"
                               title="Authorize legacy team payment recovery access"
                             >
@@ -1446,6 +1365,132 @@ export default function TrackerPage() {
                 })
               )}
             </div>
+
+            {/* Unified Inspect Registration & Receipt Modal */}
+            {(inspectModalTeam || receiptPreviewTeam) && (() => {
+              const targetTeam = inspectModalTeam || receiptPreviewTeam;
+              const targetStatus = derivePaymentStatus(targetTeam);
+              return (
+                <div
+                  className="fixed inset-0 z-50 bg-[#111116]/85 backdrop-blur-sm flex items-center justify-center p-4"
+                  onClick={closeInspectRegistration}
+                >
+                  <div
+                    className="bg-white w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl border-3 border-[#111116] shadow-[8px_8px_0px_#FFE500] overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="p-4 bg-[#111116] text-white flex items-center justify-between shrink-0">
+                      <div className="font-mono text-xs font-black">
+                        INSPECT REGISTRATION · {targetTeam.team_id} ({targetTeam.team_name})
+                      </div>
+                      <button
+                        type="button"
+                        onClick={closeInspectRegistration}
+                        className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                        aria-label="Close Inspect Registration Modal"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="p-5 overflow-y-auto space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs bg-[#F4F4F6] p-4 rounded-2xl border-2 border-[#111116]/15">
+                        <div><strong>Team ID:</strong> {targetTeam.team_id}</div>
+                        <div><strong>Expected Fee:</strong> ₹1,500 (₹500 × 3)</div>
+                        <div><strong>Problem Statement:</strong> {targetTeam.problem_code} ({targetTeam.track_id})</div>
+                        <div><strong>UTR Reference:</strong> {targetTeam.utr_number || 'Not submitted'}</div>
+                        <div><strong>Registered At:</strong> {targetTeam.created_at ? new Date(targetTeam.created_at).toLocaleString('en-IN') : 'Recent'}</div>
+                        <div>
+                          <strong>Status:</strong>{' '}
+                          <span className="font-black">
+                            {targetStatus === 'REJECTED' ? 'REJECTED' : targetStatus === 'VERIFIED' ? 'VERIFIED / PAID' : 'PENDING VERIFICATION'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Members Detail Table */}
+                      <div className="space-y-2">
+                        <div className="font-mono text-xs font-black uppercase text-[#111116]">Three Registered Members</div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs">
+                          {(targetTeam.members || []).map((m, idx) => (
+                            <div key={idx} className="p-3 bg-[#FBFBFB] rounded-xl border-2 border-[#111116]/15 space-y-1">
+                              <div className="font-black text-[#111116]">{idx === 0 ? 'LEADER' : `MEMBER ${idx + 1}`}: {m.full_name || m.name}</div>
+                              <div className="text-[11px] text-[#111116]/80 break-all">{m.email}</div>
+                              <div className="text-[11px] text-[#111116]/80">{m.phone}</div>
+                              <div className="text-[11px] text-[#6B6B78]">{m.college_name || 'SIET'} · {m.department} ({m.year_of_study})</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Receipt Image */}
+                      <div>
+                        <div className="font-mono text-xs font-black uppercase text-[#111116] mb-2">Payment Screenshot Proof</div>
+                        {isReceiptLoading ? (
+                          <div className="h-52 flex items-center justify-center font-mono text-xs font-bold text-[#0055FF] bg-[#FBFBFB] rounded-2xl border-2 border-[#111116]">
+                            Loading private Finance Drive receipt...
+                          </div>
+                        ) : receiptLoadError ? (
+                          <div className="p-5 bg-[#FF2E93]/10 border-2 border-[#FF2E93] rounded-2xl font-mono text-xs font-bold text-[#111116] text-center">
+                            {receiptLoadError}
+                          </div>
+                        ) : (
+                          <div className="max-h-[45vh] overflow-auto bg-[#FBFBFB] rounded-2xl border-2 border-[#111116] p-2 flex items-center justify-center">
+                            <img
+                              src={receiptBlobUrl}
+                              alt={`Payment receipt for ${targetTeam.team_id}`}
+                              className="max-w-full max-h-[40vh] object-contain rounded-xl"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="p-3 bg-[#FFE500]/20 border border-[#111116] rounded-xl font-mono text-[11px] text-[#111116]">
+                        <strong>Bank Credit Reminder:</strong> Confirm UTR <strong>{targetTeam.utr_number || 'N/A'}</strong> is credited in the institutional bank account before verifying.
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                        {isVerifiedForWelcomeEmail(targetTeam) && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyFormattedEmail(targetTeam)}
+                            className="px-4 py-2 bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5 cursor-pointer"
+                            title="Copy rich-formatted welcome email to paste into Gmail"
+                          >
+                            {copiedEmailTeamId === targetTeam.team_id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedEmailTeamId === targetTeam.team_id ? 'Copied Rich Email ✓' : 'Copy Formatted Email'}</span>
+                          </button>
+                        )}
+                        <a
+                          href={buildGmailComposeUrl(targetTeam)}
+                          onClick={() => handleOpenGmailWithRichCopy(targetTeam)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>{isVerifiedForWelcomeEmail(targetTeam) ? 'Open Gmail Draft' : 'Status Gmail Draft'}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => updateTeamStatus(targetTeam.team_id, targetStatus === 'REJECTED' ? 'pending' : 'rejected', targetStatus === 'REJECTED')}
+                          className="px-4 py-2 bg-white hover:bg-[#FF2E93] hover:text-white text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] cursor-pointer"
+                        >
+                          {targetStatus === 'REJECTED' ? 'Restore Pending' : 'Reject Payment'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => togglePaidVerified(targetTeam.team_id)}
+                          className="px-4 py-2 bg-[#B6FF00] text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] cursor-pointer"
+                        >
+                          {targetStatus === 'VERIFIED' ? 'Mark Pending Verification' : 'Verify Payment'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1458,7 +1503,7 @@ export default function TrackerPage() {
               <div className="flex items-center gap-2 mb-3">
                 <Sliders className="w-5 h-5 text-[#111116]" />
                 <h3 className="font-mono text-xs font-black uppercase text-[#111116] tracking-wider">
-                  TEAM REGISTRATION FEE CONFIGURATION (₹{Number(round2FeePerMember || 500).toLocaleString()} / MEMBER · ₹{(Number(round2FeePerMember || 500) * 3).toLocaleString()} / TEAM)
+                  TEAM REGISTRATION FEE CONFIGURATION (₹500 / MEMBER · ₹1,500 / TEAM)
                 </h3>
               </div>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
@@ -1487,7 +1532,7 @@ export default function TrackerPage() {
               <div className="flex items-center justify-between pb-4 border-b-2 border-[#111116]/10 mb-4 flex-wrap gap-2">
                 <div>
                   <h3 className="font-black text-lg text-[#111116]">
-                    Active Teams Payment Ledger ({activeTeamsList.length} / {capLimit} Teams)
+                    Active Teams Payment Ledger ({activeTeamsList.length} / 60 Teams)
                   </h3>
                   <p className="font-mono text-xs text-[#111116]/70 mt-0.5">
                     5-minute checkout lock per new registration · Expired unpaid slots do not discard submitted UTR proofs.
@@ -1515,7 +1560,7 @@ export default function TrackerPage() {
                         <td className="p-3 font-black text-[#0055FF]">{team.team_id}</td>
                         <td className="p-3 font-bold text-[#111116]">{team.team_name}</td>
                         <td className="p-3 font-bold">{team.secret_passcode || '-'}</td>
-                        <td className="p-3">₹{getTeamTotalFee(team).toLocaleString()}</td>
+                        <td className="p-3">₹{(team.team_size || 3) * (round2FeePerMember || 500)}</td>
                         <td className="p-3 font-bold text-[#0055FF]">{team.utr_number || 'Pending'}</td>
                         <td className="p-3">
                           {team.payment_screenshot_url ? (
@@ -1560,11 +1605,10 @@ export default function TrackerPage() {
                             </a>
                             <button
                               type="button"
-                              disabled={verifyingTeamId === team.team_id}
                               onClick={() => togglePaidVerified(team.team_id)}
-                              className="px-3 py-1 bg-[#111116] text-[#FFE500] rounded-lg font-bold cursor-pointer disabled:opacity-60"
+                              className="px-3 py-1 bg-[#111116] text-[#FFE500] rounded-lg font-bold cursor-pointer"
                             >
-                              {verifyingTeamId === team.team_id ? 'Saving...' : team.is_paid_verified ? 'Mark Pending' : 'Verify Payment'}
+                              {team.is_paid_verified ? 'Mark Pending' : 'Verify Payment'}
                             </button>
                           </div>
                         </td>
@@ -1583,26 +1627,17 @@ export default function TrackerPage() {
         {activeTab === 'ATTENDANCE' && (
           <div className="bg-white rounded-2xl border-3 border-[#111116] shadow-[5px_5px_0px_0px_#111116] p-6">
             
-            <div className="flex flex-wrap items-center justify-between pb-4 border-b-2 border-[#111116]/10 mb-6 gap-3">
+            <div className="flex items-center justify-between pb-4 border-b-2 border-[#111116]/10 mb-6">
               <div>
                 <h3 className="font-black text-xl text-[#111116]">
                   Event-Day Attendance Matrix (15-16 Dec 2026)
                 </h3>
                 <p className="font-mono text-xs text-[#111116]/70 mt-1">
-                  Showing {attendanceTeams.length} {attendanceShowAll ? 'active' : 'verified / confirmed'} team(s). Toggles save persistently to the database.
+                  Venue: SIET Coimbatore Tech Park. Track check-in, audit milestones, and physical team presence.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                <label className="inline-flex items-center gap-1.5 bg-[#F4F4F6] border border-[#111116]/20 px-2.5 py-1 rounded-lg cursor-pointer font-bold">
-                  <input
-                    type="checkbox"
-                    checked={attendanceShowAll}
-                    onChange={(e) => setAttendanceShowAll(e.target.checked)}
-                    className="accent-[#111116]"
-                  />
-                  <span>Include Unverified Active</span>
-                </label>
+              <div className="flex items-center gap-2 font-mono text-xs">
                 <span className="bg-[#B6FF00] text-[#111116] px-2 py-0.5 rounded font-bold">
                   CHECK-IN: 08:30 AM
                 </span>
@@ -1616,11 +1651,7 @@ export default function TrackerPage() {
             </div>
 
             <div className="space-y-4">
-              {attendanceTeams.length === 0 ? (
-                <div className="p-8 text-center bg-[#FBFBFB] rounded-xl border-2 border-[#111116]/15 font-mono text-xs text-[#111116]/65">
-                  No confirmed/verified teams yet for check-in. Verify payments first or toggle &ldquo;Include Unverified Active&rdquo;.
-                </div>
-              ) : attendanceTeams.map((team) => {
+              {shortlistedTeams.map((team) => {
                 const teamAttendance = attendanceData[team.team_id] || {};
 
                 return (
@@ -1669,7 +1700,7 @@ export default function TrackerPage() {
 
                     {/* Member Attendance */}
                     <div className="pt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
-                      {sortTeamMembersLeaderFirst(team.members || []).map((m, mIdx) => (
+                      {team.members?.map((m, mIdx) => (
                         <label key={mIdx} className="flex items-center gap-2 p-2 bg-white rounded border border-[#111116]/10 cursor-pointer">
                           <input
                             type="checkbox"
@@ -1996,143 +2027,6 @@ export default function TrackerPage() {
         )}
 
       </div>
-
-      {/* Unified Inspect Registration & Receipt Modal (Accessible from any tab) */}
-      {(inspectModalTeam || receiptPreviewTeam) && (() => {
-        const targetTeam = inspectModalTeam || receiptPreviewTeam;
-        const targetStatus = derivePaymentStatus(targetTeam);
-        const modalTotalFee = getTeamTotalFee(targetTeam);
-        const modalFeePerMember = getTeamFeePerMember(targetTeam);
-        return (
-          <div
-            className="fixed inset-0 z-50 bg-[#111116]/85 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={closeInspectRegistration}
-          >
-            <div
-              className="bg-white w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl border-3 border-[#111116] shadow-[8px_8px_0px_#FFE500] overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="p-4 bg-[#111116] text-white flex items-center justify-between shrink-0">
-                <div className="font-mono text-xs font-black">
-                  INSPECT REGISTRATION · {targetTeam.team_id} ({targetTeam.team_name})
-                </div>
-                <button
-                  type="button"
-                  onClick={closeInspectRegistration}
-                  className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                  aria-label="Close Inspect Registration Modal"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="p-5 overflow-y-auto space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs bg-[#F4F4F6] p-4 rounded-2xl border-2 border-[#111116]/15">
-                  <div><strong>Team ID:</strong> {targetTeam.team_id}</div>
-                  <div><strong>Recorded Fee:</strong> ₹{modalTotalFee.toLocaleString()} (₹{modalFeePerMember.toLocaleString()} × 3)</div>
-                  <div><strong>Problem Statement:</strong> {targetTeam.problem_code} ({targetTeam.track_id})</div>
-                  <div><strong>UTR Reference:</strong> {targetTeam.utr_number || 'Not submitted'}</div>
-                  <div><strong>Registered At:</strong> {targetTeam.created_at ? new Date(targetTeam.created_at).toLocaleString('en-IN') : 'Recent'}</div>
-                  <div>
-                    <strong>Status:</strong>{' '}
-                    <span className="font-black">
-                      {targetStatus === 'REJECTED' ? 'REJECTED' : targetStatus === 'VERIFIED' ? 'VERIFIED / PAID' : 'PENDING VERIFICATION'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Members Detail Table */}
-                <div className="space-y-2">
-                  <div className="font-mono text-xs font-black uppercase text-[#111116]">Three Registered Members</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs">
-                    {sortTeamMembersLeaderFirst(targetTeam.members || []).map((m, idx) => (
-                      <div key={idx} className="p-3 bg-[#FBFBFB] rounded-xl border-2 border-[#111116]/15 space-y-1">
-                        <div className="font-black text-[#111116]">{idx === 0 ? 'LEADER' : `MEMBER ${idx + 1}`}: {m.full_name || m.name}</div>
-                        <div className="text-[11px] text-[#111116]/80 break-all">{m.email}</div>
-                        <div className="text-[11px] text-[#111116]/80">{m.phone}</div>
-                        <div className="text-[11px] text-[#6B6B78]">
-                          {String(m.level || '').toLowerCase() === 'working professional'
-                            ? `${m.designation || 'Industry'} · ${m.organisation || ''}`
-                            : `${m.college_name || '-'}${m.college_city ? `, ${m.college_city}` : ''} · ${m.degree ? `${m.degree} - ` : ''}${m.department || '-'} (${m.year_of_study || ''})`}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Receipt Image */}
-                <div>
-                  <div className="font-mono text-xs font-black uppercase text-[#111116] mb-2">Payment Screenshot Proof</div>
-                  {isReceiptLoading ? (
-                    <div className="h-52 flex items-center justify-center font-mono text-xs font-bold text-[#0055FF] bg-[#FBFBFB] rounded-2xl border-2 border-[#111116]">
-                      Loading private Finance Drive receipt...
-                    </div>
-                  ) : receiptLoadError ? (
-                    <div className="p-5 bg-[#FF2E93]/10 border-2 border-[#FF2E93] rounded-2xl font-mono text-xs font-bold text-[#111116] text-center">
-                      {receiptLoadError}
-                    </div>
-                  ) : (
-                    <div className="max-h-[45vh] overflow-auto bg-[#FBFBFB] rounded-2xl border-2 border-[#111116] p-2 flex items-center justify-center">
-                      <img
-                        src={receiptBlobUrl}
-                        alt={`Payment receipt for ${targetTeam.team_id}`}
-                        className="max-w-full max-h-[40vh] object-contain rounded-xl"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3 bg-[#FFE500]/20 border border-[#111116] rounded-xl font-mono text-[11px] text-[#111116]">
-                  <strong>Bank Credit Reminder:</strong> Confirm UTR <strong>{targetTeam.utr_number || 'N/A'}</strong> is credited in the institutional bank account before verifying.
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                  {isVerifiedForWelcomeEmail(targetTeam) && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopyFormattedEmail(targetTeam)}
-                      className="px-4 py-2 bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5 cursor-pointer"
-                      title="Copy rich-formatted welcome email to paste into Gmail"
-                    >
-                      {copiedEmailTeamId === targetTeam.team_id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedEmailTeamId === targetTeam.team_id ? 'Copied Rich Email ✓' : 'Copy Formatted Email'}</span>
-                    </button>
-                  )}
-                  <a
-                    href={gmailComposeUrlMap.get(targetTeam.team_id) || buildGmailComposeUrl(targetTeam)}
-                    onClick={() => handleOpenGmailWithRichCopy(targetTeam)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] flex items-center gap-1.5"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>{isVerifiedForWelcomeEmail(targetTeam) ? 'Open Gmail Draft' : 'Status Gmail Draft'}</span>
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => updateTeamStatus(targetTeam.team_id, targetStatus === 'REJECTED' ? 'pending' : 'rejected', targetStatus === 'REJECTED')}
-                    className="px-4 py-2 bg-white hover:bg-[#FF2E93] hover:text-white text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] cursor-pointer"
-                  >
-                    {targetStatus === 'REJECTED' ? 'Restore Pending' : 'Reject Payment'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={verifyingTeamId === targetTeam.team_id}
-                    onClick={() => togglePaidVerified(targetTeam.team_id)}
-                    className="px-4 py-2 bg-[#B6FF00] text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] cursor-pointer disabled:opacity-60"
-                  >
-                    {verifyingTeamId === targetTeam.team_id
-                      ? 'Saving...'
-                      : targetStatus === 'VERIFIED'
-                        ? 'Mark Pending Verification'
-                        : 'Verify Payment'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
 
       {/* High-Impact Delete Confirmation Modal */}
       {teamToDelete && (

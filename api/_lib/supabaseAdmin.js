@@ -26,9 +26,6 @@ export function isServerSupabaseConfigured() {
 }
 
 export function isServerPreviewBlocked() {
-  if (String(process.env.ALLOW_PREVIEW_WRITES || '').toLowerCase() === 'true') {
-    return false;
-  }
   const vercelEnv = String(process.env.VERCEL_ENV || '').toLowerCase();
   const { url } = getSupabaseConfig();
   return vercelEnv === 'preview' && url.includes('krkiwilhwppqauyhwlcw');
@@ -163,69 +160,30 @@ export function extractClientIp(req) {
   return req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown';
 }
 
-function formatByteLimit(maxBytes) {
-  if (!Number.isFinite(maxBytes) || maxBytes <= 0) return 'configured limit';
-  if (maxBytes >= 1024 * 1024) {
-    const mb = maxBytes / (1024 * 1024);
-    return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB`;
-  }
-  return `${Math.ceil(maxBytes / 1024)} KB`;
-}
-
 export async function readJsonBody(req, maxBytes = 256 * 1024) {
-  if (req.body !== undefined && req.body !== null && !Buffer.isBuffer(req.body)) {
-    if (typeof req.body === 'object') {
-      const size = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
-      if (size > maxBytes) {
-        const err = new Error(`Request JSON payload exceeds the ${formatByteLimit(maxBytes)} size limit.`);
-        err.status = 413;
-        throw err;
-      }
-      return req.body;
-    }
-    if (typeof req.body === 'string') {
-      if (Buffer.byteLength(req.body, 'utf8') > maxBytes) {
-        const err = new Error(`Request JSON payload exceeds the ${formatByteLimit(maxBytes)} size limit.`);
-        err.status = 413;
-        throw err;
-      }
-      if (!req.body.trim()) return {};
-      try {
-        return JSON.parse(req.body);
-      } catch {
-        const err = new Error('Malformed JSON request body.');
-        err.status = 400;
-        throw err;
-      }
-    }
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    return req.body;
   }
   const chunks = [];
   let total = 0;
   for await (const chunk of req) {
     total += chunk.length;
     if (total > maxBytes) {
-      const err = new Error(`Request JSON payload exceeds the ${formatByteLimit(maxBytes)} size limit.`);
+      const err = new Error('Request JSON payload too large.');
       err.status = 413;
       throw err;
     }
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
-  if (!raw.trim()) return {};
-  try {
-    return JSON.parse(raw);
-  } catch {
-    const err = new Error('Malformed JSON request body.');
-    err.status = 400;
-    throw err;
-  }
+  if (!raw) return {};
+  return JSON.parse(raw);
 }
 
 export async function readBinaryBody(req, maxBytes) {
-  const limitLabel = formatByteLimit(maxBytes);
   if (Buffer.isBuffer(req.body)) {
     if (req.body.length > maxBytes) {
-      const err = new Error(`File exceeds the ${limitLabel} size limit.`);
+      const err = new Error('File exceeds the 3 MB size limit.');
       err.status = 413;
       throw err;
     }
@@ -236,7 +194,7 @@ export async function readBinaryBody(req, maxBytes) {
   for await (const chunk of req) {
     total += chunk.length;
     if (total > maxBytes) {
-      const err = new Error(`File exceeds the ${limitLabel} size limit.`);
+      const err = new Error('File exceeds the 3 MB size limit.');
       err.status = 413;
       throw err;
     }

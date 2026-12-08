@@ -48,23 +48,12 @@ function verifySignedRequest(body) {
 
   var canonical = action + ":" + teamId + ":" + timestamp + ":" + nonce;
   var digestBytes = Utilities.computeHmacSha256Signature(canonical, secret);
-function constantTimeEqual(a, b) {
-  var strA = String(a || "");
-  var strB = String(b || "");
-  if (strA.length !== strB.length) return false;
-  var diff = 0;
-  for (var i = 0; i < strA.length; i++) {
-    diff |= strA.charCodeAt(i) ^ strB.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
   var expectedHex = digestBytes.map(function(b) {
     var v = b < 0 ? b + 256 : b;
     return ("0" + v.toString(16)).slice(-2);
   }).join("").toLowerCase();
 
-  if (!constantTimeEqual(signature, expectedHex)) {
+  if (signature !== expectedHex) {
     throw new Error("UNAUTHORIZED: Invalid HMAC signature.");
   }
 
@@ -72,19 +61,15 @@ function constantTimeEqual(a, b) {
 }
 
 function getOrCreateRegistrationSheet() {
-  var ss = null;
+  var ss;
   var props = PropertiesService.getScriptProperties();
   var spreadsheetId = props.getProperty("SPREADSHEET_ID");
-  var configuredParentId = props.getProperty("DRIVE_PARENT_FOLDER_ID") || PARENT_DRIVE_FOLDER_ID;
   if (spreadsheetId) {
     ss = SpreadsheetApp.openById(spreadsheetId);
   } else {
-    var parentFolder = DriveApp.getFolderById(configuredParentId);
+    var parentFolder = DriveApp.getFolderById(PARENT_DRIVE_FOLDER_ID);
     var files = parentFolder.getFilesByName("Official_spread_sheet");
     ss = files.hasNext() ? SpreadsheetApp.openById(files.next().getId()) : SpreadsheetApp.getActiveSpreadsheet();
-  }
-  if (!ss) {
-    throw new Error("SPREADSHEET_NOT_FOUND: Configure SPREADSHEET_ID in Script Properties.");
   }
 
   var sheet = ss.getSheetByName(MASTER_SHEET_NAME);
@@ -155,19 +140,6 @@ function deriveSheetStatuses(team) {
   return { paymentLabel: "PENDING VERIFICATION", participationLabel: "PENDING VERIFICATION" };
 }
 
-function findTeamRowBlock(sheet, teamId) {
-  var startRow = findTeamRowInSheet(sheet, teamId);
-  if (startRow < 2) return null;
-  var lastRow = sheet.getLastRow();
-  var teamColVals = sheet.getRange(startRow, 2, lastRow - startRow + 1, 1).getValues();
-  var blockLen = 1;
-  for (var i = 1; i < teamColVals.length; i++) {
-    if (String(teamColVals[i][0] || "").trim() !== "") break;
-    blockLen++;
-  }
-  return { startRow: startRow, rowCount: blockLen };
-}
-
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
@@ -190,21 +162,6 @@ function doPost(e) {
     var action = body.action || "register";
     var payload = body.payload || {};
 
-    if (action === "delete_team") {
-      var delTeamId = payload.teamId || payload.team_id;
-      if (!delTeamId) throw new Error("MISSING_TEAM_ID");
-      var delSheet = getOrCreateRegistrationSheet();
-      var block = findTeamRowBlock(delSheet, delTeamId);
-      if (block) {
-        delSheet.deleteRows(block.startRow, block.rowCount);
-      }
-      return ContentService.createTextOutput(JSON.stringify({
-        success: true,
-        teamId: delTeamId,
-        rowsDeleted: block ? block.rowCount : 0
-      })).setMimeType(ContentService.MimeType.JSON);
-    }
-
     // Update payment & participation status idempotently on existing Sheet row
     if (action === "team_status_sync" || action === "ppt_submitted") {
       var stTeamId = payload.teamId || payload.team_id;
@@ -212,22 +169,15 @@ function doPost(e) {
 
       var stSheet = getOrCreateRegistrationSheet();
       var existingRow = findTeamRowInSheet(stSheet, stTeamId);
-      if (existingRow < 2) {
-        return ContentService.createTextOutput(JSON.stringify({
-          success: false,
-          code: "TEAM_ROW_NOT_FOUND",
-          teamId: stTeamId,
-          sheetRowUpdated: false,
-          error: "Team row not found in Live_Registrations for " + stTeamId
-        })).setMimeType(ContentService.MimeType.JSON);
-      }
       var labels = deriveSheetStatuses(payload);
-      stSheet.getRange(existingRow, 12).setValue(labels.paymentLabel);
-      stSheet.getRange(existingRow, 13).setValue(labels.participationLabel);
+      if (existingRow >= 2) {
+        stSheet.getRange(existingRow, 12).setValue(labels.paymentLabel);
+        stSheet.getRange(existingRow, 13).setValue(labels.participationLabel);
+      }
       return ContentService.createTextOutput(JSON.stringify({
         success: true,
         teamId: stTeamId,
-        sheetRowUpdated: true
+        sheetRowUpdated: existingRow >= 2
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -280,16 +230,8 @@ function doPost(e) {
         var email = String(m.email || "").trim().toLowerCase();
         var level = m.level || "UG";
         var degree = m.degree || "";
-        var rawCollege = level === "Working professional"
-          ? (m.organisation || m.organization || m.collegeName || m.college_name || "Working Professional")
-          : (m.collegeName || m.college_name || m.college || "SIET");
-        var loc = [m.collegeCity || m.college_city, m.collegeState || m.college_state].filter(Boolean).join(", ");
-        var college = (level !== "Working professional" && loc && rawCollege.indexOf(loc) === -1)
-          ? (rawCollege + " (" + loc + ")")
-          : rawCollege;
-        var dept = level === "Working professional"
-          ? (m.designation || m.department || m.dept || "Industry")
-          : (degree ? (degree + " - " + (m.department || m.dept || "")) : (m.department || m.dept || ""));
+        var college = level === "Working professional" ? (m.organisation || "Working Professional") : (m.collegeName || m.college_name || m.college || "SIET");
+        var dept = level === "Working professional" ? (m.designation || "Industry") : (degree ? (degree + " - " + (m.department || m.dept || "")) : (m.department || m.dept || ""));
         var year = level === "Working professional" ? "Professional" : String(m.yearOfStudy || m.year_of_study || m.year || "1st Year");
 
         if (isLeader) {

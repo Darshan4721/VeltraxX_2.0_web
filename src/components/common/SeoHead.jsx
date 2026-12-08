@@ -29,34 +29,26 @@ export default function SeoHead({ route }) {
       document.title = seo.title;
     }
 
-    // 2. Helper to set or create meta tag (removing duplicate sibling matches)
+    // 2. Helper to set or create meta tag
     const setMeta = (selector, attr, attrVal, content) => {
       if (!content) return;
-      const matches = Array.from(document.head.querySelectorAll(selector));
-      let tag = matches[0] || null;
+      let tag = document.querySelector(selector);
       if (!tag) {
         tag = document.createElement('meta');
         tag.setAttribute(attr, attrVal);
         document.head.appendChild(tag);
       }
-      for (let i = 1; i < matches.length; i++) {
-        matches[i].remove();
-      }
       tag.setAttribute('content', content);
     };
 
-    // 3. Helper to set or create link tag (removing duplicate sibling matches)
+    // 3. Helper to set or create link tag
     const setLink = (rel, href) => {
       if (!href) return;
-      const matches = Array.from(document.head.querySelectorAll(`link[rel="${rel}"]`));
-      let tag = matches[0] || null;
+      let tag = document.querySelector(`link[rel="${rel}"]`);
       if (!tag) {
         tag = document.createElement('link');
         tag.setAttribute('rel', rel);
         document.head.appendChild(tag);
-      }
-      for (let i = 1; i < matches.length; i++) {
-        matches[i].remove();
       }
       tag.setAttribute('href', href);
     };
@@ -67,7 +59,10 @@ export default function SeoHead({ route }) {
     if (seo.robots) {
       setMeta('meta[name="robots"]', 'name', 'robots', seo.robots);
     } else {
-      document.head.querySelectorAll('meta[name="robots"]').forEach((node) => node.remove());
+      const existingRobots = document.querySelector('meta[name="robots"]');
+      if (existingRobots) {
+        existingRobots.remove();
+      }
     }
     setLink('canonical', seo.canonical);
 
@@ -104,6 +99,32 @@ export default function SeoHead({ route }) {
     }
   }, [seo, resolvedSiteName, resolvedOgImageAlt]);
 
-  // Single-owner DOM synchronization avoids React 19 head hoisting duplicating static index.html meta/title/canonical tags.
-  return null;
+  // React 19 native document metadata hoisting
+  return (
+    <>
+      <title>{seo.title}</title>
+      <meta name="description" content={seo.description} />
+      {seo.keywords && <meta name="keywords" content={seo.keywords} />}
+      {seo.robots && <meta name="robots" content={seo.robots} />}
+      <link rel="canonical" href={seo.canonical} />
+
+      {/* Open Graph */}
+      <meta property="og:type" content={seo.ogType || 'website'} />
+      <meta property="og:site_name" content={resolvedSiteName} />
+      <meta property="og:locale" content="en_IN" />
+      <meta property="og:url" content={seo.canonical} />
+      <meta property="og:title" content={seo.title} />
+      <meta property="og:description" content={seo.description} />
+      <meta property="og:image" content={seo.ogImage || DEFAULT_OG_IMAGE} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={resolvedOgImageAlt} />
+
+      {/* Twitter Cards */}
+      <meta name="twitter:card" content={seo.twitterCard || 'summary_large_image'} />
+      <meta name="twitter:title" content={seo.title} />
+      <meta name="twitter:description" content={seo.description} />
+      <meta name="twitter:image" content={seo.ogImage || DEFAULT_OG_IMAGE} />
+    </>
+  );
 }

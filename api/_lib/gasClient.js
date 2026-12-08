@@ -43,10 +43,9 @@ async function postEnvelopeOnce(url, envelope, fetchImpl = fetch) {
     let parsed = null;
     try { parsed = JSON.parse(text); } catch {}
 
-    if (!res.ok || !parsed || parsed.success !== true) {
-      const fallbackSnippet = text.trim().slice(0, 120);
-      const err = new Error(parsed?.error || `GAS HTTP ${res.status}${fallbackSnippet ? `: ${fallbackSnippet}` : ''}`);
-      err.status = !res.ok ? res.status : 502;
+    if (!res.ok || (parsed && parsed.success === false)) {
+      const err = new Error(parsed?.error || `GAS HTTP ${res.status}`);
+      err.status = res.status;
       throw err;
     }
     return parsed;
@@ -157,22 +156,7 @@ export async function drainDueSyncJobs({
   let synced = 0;
   let failed = 0;
   for (const job of jobs) {
-    if (!job?.team) {
-      if (job?.id) {
-        await queryRestFn(`sync_jobs?id=eq.${job.id}`, {
-          method: 'PATCH',
-          body: {
-            status: 'FAILED',
-            last_error: 'Sync job skipped: missing associated team payload.',
-            claimed_at: null,
-            next_retry_at: new Date(Date.now() + 60000).toISOString(),
-            updated_at: new Date().toISOString()
-          }
-        }, fetchImpl).catch(() => {});
-      }
-      failed++;
-      continue;
-    }
+    if (!job?.team) continue;
     let action = 'register';
     let payload = {};
     if (job.job_type === 'REGISTER_SYNC') {
@@ -183,15 +167,22 @@ export async function drainDueSyncJobs({
         trackId: job.team.track_id,
         problemCode: job.team.problem_code,
         academicTier: job.team.academic_tier,
-        feePerMember: job.team.fee_per_member ?? null,
-        totalFee: job.team.total_fee ?? null,
         isShortlisted: job.team.is_shortlisted,
         isPaidVerified: job.team.is_paid_verified,
         utrNumber: job.team.utr_number,
         round1Status: job.team.round1_status,
         members: job.members || []
       };
-    } else if (job.job_type === 'STATUS_SHEET_SYNC' || job.job_type === 'PPT_SHEET_SYNC') {
+    } else if (job.job_type === 'STATUS_SHEET_SYNC') {
+      action = 'team_status_sync';
+      payload = {
+        teamId: job.team.team_id,
+        isShortlisted: job.team.is_shortlisted,
+        isPaidVerified: job.team.is_paid_verified,
+        utrNumber: job.team.utr_number,
+        round1Status: job.team.round1_status
+      };
+    } else if (job.job_type === 'PPT_SHEET_SYNC') {
       action = 'team_status_sync';
       payload = {
         teamId: job.team.team_id,
@@ -201,19 +192,6 @@ export async function drainDueSyncJobs({
         round1Status: job.team.round1_status
       };
     } else {
-      if (job?.id) {
-        await queryRestFn(`sync_jobs?id=eq.${job.id}`, {
-          method: 'PATCH',
-          body: {
-            status: 'FAILED',
-            last_error: `Unsupported sync job type: ${String(job.job_type || 'unknown')}`,
-            claimed_at: null,
-            next_retry_at: new Date(Date.now() + 60000).toISOString(),
-            updated_at: new Date().toISOString()
-          }
-        }, fetchImpl).catch(() => {});
-      }
-      failed++;
       continue;
     }
 

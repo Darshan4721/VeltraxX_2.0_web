@@ -3,12 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import SeoHead from '../components/common/SeoHead';
 import { eventConfig } from '../config/eventConfig';
 import { reserveCheckoutSlot, getWindowStatus, computeAcademicTier } from '../lib/api';
-import {
-  resolveDepartmentDraftCompatibility,
-  resolveMemberAcademicProfile,
-  normalizeIndianPhone
-} from '../data/academics';
-import { CANONICAL_COLLEGES } from '../data/colleges';
+import { resolveDepartmentDraftCompatibility } from '../data/academics';
 import MemberCard from '../components/register/MemberCard';
 import PaymentCheckoutPanel, { PENDING_PAYMENT_STORAGE_KEY } from '../components/register/PaymentCheckoutPanel';
 import {
@@ -26,54 +21,6 @@ import {
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'veltraxx_reg_free_draft_v3';
-
-export function resolveTrackAndProblem(rawTrackId, rawProblemCode) {
-  const cleanTrackId = String(rawTrackId || '').trim();
-  const cleanProb = String(rawProblemCode || '').trim();
-  if (cleanTrackId) {
-    const track = eventConfig.tracks.find((t) => t.id === cleanTrackId);
-    if (!track) return { trackId: '', problemCode: '' };
-    const matchedProb = cleanProb ? track.problems?.find((p) => p.code === cleanProb) : null;
-    return { trackId: track.id, problemCode: matchedProb ? matchedProb.code : '' };
-  }
-  if (cleanProb) {
-    const ownerTrack = eventConfig.tracks.find((t) =>
-      t.problems?.some((p) => p.code === cleanProb)
-    );
-    if (ownerTrack) {
-      return { trackId: ownerTrack.id, problemCode: cleanProb };
-    }
-  }
-  return { trackId: '', problemCode: '' };
-}
-
-function getErrorFocusElementId(errorKey, member) {
-  if (errorKey === 'team_name') return 'team-name';
-  if (errorKey === 'track_id') return 'track-select';
-  if (errorKey === 'problem_code') return 'problem-code';
-  const match = /^m(\d+)_(.+)$/.exec(errorKey || '');
-  if (!match) return null;
-  const idx = Number(match[1]);
-  const field = match[2];
-  if (field === 'college') {
-    return member?.is_other_college ? `college-${idx}-custom-name` : `college-${idx}`;
-  }
-  if (field === 'college_city') return `college-${idx}-custom-city`;
-  if (field === 'college_state') return `college-${idx}-custom-state`;
-  const directMap = {
-    name: `m${idx}-name`,
-    email: `m${idx}-email`,
-    phone: `m${idx}-phone`,
-    organisation: `m${idx}-organisation`,
-    designation: `m${idx}-designation`,
-    degree: `m${idx}-degree`,
-    custom_degree: `m${idx}-custom-degree`,
-    department: `m${idx}-department`,
-    custom_department: `m${idx}-custom-department`,
-    year: `m${idx}-year`
-  };
-  return directMap[field] || null;
-}
 
 const INITIAL_MEMBER = {
   name: '',
@@ -109,13 +56,13 @@ export default function RegisterPage() {
   const [searchParams] = useSearchParams();
   const paramTrackId = searchParams.get('track');
   const paramProblemCode = searchParams.get('problem');
-  const initialPair = resolveTrackAndProblem(paramTrackId, paramProblemCode);
+  const initialTrack = eventConfig.tracks.find(t => t.id === paramTrackId);
 
   // Step 1 Form State
   const [teamName, setTeamName] = useState('');
   const teamSize = 3; // Strictly fixed at 3 members (1 Leader + 2 Members)
-  const [selectedTrackId, setSelectedTrackId] = useState(initialPair.trackId);
-  const [problemCode, setProblemCode] = useState(initialPair.problemCode);
+  const [selectedTrackId, setSelectedTrackId] = useState(initialTrack?.id || '');
+  const [problemCode, setProblemCode] = useState(paramProblemCode || '');
   const [members, setMembers] = useState([
     { ...INITIAL_MEMBER, is_leader: true, name: '' },
     { ...INITIAL_MEMBER, is_leader: false, name: '' },
@@ -126,23 +73,18 @@ export default function RegisterPage() {
     const activeMembers = members.slice(0, teamSize);
     const leader = activeMembers[0] || {};
     const resolvedMembers = activeMembers.map((m, idx) => {
-      const profile = resolveMemberAcademicProfile(m, leader, idx === 0);
+      const isL = idx === 0;
       return {
-        level: profile.level,
-        year_of_study: profile.yearOfStudy
+        ...m,
+        level: isL || !m.same_academics ? (m.level || 'UG') : (leader.level || 'UG'),
+        year_of_study: isL || !m.same_academics ? (m.year_of_study || '') : (leader.year_of_study || '')
       };
     });
     return computeAcademicTier(resolvedMembers);
   }, [members, teamSize]);
 
   const [copiedToken, setCopiedToken] = useState(null);
-  const [windowStatus, setWindowStatus] = useState({
-    registration_open: true,
-    payment_open: true,
-    max_teams_cap: eventConfig.registration?.maxTeams || 60,
-    fee_per_member: eventConfig.registration?.feePerMemberINR || 500,
-    payment_reservation_minutes: 5
-  });
+  const [windowStatus, setWindowStatus] = useState({ registration_open: true, max_teams_cap: 60, payment_reservation_minutes: 5 });
 
   // Step 2 Payment Popup State & Interrupted Session Restore
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -155,29 +97,11 @@ export default function RegisterPage() {
     }
   });
 
-  const refreshAuthoritativeWindow = useCallback(async () => {
-    try {
-      const ws = await getWindowStatus();
-      if (ws) setWindowStatus(ws);
-      return ws;
-    } catch {
-      return null;
-    }
-  }, []);
-
   useEffect(() => {
-    refreshAuthoritativeWindow();
-  }, [refreshAuthoritativeWindow]);
-
-  const feePerMember = Number(
-    windowStatus?.fee_per_member ??
-    windowStatus?.round2_fee_per_member ??
-    eventConfig.registration?.feePerMemberINR ??
-    500
-  );
-  const totalTeamFee = teamSize * feePerMember;
-  const maxTeamsCap = Number(windowStatus?.max_teams_cap || eventConfig.registration?.maxTeams || 60);
-  const formatINR = (amt) => `₹${Number(amt || 0).toLocaleString('en-IN')}`;
+    getWindowStatus().then(ws => {
+      if (ws) setWindowStatus(ws);
+    }).catch(() => {});
+  }, []);
 
   const currentTrack = eventConfig.tracks.find(t => t.id === selectedTrackId);
   const availableProblems = currentTrack?.problems || [];
@@ -185,62 +109,34 @@ export default function RegisterPage() {
   const isTrack05Selected = selectedTrackId === 'track_05' || String(problemCode).toUpperCase().startsWith('VTX-T5');
 
   const handleTrackChange = (newTrackId) => {
-    const nextPair = resolveTrackAndProblem(newTrackId, '');
-    setSelectedTrackId(nextPair.trackId);
-    setProblemCode(nextPair.problemCode);
+    setSelectedTrackId(newTrackId);
+    setProblemCode('');
   };
 
-  // Restore temporary form draft on mount (explicit valid URL track/problem links always take precedence)
+  // Restore temporary form draft on mount
   useEffect(() => {
-    const explicitUrlPair = resolveTrackAndProblem(paramTrackId, paramProblemCode);
     try {
       const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
         const draft = JSON.parse(saved);
         if (draft.teamName) setTeamName(draft.teamName);
         if (draft.members && Array.isArray(draft.members)) {
-          const normalized = draft.members.slice(0, 3).map((m, idx) => {
-            const merged = { ...INITIAL_MEMBER, ...(m || {}), is_leader: idx === 0 };
-            if (merged.phone) {
-              merged.phone = normalizeIndianPhone(merged.phone);
-            }
-            if (!merged.is_other_college && merged.college_name && (!merged.college_city || !merged.college_state)) {
-              const canon = CANONICAL_COLLEGES.find((c) => c.name === merged.college_name);
-              if (canon) {
-                merged.college_city = merged.college_city || canon.city;
-                merged.college_state = merged.college_state || canon.state;
-              }
-            }
-            const compat = resolveDepartmentDraftCompatibility(merged.degree, merged.department);
-            if (compat.department === 'Other' && compat.customDepartment && !merged.custom_department) {
-              merged.department = 'Other';
-              merged.custom_department = compat.customDepartment;
-            }
-            return merged;
-          });
+          const normalized = draft.members.slice(0, 3);
           while (normalized.length < 3) {
             normalized.push({ ...INITIAL_MEMBER, is_leader: false, name: '' });
           }
+          normalized[0].is_leader = true;
+          if (normalized[1]) normalized[1].is_leader = false;
+          if (normalized[2]) normalized[2].is_leader = false;
           setMembers(normalized);
         }
-        if (explicitUrlPair.trackId) {
-          setSelectedTrackId(explicitUrlPair.trackId);
-          setProblemCode(explicitUrlPair.problemCode);
-        } else {
-          const restoredPair = resolveTrackAndProblem(draft.selectedTrackId, draft.problemCode);
-          if (restoredPair.trackId) {
-            setSelectedTrackId(restoredPair.trackId);
-            setProblemCode(restoredPair.problemCode);
-          }
-        }
-      } else if (explicitUrlPair.trackId) {
-        setSelectedTrackId(explicitUrlPair.trackId);
-        setProblemCode(explicitUrlPair.problemCode);
+        if (draft.selectedTrackId) setSelectedTrackId(draft.selectedTrackId);
+        if (draft.problemCode) setProblemCode(draft.problemCode);
       }
     } catch (e) {
       console.warn('Could not load draft:', e);
     }
-  }, [paramTrackId, paramProblemCode]);
+  }, []);
 
   // Autosave temporary form draft while ACTIVE
   useEffect(() => {
@@ -265,15 +161,7 @@ export default function RegisterPage() {
   const handleMemberChange = useCallback((index, updatedOrFn) => {
     setMembers(prev => {
       const next = [...prev];
-      const updated = typeof updatedOrFn === 'function' ? updatedOrFn(prev[index]) : updatedOrFn;
-      next[index] = updated;
-      if (index === 0 && updated?.level === 'Working professional') {
-        for (let i = 1; i < next.length; i += 1) {
-          if (next[i]?.same_college || next[i]?.same_academics) {
-            next[i] = { ...next[i], same_college: false, same_academics: false };
-          }
-        }
-      }
+      next[index] = typeof updatedOrFn === 'function' ? updatedOrFn(prev[index]) : updatedOrFn;
       return next;
     });
   }, []);
@@ -293,15 +181,11 @@ export default function RegisterPage() {
     if (!teamName || teamName.trim().length < 3) {
       errs.team_name = 'Team Name must be at least 3 characters.';
     }
-    const validTrack = eventConfig.tracks.find((t) => t.id === selectedTrackId);
-    if (!validTrack) {
-      errs.track_id = 'Please select a valid domain track.';
+    if (!selectedTrackId) {
+      errs.track_id = 'Please select a domain track.';
     }
-    const validProblem = validTrack?.problems?.find((p) => p.code === problemCode);
-    if (!problemCode || !validProblem) {
-      errs.problem_code = validTrack
-        ? 'Please select a valid problem statement matching the selected track.'
-        : 'Please select a problem statement code.';
+    if (!problemCode) {
+      errs.problem_code = 'Please select a problem statement code.';
     }
 
     const emailMap = new Set();
@@ -311,9 +195,6 @@ export default function RegisterPage() {
     members.slice(0, teamSize).forEach((m, idx) => {
       const prefix = `m${idx}`;
       const isL = idx === 0;
-      const memberLabel = isL ? 'Team Leader' : `Member 0${idx + 1}`;
-      const profile = resolveMemberAcademicProfile(m, leader, isL);
-
       if (!m.name || m.name.trim().length < 2) {
         errs[`${prefix}_name`] = 'Full name as on college ID is required.';
       }
@@ -327,8 +208,8 @@ export default function RegisterPage() {
         emailMap.add(email);
       }
 
-      const phone = normalizeIndianPhone(m.phone);
-      if (!phone || phone.length !== 10) {
+      const phone = (m.phone || '').trim().replace(/[^0-9]/g, '');
+      if (!phone || phone.length < 10) {
         errs[`${prefix}_phone`] = '10-digit WhatsApp phone number is required.';
       } else if (phoneMap.has(phone)) {
         errs[`${prefix}_phone`] = 'Duplicate phone number within team.';
@@ -336,50 +217,62 @@ export default function RegisterPage() {
         phoneMap.add(phone);
       }
 
-      if (profile.isWorkingProf) {
-        if (!profile.organisation) {
-          errs[`${prefix}_organisation`] = 'Company / Organization is required.';
+      const isWorkingProf = m.level === 'Working professional';
+      if (!isWorkingProf) {
+        const college = isL || !m.same_college
+          ? (m.is_other_college ? m.custom_college_name : m.college_name)
+          : (leader.is_other_college ? leader.custom_college_name : leader.college_name);
+        if (!college || !college.trim()) {
+          errs[`${prefix}_college`] = isL
+            ? 'College / Institution is required for Team Leader.'
+            : `College / Institution is required for Member 0${idx + 1}.`;
         }
-        if (!profile.designation) {
-          errs[`${prefix}_designation`] = 'Designation / Role is required.';
+
+        const degSource = isL || !m.same_academics ? m : leader;
+        const deg = degSource.degree;
+        if (!deg || !deg.trim()) {
+          errs[`${prefix}_degree`] = isL
+            ? 'Degree is required for Team Leader.'
+            : `Degree is required for Member 0${idx + 1}.`;
+        } else if (deg === 'Other' && (!degSource.custom_degree || degSource.custom_degree.trim().length < 2)) {
+          errs[`${prefix}_custom_degree`] = isL
+            ? 'Please enter the exact degree name for Team Leader.'
+            : `Please enter the exact degree name for Member 0${idx + 1}.`;
+        }
+
+        const rawDept = degSource.department;
+        const compat = resolveDepartmentDraftCompatibility(deg, rawDept);
+        const effDept = compat.department || rawDept;
+        const effCustomDept = degSource.custom_department || compat.customDepartment;
+
+        if (!effDept || !effDept.trim()) {
+          errs[`${prefix}_department`] = isL
+            ? 'Department is required for Team Leader.'
+            : `Department is required for Member 0${idx + 1}.`;
+        } else if (effDept === 'Other' && (!effCustomDept || effCustomDept.trim().length < 2)) {
+          errs[`${prefix}_custom_department`] = isL
+            ? 'Please enter the exact department name for Team Leader.'
+            : `Please enter the exact department name for Member 0${idx + 1}.`;
+        }
+
+        const yr = degSource.year_of_study;
+        if (!yr || !yr.trim()) {
+          errs[`${prefix}_year`] = isL
+            ? 'Year of study is required for Team Leader.'
+            : `Year of study is required for Member 0${idx + 1}.`;
         }
       } else {
-        if (isL || !profile.effectiveSameCollege) {
-          if (!profile.collegeName || profile.collegeName.length < 2) {
-            errs[`${prefix}_college`] = `College / Institution is required for ${memberLabel}.`;
-          }
-          if (profile.isOtherCollege) {
-            if (!profile.collegeCity || profile.collegeCity.length < 2) {
-              errs[`${prefix}_college_city`] = `City / District is required for ${memberLabel}'s custom college.`;
-            }
-            if (!profile.collegeState || profile.collegeState.length < 2) {
-              errs[`${prefix}_college_state`] = `State is required for ${memberLabel}'s custom college.`;
-            }
-          }
+        if (!m.organisation || !m.organisation.trim()) {
+          errs[`${prefix}_organisation`] = 'Company / Organization is required.';
         }
-
-        if (isL || !profile.effectiveSameAcademics) {
-          if (!profile.degreeSelect) {
-            errs[`${prefix}_degree`] = `Degree is required for ${memberLabel}.`;
-          } else if (profile.degreeSelect === 'Other' && profile.customDegree.length < 2) {
-            errs[`${prefix}_custom_degree`] = `Please enter the exact degree name for ${memberLabel}.`;
-          }
-
-          if (!profile.departmentSelect) {
-            errs[`${prefix}_department`] = `Department is required for ${memberLabel}.`;
-          } else if (profile.departmentSelect === 'Other' && profile.customDepartment.length < 2) {
-            errs[`${prefix}_custom_department`] = `Please enter the exact department name for ${memberLabel}.`;
-          }
-
-          if (!profile.yearOfStudy) {
-            errs[`${prefix}_year`] = `Year of study is required for ${memberLabel}.`;
-          }
+        if (!m.designation || !m.designation.trim()) {
+          errs[`${prefix}_designation`] = 'Designation / Role is required.';
         }
       }
     });
 
     setErrors(errs);
-    return errs;
+    return Object.keys(errs).length === 0;
   };
 
   const buildNormalizedDraftPayload = () => {
@@ -390,29 +283,36 @@ export default function RegisterPage() {
       problem_code: problemCode,
       academic_tier: academicTier,
       team_size: teamSize,
-      fee_per_member: feePerMember,
-      total_fee: totalTeamFee,
       members: members.slice(0, teamSize).map((m, idx) => {
         const isL = idx === 0;
-        const profile = resolveMemberAcademicProfile(m, leader, isL);
+        const acadSrc = isL || !m.same_academics ? m : leader;
+        const rawDeg = acadSrc.degree || '';
+        const finalDegree = rawDeg === 'Other' ? (acadSrc.custom_degree || '').trim() : rawDeg;
+        const compat = resolveDepartmentDraftCompatibility(rawDeg, acadSrc.department);
+        const selDept = compat.department || acadSrc.department || '';
+        const finalDepartment = selDept === 'Other'
+          ? (acadSrc.custom_department || compat.customDepartment || '').trim()
+          : selDept;
+
+        const collegeName = isL || !m.same_college
+          ? (m.is_other_college ? (m.custom_college_name || '').trim() : (m.college_name || ''))
+          : (leader.is_other_college ? (leader.custom_college_name || '').trim() : (leader.college_name || ''));
 
         return {
           name: m.name.trim(),
           full_name: m.name.trim(),
           email: m.email.trim().toLowerCase(),
-          phone: normalizeIndianPhone(m.phone),
+          phone: m.phone.trim().replace(/[^0-9]/g, ''),
           is_leader: isL,
           role: isL ? 'leader' : `member_${idx + 1}`,
-          level: profile.level,
-          degree: profile.degree,
-          department: profile.department,
-          year_of_study: profile.yearOfStudy,
-          roll_no: profile.rollNo,
-          organisation: profile.organisation,
-          designation: profile.designation,
-          college_name: profile.collegeName,
-          college_city: profile.collegeCity,
-          college_state: profile.collegeState,
+          level: m.level || 'UG',
+          degree: finalDegree,
+          department: finalDepartment,
+          year_of_study: acadSrc.year_of_study || '',
+          roll_no: (m.roll_no || '').trim(),
+          organisation: (m.organisation || '').trim(),
+          designation: (m.designation || '').trim(),
+          college_name: collegeName,
           gender: m.gender || 'Not specified'
         };
       })
@@ -424,69 +324,25 @@ export default function RegisterPage() {
   const handleProceedToPayment = async (e) => {
     if (e?.preventDefault) e.preventDefault();
 
-    const validationErrors = validateForm();
-    const errorKeys = Object.keys(validationErrors);
-    if (errorKeys.length > 0) {
-      const firstKey = errorKeys[0];
-      const match = /^m(\d+)_/.exec(firstKey);
-      const targetId = getErrorFocusElementId(firstKey, match ? members[Number(match[1])] : null);
-      setTimeout(() => {
-        const el = targetId ? document.getElementById(targetId) : null;
-        if (el && typeof el.focus === 'function') {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          el.focus({ preventScroll: true });
-        } else {
-          errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          errorSummaryRef.current?.focus();
-        }
-      }, 40);
+    if (!validateForm()) {
+      errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
     setPageState('PROCESSING');
 
     try {
-      const latestWs = await refreshAuthoritativeWindow();
-      if (latestWs && (latestWs.registration_open === false || latestWs.payment_open === false || latestWs.is_full)) {
-        setPageState('ACTIVE');
-        const closedMsg = latestWs.is_full
-          ? `All ${latestWs.max_teams_cap || maxTeamsCap} team seats are currently claimed. New registrations are closed.`
-          : 'Registrations or online payments are currently closed by the organizing committee.';
-        setErrors({ form_submit: closedMsg });
-        setTimeout(() => {
-          errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          errorSummaryRef.current?.focus();
-        }, 30);
-        return;
-      }
-
-      const activeFee = Number(latestWs?.fee_per_member ?? latestWs?.round2_fee_per_member ?? feePerMember);
-      const draftPayload = {
-        ...buildNormalizedDraftPayload(),
-        fee_per_member: activeFee,
-        total_fee: activeFee * teamSize
-      };
-
-      const existingHoldExpired =
-        pendingCheckout?.reservation?.expires_at &&
-        new Date(pendingCheckout.reservation.expires_at).getTime() <= Date.now();
-      const reusableHold = existingHoldExpired ? null : pendingCheckout?.reservation;
-      const idempotencyKey =
-        reusableHold?.idempotency_key ||
-        `vtx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const draftPayload = buildNormalizedDraftPayload();
+      const idempotencyKey = pendingCheckout?.reservation?.idempotency_key || pendingCheckout?.idempotency_key || `vtx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
       const holdResult = await reserveCheckoutSlot({
         ...draftPayload,
-        reservation_token: reusableHold?.reservation_token || null,
+        reservation_token: pendingCheckout?.reservation?.reservation_token || null,
         idempotency_key: idempotencyKey
       });
 
       const checkoutSession = {
-        draft: {
-          ...draftPayload,
-          fee_per_member: holdResult.fee_per_member || activeFee,
-          total_fee: holdResult.total_fee || activeFee * teamSize
-        },
+        draft: draftPayload,
         reservation: {
           ...holdResult,
           idempotency_key: idempotencyKey
@@ -503,29 +359,19 @@ export default function RegisterPage() {
     } catch (err) {
       setPageState('ACTIVE');
       setErrors({ form_submit: err.message || 'Unable to verify seat availability before payment. Please review and retry.' });
-      setTimeout(() => {
-        errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        errorSummaryRef.current?.focus();
-      }, 30);
+      errorSummaryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
   // Step 3 Callback ("Complete Registration" succeeded on backend)
   const handleRegistrationComplete = (finalResult) => {
-    const acceptedSnapshot =
-      finalResult?.accepted_snapshot ||
-      pendingCheckout?.draft ||
-      buildNormalizedDraftPayload();
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
       sessionStorage.removeItem(PENDING_PAYMENT_STORAGE_KEY);
     } catch {}
     setPendingCheckout(null);
     setIsPaymentModalOpen(false);
-    setCompletedPayload({
-      ...finalResult,
-      accepted_snapshot: acceptedSnapshot
-    });
+    setCompletedPayload(finalResult);
     setPageState('SUCCESS');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -555,17 +401,10 @@ export default function RegisterPage() {
   }
 
   // =========================================================================
-  // STEP 4: SUCCESS SCREEN (RENDERED STRICTLY FROM ACCEPTED CHECKOUT SNAPSHOT)
+  // STEP 4: SUCCESS SCREEN (SHOWN ONLY AFTER MANDATORY PAYMENT SUBMISSION)
   // =========================================================================
   if (pageState === 'SUCCESS' && completedPayload) {
-    const snap = completedPayload.accepted_snapshot || {};
-    const resolvedMembers = snap.members || completedPayload.members || members;
-    const acceptedTeamName = completedPayload.team_name || snap.team_name || teamName;
-    const acceptedTrackId = completedPayload.track_id || snap.track_id || selectedTrackId;
-    const acceptedTrackName = eventConfig.tracks.find(t => t.id === acceptedTrackId)?.name || acceptedTrackId;
-    const acceptedProblemCode = completedPayload.problem_code || snap.problem_code || problemCode;
-    const acceptedFeePerMember = Number(completedPayload.fee_per_member ?? snap.fee_per_member ?? feePerMember);
-    const acceptedTotalFee = Number(completedPayload.total_fee ?? snap.total_fee ?? acceptedFeePerMember * 3);
+    const resolvedMembers = completedPayload.members || members;
     return (
       <div className="min-h-screen bg-[#FBFBFB] py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
         <div className="max-w-2xl w-full bg-white rounded-3xl border-3 border-[#111116] shadow-[8px_8px_0px_0px_#111116] p-6 sm:p-10">
@@ -607,9 +446,9 @@ export default function RegisterPage() {
             </div>
 
             <div className="text-xs text-[#111116]/85 space-y-1.5">
-              <div><strong>Team Name:</strong> {acceptedTeamName}</div>
-              <div><strong>Track &amp; Problem Statement:</strong> {acceptedTrackName} ({acceptedProblemCode})</div>
-              <div><strong>Team Size &amp; Fee Submitted:</strong> 3 Members · {formatINR(acceptedTotalFee)} ({formatINR(acceptedFeePerMember)} × 3)</div>
+              <div><strong>Team Name:</strong> {completedPayload.team_name || teamName}</div>
+              <div><strong>Track &amp; Problem Statement:</strong> {currentTrack?.name || completedPayload.track_id} ({completedPayload.problem_code || problemCode})</div>
+              <div><strong>Team Size &amp; Fee Submitted:</strong> 3 Members · ₹1,500 (₹500 × 3)</div>
               <div><strong>Transaction Reference (UTR):</strong> {completedPayload.utr_number || 'Logged'}</div>
               <div>
                 <strong>Verification Status:</strong>{' '}
@@ -702,15 +541,12 @@ export default function RegisterPage() {
                 INCOMPLETE REGISTRATION DRAFT · &ldquo;{pendingCheckout.draft.team_name}&rdquo;
               </div>
               <p className="text-xs font-bold text-[#111116]/80">
-                Your registration is not finished yet. Reopen the {formatINR(pendingCheckout.draft.total_fee || totalTeamFee)} payment popup to upload your UTR &amp; screenshot.
+                Your registration is not finished yet. Reopen the ₹1,500 payment popup to upload your UTR &amp; screenshot.
               </p>
             </div>
             <button
               type="button"
-              onClick={async () => {
-                await refreshAuthoritativeWindow();
-                setIsPaymentModalOpen(true);
-              }}
+              onClick={() => setIsPaymentModalOpen(true)}
               className="px-4 py-2.5 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] cursor-pointer shrink-0 flex items-center gap-1.5"
             >
               <CreditCard className="w-4 h-4" />
@@ -730,36 +566,13 @@ export default function RegisterPage() {
           </h1>
 
           <p className="text-base sm:text-lg text-[#111116]/80 mt-2 font-normal leading-relaxed">
-            Strictly 3 members per team (1 Leader + 2 Members) · {formatINR(feePerMember)} per member ({formatINR(totalTeamFee)} total) · Maximum {maxTeamsCap} teams. Complete team details below, then submit your UPI payment evidence to finalize registration.
+            Strictly 3 members per team (1 Leader + 2 Members) · ₹500 per member (₹1,500 total) · Maximum 60 teams. Complete team details below, then submit your UPI payment evidence to finalize registration.
           </p>
 
-          {/* Compact Event Value Summary Bar */}
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
-            <div className="bg-[#FFE500] text-[#111116] p-3.5 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#111116]">
-              <div className="text-[10px] font-black uppercase text-[#111116]/75">WINNING TEAM PRIZE</div>
-              <div className="text-sm font-black mt-0.5">₹5,000 Cash Award</div>
-            </div>
-            <div className="bg-white text-[#111116] p-3.5 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#00E5FF]">
-              <div className="text-[10px] font-black uppercase text-[#0055FF]">CAREER OPPORTUNITY</div>
-              <div className="text-sm font-black mt-0.5">VLSI Internship (Selection-Based)</div>
-            </div>
-            <div className="bg-white text-[#111116] p-3.5 rounded-2xl border-2 border-[#111116] shadow-[3px_3px_0px_#B6FF00]">
-              <div className="text-[10px] font-black uppercase text-emerald-700">INCLUDED FOR ALL</div>
-              <div className="text-sm font-black mt-0.5">Certificates + 3 Meals &amp; 2 Breaks</div>
-            </div>
-          </div>
-          <p className="font-mono text-[11px] text-[#111116]/70 mt-2.5">
-            Draft progress saves automatically on this device so you can review your 3-member roster before payment.
-          </p>
-
-          {windowStatus && (windowStatus.registration_open === false || windowStatus.payment_open === false || windowStatus.is_full) && (
+          {windowStatus && windowStatus.registration_open === false && (
             <div className="mt-6 p-4 bg-[#FF2E93]/10 border-3 border-[#FF2E93] rounded-2xl font-mono text-xs font-bold text-[#111116] flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-[#FF2E93] shrink-0" />
-              <span>
-                {windowStatus.is_full
-                  ? `All ${maxTeamsCap} team seats are currently claimed. New registrations are closed.`
-                  : 'Registrations or online payments are currently closed by the organizing committee.'}
-              </span>
+              <span>Registrations are currently closed or full.</span>
             </div>
           )}
         </div>
@@ -799,7 +612,7 @@ export default function RegisterPage() {
                 </h2>
               </div>
               <span className="bg-[#FFE500] text-[#111116] font-mono text-xs font-black px-2.5 py-0.5 rounded border border-[#111116]">
-                {formatINR(totalTeamFee)} / TEAM
+                ₹1,500 / TEAM
               </span>
             </div>
 
@@ -1049,12 +862,12 @@ export default function RegisterPage() {
                 </h2>
               </div>
               <span className="bg-[#111116] text-[#FFE500] font-mono text-xs font-black px-2.5 py-0.5 rounded">
-                {formatINR(feePerMember)} / MEMBER · {formatINR(totalTeamFee)} TOTAL
+                ₹500 / MEMBER · ₹1,500 TOTAL
               </span>
             </div>
 
             <p className="text-xs sm:text-sm text-[#111116]/85 leading-relaxed font-medium">
-              Your team registration is submitted ONLY after paying <strong>{formatINR(totalTeamFee)} ({formatINR(feePerMember)} × 3 members)</strong> and uploading your 12-digit UTR &amp; screenshot in the payment popup. Your form draft stays safely preserved until payment submission succeeds.
+              Your team registration is submitted ONLY after paying <strong>₹1,500 (₹500 × 3 members)</strong> and uploading your 12-digit UTR &amp; screenshot in the payment popup. Your form draft stays safely preserved until payment submission succeeds.
             </p>
 
             <button
@@ -1066,7 +879,7 @@ export default function RegisterPage() {
             </button>
 
             <div className="text-center font-mono text-[11px] text-[#111116]/65">
-              Opens sticky UPI QR payment popup · Checks {maxTeamsCap}-team capacity before payment
+              Opens sticky UPI QR payment popup · Checks 60-team capacity before payment
             </div>
           </div>
         </form>

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import SeoHead from '../components/common/SeoHead';
 import { eventConfig } from '../config/eventConfig';
 import { verifyRound2Gatekeeper, recoverTeamIdentity } from '../lib/api';
-import { normalizeIndianPhone } from '../data/academics';
 import PaymentCheckoutPanel from '../components/register/PaymentCheckoutPanel';
 import {
   Lock,
@@ -36,7 +35,7 @@ export default function Round2ConfirmPage() {
     setAuthError('');
 
     const cleanEmail = lookupEmail.trim().toLowerCase();
-    const cleanPhone = normalizeIndianPhone(lookupPhone);
+    const cleanPhone = lookupPhone.trim().replace(/[^0-9]/g, '');
     if (!cleanEmail || cleanPhone.length < 10) {
       setAuthError('Enter both a registered member email address and 10-digit mobile number.');
       return;
@@ -45,27 +44,20 @@ export default function Round2ConfirmPage() {
     setIsVerifying(true);
     try {
       const data = await recoverTeamIdentity({ email: cleanEmail, phone: cleanPhone });
-      if (data.is_legacy_eligible === false) {
-        setAuthError(
-          `Team ${data.team_id} was created through unified online registration and is not eligible for legacy recovery. Check your email or contact vlsireseachlab@siet.ac.in.`
-        );
-        return;
-      }
-      if (!data.payment_token && !data.is_paid_verified) {
+      if (!data.payment_token) {
         setAuthError('Payment access has not yet been authorized for this legacy team. Contact vlsireseachlab@siet.ac.in.');
         return;
       }
-      const feePerHead = Number(data.fee_per_member ?? 500);
       setVerifiedTeam({
         team_id: data.team_id,
         team_name: data.team_name,
         team_size: data.team_size || 3,
-        fee_per_member: feePerHead,
-        total_fee: Number(data.total_fee ?? ((data.team_size || 3) * feePerHead)),
-        payment_token: data.payment_token || '',
+        fee_per_member: data.fee_per_member || 500,
+        total_fee: data.total_fee || (data.team_size || 3) * 500,
+        payment_token: data.payment_token,
         payment_deadline: data.payment_deadline,
         is_paid_verified: !!data.is_paid_verified,
-        submitted_utr: data.submitted_utr ?? data.utr_number ?? null
+        submitted_utr: data.utr_number || null
       });
     } catch (err) {
       setAuthError(err?.message || 'No authorized team found matching both that email and phone number.');
@@ -207,18 +199,8 @@ export default function Round2ConfirmPage() {
                   <input
                     id="lookup-phone"
                     type="tel"
-                    inputMode="numeric"
-                    maxLength={20}
-                    value={normalizeIndianPhone(lookupPhone)}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      const digits = raw.replace(/\D/g, '');
-                      const clean =
-                        raw.includes('+') || (digits.length === 12 && digits.startsWith('91')) || (digits.length === 11 && digits.startsWith('0'))
-                          ? normalizeIndianPhone(raw)
-                          : digits.slice(0, 10);
-                      setLookupPhone(clean);
-                    }}
+                    value={lookupPhone}
+                    onChange={(e) => setLookupPhone(e.target.value.replace(/[^0-9]/g, '').slice(0, 10))}
                     placeholder="9842154321"
                     className="w-full h-12 bg-white border-2 border-[#111116] rounded-xl px-4 text-sm font-mono font-bold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
                   />
@@ -296,35 +278,11 @@ export default function Round2ConfirmPage() {
               </button>
             </div>
 
-            {verifiedTeam.is_paid_verified ? (
-              <div className="bg-white rounded-3xl p-8 border-3 border-[#111116] shadow-[8px_8px_0px_0px_#B6FF00] space-y-5">
-                <div className="w-14 h-14 rounded-2xl bg-[#B6FF00] border-2 border-[#111116] flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8 text-[#111116]" />
-                </div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#B6FF00] text-[#111116] border-2 border-[#111116] font-mono text-xs font-black uppercase">
-                  <span>PAYMENT ALREADY VERIFIED</span>
-                </div>
-                <h2 className="text-2xl font-black text-[#111116]">
-                  Seat Confirmed for {verifiedTeam.team_name}
-                </h2>
-                <p className="text-sm text-[#111116]/85 leading-relaxed font-medium">
-                  Your team payment has already been verified by the organizing committee. Duplicate QR payments and receipt re-uploads are disabled for verified teams.
-                </p>
-                <div className="font-mono text-xs space-y-1.5 bg-[#FBFBFB] p-4 rounded-xl border-2 border-[#111116]">
-                  <div><strong>Team ID:</strong> {verifiedTeam.team_id}</div>
-                  <div><strong>Team Name:</strong> {verifiedTeam.team_name}</div>
-                  <div><strong>Fee Recorded:</strong> ₹{Number(verifiedTeam.total_fee || 1500).toLocaleString()}</div>
-                  <div><strong>Verified UTR:</strong> {verifiedTeam.submitted_utr || 'Recorded'}</div>
-                  <div><strong>Coordinator Desk:</strong> {eventConfig.contacts?.confirmationSenderEmail}</div>
-                </div>
-              </div>
-            ) : (
-              <PaymentCheckoutPanel
-                teamData={verifiedTeam}
-                isModal={false}
-                onPaymentSubmitted={(res) => setPaymentSubmitted(res)}
-              />
-            )}
+            <PaymentCheckoutPanel
+              teamData={verifiedTeam}
+              isModal={false}
+              onPaymentSubmitted={(res) => setPaymentSubmitted(res)}
+            />
           </div>
         )}
       </div>

@@ -17,19 +17,8 @@ export function smoothScrollTo(elementId, e) {
     e.preventDefault();
   }
 
-  const cleanId = String(elementId || '').replace(/^#/, '');
-  const target = document.getElementById(cleanId);
-  if (!target) return false;
-
-  const focusTarget = () => {
-    const focusable = target.matches('h1, h2, h3, [tabindex]')
-      ? target
-      : (target.querySelector('h1, h2, h3, [tabindex]') || target);
-    if (!focusable.hasAttribute('tabindex')) {
-      focusable.setAttribute('tabindex', '-1');
-    }
-    focusable.focus({ preventScroll: true });
-  };
+  const target = document.getElementById(elementId.replace(/^#/, ''));
+  if (!target) return;
 
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const headerOffset = 85;
@@ -37,11 +26,10 @@ export function smoothScrollTo(elementId, e) {
 
   if (prefersReduced) {
     window.scrollTo({ top: targetY, behavior: 'instant' });
-    if (window.history.replaceState) {
-      window.history.replaceState(null, '', `#${cleanId}`);
+    if (window.history.pushState) {
+      window.history.replaceState(null, '', `#${elementId.replace(/^#/, '')}`);
     }
-    focusTarget();
-    return true;
+    return;
   }
 
   const distance = Math.abs(window.scrollY - targetY);
@@ -54,12 +42,10 @@ export function smoothScrollTo(elementId, e) {
     ease: "power2.inOut",
     onComplete: () => {
       if (window.history.replaceState) {
-        window.history.replaceState(null, '', `#${cleanId}`);
+        window.history.replaceState(null, '', `#${elementId.replace(/^#/, '')}`);
       }
-      focusTarget();
     }
   });
-  return true;
 }
 
 // Convenient alias for scrollToSection
@@ -83,64 +69,19 @@ export default function ScrollManager() {
         mainHeading.focus({ preventScroll: true });
       }
     }
-  }, [location.pathname, navigationType, location.hash]);
+  }, [location.pathname, navigationType]);
 
-  // Handle cross-page hash landing (including lazy Suspense route chunks)
+  // Handle cross-page hash landing (e.g. Navigating from /about or /register to /#timeline)
   useEffect(() => {
-    if (!location.hash) return undefined;
-    const hashId = location.hash.replace('#', '');
-    let cancelled = false;
-    let observer = null;
-    let retryTimer = null;
-    let maxTimer = null;
-
-    const tryScroll = () => {
-      if (cancelled) return false;
-      const el = document.getElementById(hashId);
-      if (!el) return false;
-      requestAnimationFrame(() => {
-        if (!cancelled) {
+    if (location.hash) {
+      const hashId = location.hash.replace('#', '');
+      const timer = setTimeout(() => {
+        requestAnimationFrame(() => {
           smoothScrollTo(hashId);
-        }
-      });
-      return true;
-    };
-
-    if (!tryScroll()) {
-      observer = new MutationObserver(() => {
-        if (tryScroll() && observer) {
-          observer.disconnect();
-          observer = null;
-          clearInterval(retryTimer);
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-
-      retryTimer = setInterval(() => {
-        if (tryScroll()) {
-          clearInterval(retryTimer);
-          if (observer) {
-            observer.disconnect();
-            observer = null;
-          }
-        }
-      }, 120);
-
-      maxTimer = setTimeout(() => {
-        clearInterval(retryTimer);
-        if (observer) {
-          observer.disconnect();
-          observer = null;
-        }
-      }, 4000);
+        });
+      }, 180);
+      return () => clearTimeout(timer);
     }
-
-    return () => {
-      cancelled = true;
-      if (observer) observer.disconnect();
-      clearInterval(retryTimer);
-      clearTimeout(maxTimer);
-    };
   }, [location.pathname, location.hash]);
 
   return null;

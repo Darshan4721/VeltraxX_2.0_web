@@ -43,44 +43,25 @@ export default function LiveArenaBanner() {
     return null;
   }
 
-  const clockState = String(eventState.clock_state || 'STOPPED').toUpperCase();
-  const isRunning = clockState === 'RUNNING';
-  const isPaused = clockState === 'PAUSED';
-  const isFinished = clockState === 'FINISHED';
-  const badgeText = isRunning
-    ? 'LIVE ARENA'
-    : isPaused
-      ? 'CLOCK PAUSED'
-      : isFinished
-        ? 'BUILD CONCLUDED'
-        : 'ARENA NOTICE';
-  const subtitleText = isRunning
-    ? '24-HOUR FINALE BUILD IN PROGRESS'
-    : isPaused
-      ? '24-HOUR BUILD CLOCK TEMPORARILY PAUSED'
-      : isFinished
-        ? '24-HOUR BUILD COMPLETED · JURY EVALUATION'
-        : '24-HOUR OFFLINE ARENA · STANDBY MODE';
-
   return (
     <div className="bg-[#111116] text-white border-b-3 border-[#FFE500] px-4 py-2.5 z-50 relative overflow-hidden">
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs">
         
         {/* Left Live Status */}
         <div className="flex items-center gap-2.5">
-          <span className={`flex items-center gap-1.5 font-black px-2.5 py-0.5 rounded uppercase tracking-wider ${isRunning ? 'bg-[#FF2E93] text-white animate-pulse' : isPaused ? 'bg-[#FFE500] text-[#111116]' : 'bg-white/15 text-white'}`}>
+          <span className="flex items-center gap-1.5 bg-[#FF2E93] text-white font-black px-2.5 py-0.5 rounded uppercase tracking-wider animate-pulse">
             <Radio className="w-3.5 h-3.5" />
-            <span>{badgeText}</span>
+            <span>LIVE ARENA</span>
           </span>
           <span className="font-bold text-[#FFE500] hidden md:inline">
-            {subtitleText}
+            24-HOUR FINALE BUILD IN PROGRESS
           </span>
         </div>
 
         {/* Center Live Announcement Ticker */}
         <div className="flex-1 max-w-xl text-center truncate text-white/90 font-medium px-2">
           <span className="text-[#00E5FF] font-black mr-2">ANNOUNCEMENT:</span>
-          <span>{eventState.live_announcement_text || (isRunning ? '24-Hour countdown active. Live jury audits in progress.' : 'Official updates from the SIET VLSI Organizing Desk.')}</span>
+          <span>{eventState.live_announcement_text || '24-Hour countdown active. Live jury audits in progress.'}</span>
         </div>
 
         {/* Right Action */}

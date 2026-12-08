@@ -353,7 +353,7 @@ export const eventConfig = {
       phase: "04",
       dates: "15 Dec to 16 Dec 2026",
       title: "24-Hour Offline Hackathon @ SIET Coimbatore",
-      desc: "Build your competition solution onsite during the 24-hour sprint at SIET Coimbatore with 3 meals and 2 refreshments provided. Compete for the ₹5,000 winning team cash prize, VLSI internship opportunities (subject to selection), and official certificates for all participants.",
+      desc: "Build your competition solution onsite during the 24-hour sprint at SIET Coimbatore with 3 meals and 2 refreshments provided. Compete for the Winner Cash Prize (to be revealed later), VLSI internship opportunity from a reputed company, and certificates for all participants.",
       status: "UPCOMING"
     }
   ],
@@ -364,25 +364,24 @@ export const eventConfig = {
     { time: "15 DEC · MEALS & BREAKS", title: "Food (3 Meals) & 2 Refreshments Included Across the 24-Hour Sprint", badge: "HOSPITALITY" },
     { time: "15-16 DEC · MENTORING", title: "Onsite Mentor Check-Ins & Prototype Progress Reviews", badge: "CHECKPOINT", slot: 2 },
     { time: "16 DEC · FINAL DEMO", title: "24-Hour Build Freeze, Final Jury Demonstration & Evaluation", badge: "FINAL DEFENSE", isPrimary: true, slot: 3 },
-    { time: "16 DEC · VALEDICTORY", title: "₹5,000 Winning Team Cash Prize, VLSI Internship Selection & Official Certificates", badge: "AWARDS", slot: 4 }
+    { time: "16 DEC · VALEDICTORY", title: "Winner Cash Prize (TBA), Reputed Company VLSI Internship & Certificates Announcements", badge: "AWARDS", slot: 4 }
   ],
 
   prizes: {
-    firstPrizeINR: 5000,
     highlight1: {
-      badge: "WINNING TEAM · ₹5,000 CASH",
-      title: "₹5,000 Cash Prize (Winning Team)",
-      desc: "A ₹5,000 cash award presented exclusively to the overall winning team of the 24-hour onsite competition across all tracks."
+      badge: "WINNERS ONLY · CASH PRIZE (TBA)",
+      title: "Winner Cash Prize (To Be Revealed Later)",
+      desc: "Cash prize rewards are awarded exclusively to the winning team(s) of VELTRAXX 2.0, with the exact prize amount to be revealed by the organizing committee."
     },
     highlight2: {
-      badge: "CAREER PATHWAY",
-      title: "VLSI Internship Opportunities",
-      desc: "Standout engineering performers earn consideration for a VLSI internship opportunity from a reputed company, subject to the applicable selection process."
+      badge: "REPUTED COMPANY · VLSI INTERNSHIP",
+      title: "VLSI Internship from a Reputed Company",
+      desc: "Standout engineering performers earn consideration for a VLSI internship opportunity from a reputed company, subject to approved institutional and industry arrangements."
     },
     highlight3: {
-      badge: "PARTICIPANT VALUE",
-      title: "Official Certificates & 24H Hospitality",
-      desc: "Every confirmed participant receives an official participation certificate alongside 3 meals and 2 refreshment breaks during the onsite hackathon."
+      badge: "CERTIFICATES TO ALL",
+      title: "Official Certificates for All Participants",
+      desc: "Every confirmed participating team receives official participation certificates, while winning and runner-up squads receive official merit recognition."
     }
   },
 

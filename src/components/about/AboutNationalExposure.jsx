@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { MapPin, Calendar, Award, ExternalLink, Users, Sparkles } from 'lucide-react';
-import { nationalExposureData, galleryItemsData } from '../../data/aboutData';
+import { nationalExposureData } from '../../data/aboutData';
 import Tilt3DCard from './Tilt3DCard';
 
 export default function AboutNationalExposure({ onOpenGallery }) {
@@ -53,11 +53,7 @@ export default function AboutNationalExposure({ onOpenGallery }) {
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          if (!onOpenGallery) return;
-                          const matchedIdx = galleryItemsData.findIndex((g) => g.src === item.image);
-                          onOpenGallery(matchedIdx >= 0 ? matchedIdx : 0);
-                        }}
+                        onClick={() => onOpenGallery && onOpenGallery(idx)}
                         className="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-lg bg-[#111116] text-[#FFE500] font-mono text-[11px] font-black uppercase flex items-center gap-1.5 shadow-[2px_2px_0px_#FFE500] border border-[#111116] hover:bg-white hover:text-[#111116] transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />

@@ -8,10 +8,7 @@ export const PRODUCTION_VERCEL_HOSTS = ['veltrax-x-2-0-web.vercel.app'];
 export const IS_PRODUCTION_SUPABASE = supabaseUrl.includes(PRODUCTION_SUPABASE_REF);
 
 export function isPreviewDeployment() {
-  const isMock = typeof import.meta !== 'undefined' && import.meta.env?.VITE_USE_MOCK === 'true';
-  if (isMock) return false;
   const vercelEnv = typeof __VERCEL_ENV__ !== 'undefined' ? String(__VERCEL_ENV__) : '';
-  if (vercelEnv === 'production') return false;
   if (vercelEnv === 'preview') return true;
   if (typeof window !== 'undefined' && window.location?.hostname) {
     const host = window.location.hostname.toLowerCase();
@@ -23,9 +20,6 @@ export function isPreviewDeployment() {
 }
 
 export function isPreviewWriteBlocked() {
-  const allowPreviewWrites =
-    typeof import.meta !== 'undefined' && import.meta.env?.VITE_ALLOW_PREVIEW_WRITES === 'true';
-  if (allowPreviewWrites) return false;
   return isPreviewDeployment() && IS_PRODUCTION_SUPABASE;
 }
 

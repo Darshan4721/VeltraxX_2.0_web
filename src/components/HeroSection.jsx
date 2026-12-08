@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Atropos from 'atropos/react';
 import { eventConfig } from '../config/eventConfig';
-import { getPublicWindowSnapshot } from '../lib/publicApi';
 import { 
   ArrowRight, 
   Calendar, 
@@ -19,7 +18,7 @@ import {
   FileText
 } from 'lucide-react';
 
-function HeroCountdown({ targetDateStr, maxCap = 60, spotsRemaining = null, isFull = false, isClosed = false }) {
+function HeroCountdown({ targetDateStr }) {
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -46,30 +45,18 @@ function HeroCountdown({ targetDateStr, maxCap = 60, spotsRemaining = null, isFu
     return () => clearInterval(interval);
   }, [targetDateStr]);
 
-  const headerLabel = isFull
-    ? `CAPACITY FULL (${maxCap}/${maxCap} TEAMS CLAIMED)`
-    : isClosed
-      ? 'REGISTRATION WINDOW CLOSED'
-      : 'CLOSES 12 DEC (11:59 PM IST) · DIRECT 24H ONSITE';
-
-  const statusBadge = isFull
-    ? 'FULL'
-    : isClosed
-      ? 'CLOSED'
-      : `MAX ${maxCap} TEAMS`;
-
   return (
     <div className="w-full max-w-xl bg-[#0D0D11] text-white rounded-2xl p-3.5 sm:p-4 border-2 border-[#111116] shadow-[4px_4px_0px_0px_#FFE500] relative overflow-hidden mb-3">
       {/* Radiant Neon Ambient Halo */}
       <div className="absolute top-0 right-0 w-36 h-36 bg-[#FF2E93]/20 rounded-full blur-2xl pointer-events-none" />
 
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-white/10 relative z-10">
+      <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-white/10 relative z-10">
         <span className="font-mono text-xs text-white/90 font-bold flex items-center gap-2">
           <Clock className="w-4 h-4 text-[#FFE500]" />
-          <span>{headerLabel}</span>
+          <span>REGISTRATION CLOSES (12 DEC 2026, 11:59 PM IST)</span>
         </span>
-        <span className={`font-mono text-[10px] font-black px-2 py-0.5 rounded shrink-0 ${isFull || isClosed ? 'bg-[#FF2E93] text-white' : 'bg-[#FFE500] text-[#111116]'}`}>
-          {statusBadge}
+        <span className="font-mono text-[10px] font-black bg-[#FFE500] text-[#111116] px-2 py-0.5 rounded">
+          MAX 60 TEAMS
         </span>
       </div>
 
@@ -109,30 +96,7 @@ function HeroCountdown({ targetDateStr, maxCap = 60, spotsRemaining = null, isFu
 
 export default function HeroSection() {
   const { event, registration, stages } = eventConfig;
-  const defaultClose = event?.dates?.registrationClose || event?.dates?.round1RegistrationClose || '2026-12-12T23:59:59+05:30';
-  const [liveWindow, setLiveWindow] = useState(null);
-
-  useEffect(() => {
-    let mounted = true;
-    getPublicWindowSnapshot()
-      .then((snap) => { if (mounted && snap) setLiveWindow(snap); })
-      .catch(() => {});
-    return () => { mounted = false; };
-  }, []);
-
-  const targetDateStr = liveWindow?.registration_deadline || defaultClose;
-  const maxCap = Number(liveWindow?.max_teams_cap || registration?.maxTeamsCap || 60);
-  const spotsRemaining = liveWindow?.spots_remaining !== undefined ? Number(liveWindow.spots_remaining) : null;
-  const feePerMember = Number(liveWindow?.round2_fee_per_member ?? registration?.feePerMemberINR ?? 500);
-  const feePerTeam = feePerMember * Number(registration?.teamSize || 3);
-  const isCapacityFull = Boolean(liveWindow?.is_capacity_full);
-  const isRegClosed = liveWindow ? (!liveWindow.round1_open && liveWindow.registration_override !== 'force_open') : false;
-
-  const ctaLabel = isCapacityFull
-    ? 'CAPACITY FULL / VIEW STATUS →'
-    : isRegClosed
-      ? 'REGISTRATION CLOSED / STATUS →'
-      : `REGISTER TEAM (₹${feePerTeam.toLocaleString('en-IN')}) →`;
+  const targetDateStr = event?.dates?.registrationClose || event?.dates?.round1RegistrationClose || '2026-12-12T23:59:59+05:30';
 
   return (
     <section id="overview" className="relative min-h-[90vh] pt-4 sm:pt-6 md:pt-8 lg:pt-6 pb-6 md:pb-10 overflow-hidden bg-[#FBFBFB] bg-tech-grid border-b-2 border-[#111116]">
@@ -188,29 +152,29 @@ export default function HeroSection() {
 
             {/* Thesis Statement Subtext */}
             <p className="text-base sm:text-lg md:text-xl text-[#111116]/85 font-medium leading-relaxed max-w-2xl mb-4 sm:mb-5">
-              24-hour national VLSI arena at SIET Coimbatore (Dec 15-16). Compete directly onsite for the <strong className="text-[#111116] underline decoration-[#FFE500] decoration-4">₹5,000 Winning Team Cash Prize</strong>.
+              Direct single-round <strong className="text-[#111116] underline decoration-[#B6FF00] decoration-4">24-hour onsite hackathon</strong> at SIET Coimbatore on Dec 15-16, 2026. Pick 1 of 20 predefined challenges or 5 open innovation themes, complete ₹1,500 verification, and build live.
             </p>
 
             {/* 4 Bold High-Impact Vitals Bar (Restored Vivid Palette) */}
             <div className="flex flex-wrap items-center gap-2.5 mb-4 sm:mb-5">
-              <div className="bg-[#FFE500] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm border-2 border-[#111116]">
-                <Trophy className="w-4 h-4 text-[#111116]" />
-                <span>₹5,000 WINNING TEAM PRIZE</span>
-              </div>
-
               <div className="bg-[#0D0D11] text-[#FFE500] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm border border-[#FFE500]/30">
                 <Flame className="w-4 h-4 text-[#FF2E93] fill-current" />
-                <span>NO PRELIMS · DIRECT 24H ONSITE</span>
+                <span>₹500 / MEMBER · ₹1,500 / TEAM</span>
               </div>
 
-              <div className="bg-[#FF2E93] text-white px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
-                <Users className="w-4 h-4 text-white" />
-                <span>MAX {maxCap} TEAMS · ₹{feePerMember.toLocaleString('en-IN')}/MEMBER</span>
+              <div className="bg-[#FF2E93] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
+                <Users className="w-4 h-4 text-[#111116]" />
+                <span>3 MEMBERS · MAX 60 TEAMS</span>
+              </div>
+
+              <div className="bg-[#00E5FF] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm">
+                <Layers className="w-4 h-4" />
+                <span>5 TRACKS (ASIC · FPGA · AI · IOT · OPEN)</span>
               </div>
 
               <div className="bg-[#B6FF00] text-[#111116] px-3.5 py-2 rounded-lg font-mono text-xs font-black flex items-center gap-2 shadow-sm hidden sm:flex">
-                <Layers className="w-4 h-4" />
-                <span>25 CHALLENGES · VLSI INTERNSHIP*</span>
+                <Trophy className="w-4 h-4" />
+                <span>EVENT: 15-16 DEC 2026</span>
               </div>
             </div>
 
@@ -218,31 +182,25 @@ export default function HeroSection() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto mb-4 sm:mb-5">
               <Link
                 to="/register"
-                className={`tactile-press sm:whitespace-nowrap ${isCapacityFull || isRegClosed ? 'bg-white text-[#111116]' : 'bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116]'} font-black text-base px-7 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-3 group h-12 sm:h-13`}
+                className="bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-black text-base px-7 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-3 group h-12 sm:h-13"
               >
-                <span>{ctaLabel}</span>
+                <span>REGISTER TEAM (₹1,500) →</span>
                 <ArrowRight className="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1.5" />
               </Link>
 
               <a
-                href="#prizes"
-                className="tactile-press sm:whitespace-nowrap bg-white hover:bg-[#111116] text-[#111116] hover:text-white font-black text-base px-5 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-2 h-12 sm:h-13"
+                href="#downloads"
+                className="bg-white hover:bg-[#111116] text-[#111116] hover:text-white font-black text-base px-5 py-3 rounded-xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#111116] hover:shadow-[2px_2px_0px_0px_#111116] hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-2 h-12 sm:h-13"
               >
-                <Trophy className="w-4 h-4" />
-                <span>₹5,000 Prize &amp; Perks ↓</span>
+                <Download className="w-4 h-4" />
+                <span>Download Problem Book &amp; Rules ↓</span>
               </a>
             </div>
 
             {/* =========================================================================
                 HIGH-VOLTAGE REALTIME COUNTDOWN STRIP (Isolated Leaf Component)
                ========================================================================= */}
-            <HeroCountdown
-              targetDateStr={targetDateStr}
-              maxCap={maxCap}
-              spotsRemaining={spotsRemaining}
-              isFull={isCapacityFull}
-              isClosed={isRegClosed}
-            />
+            <HeroCountdown targetDateStr={targetDateStr} />
 
             {/* Single Unified Paid Registration Micro-Note */}
             <div className="font-mono text-xs text-[#111116]/80 flex flex-wrap items-center gap-1.5 sm:gap-2 mb-2">
@@ -417,11 +375,11 @@ export default function HeroSection() {
             {/* Vital 4: Championship */}
             <div className="vital-tilt-box vital-tilt-4 bg-white p-5 rounded-2xl border-2 border-[#111116] shadow-[4px_4px_0px_0px_#B6FF00] cursor-pointer select-none">
               <div className="flex items-center justify-between mb-3">
-                <span className="font-mono text-xs text-[#111116] font-black uppercase tracking-wider">04 // WINNING TEAM AWARD</span>
+                <span className="font-mono text-xs text-[#111116] font-black uppercase tracking-wider">04 // REWARDS</span>
                 <span className="w-2.5 h-2.5 rounded-full bg-[#B6FF00]" />
               </div>
-              <div className="font-black text-lg text-[#111116]">₹5,000 Cash + VLSI Internship</div>
-              <div className="font-mono text-xs text-emerald-700 mt-1 font-bold">Winning Team Award · Selection Internship*</div>
+              <div className="font-black text-lg text-[#111116]">Winner Cash + Internship + Certificates</div>
+              <div className="font-mono text-xs text-emerald-600 mt-1 font-bold">Reputed Company VLSI Internship · Certificates to All</div>
             </div>
 
           </div>

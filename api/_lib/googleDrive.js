@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 let cachedToken = null; // { accessToken, expiresAtMs }
 let inflightRefresh = null;
 const folderCache = new Map(); // folderKey -> folderId
-const inflightFolders = new Map(); // folderKey -> Promise<string>
 
 let activeUploads = 0;
 const MAX_CONCURRENT_DRIVE_UPLOADS = 12;
@@ -192,7 +191,6 @@ export async function getGoogleAccessToken(fetchImpl = fetch) {
 export function resetDriveTokenCacheForTests() {
   cachedToken = null;
   folderCache.clear();
-  inflightFolders.clear();
 }
 
 export async function ensureChildFolder(accessToken, parentId, folderName, fetchImpl = fetch) {
@@ -201,64 +199,52 @@ export async function ensureChildFolder(accessToken, parentId, folderName, fetch
   if (folderCache.has(cacheKey)) {
     return folderCache.get(cacheKey);
   }
-  if (inflightFolders.has(cacheKey)) {
-    return inflightFolders.get(cacheKey);
+
+  const safeQueryName = cleanName.replace(/'/g, "\\'");
+  const q = encodeURIComponent(`name = '${safeQueryName}' and '${parentId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+  const searchRes = await fetchWithTimeout(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    10000,
+    fetchImpl
+  );
+
+  if (searchRes.ok) {
+    const searchData = await searchRes.json();
+    if (searchData.files && searchData.files.length > 0) {
+      folderCache.set(cacheKey, searchData.files[0].id);
+      return searchData.files[0].id;
+    }
   }
 
-  const work = (async () => {
-    const safeQueryName = cleanName.replace(/'/g, "\\'");
-    const q = encodeURIComponent(`name = '${safeQueryName}' and '${parentId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-    const searchRes = await fetchWithTimeout(
-      `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
-      10000,
-      fetchImpl
-    );
-
-    if (searchRes.ok) {
-      const searchData = await searchRes.json();
-      if (searchData.files && searchData.files.length > 0) {
-        folderCache.set(cacheKey, searchData.files[0].id);
-        return searchData.files[0].id;
-      }
-    }
-
-    const createRes = await fetchWithTimeout(
-      'https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: cleanName,
-          mimeType: 'application/vnd.google-apps.folder',
-          parents: [parentId]
-        })
+  const createRes = await fetchWithTimeout(
+    'https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
       },
-      10000,
-      fetchImpl
-    );
+      body: JSON.stringify({
+        name: cleanName,
+        mimeType: 'application/vnd.google-apps.folder',
+        parents: [parentId]
+      })
+    },
+    10000,
+    fetchImpl
+  );
 
-    if (!createRes.ok) {
-      const errText = await createRes.text().catch(() => '');
-      const err = new Error(`Failed creating Drive folder (${createRes.status}): ${errText}`);
-      err.status = createRes.status;
-      throw err;
-    }
-
-    const created = await createRes.json();
-    folderCache.set(cacheKey, created.id);
-    return created.id;
-  })();
-
-  inflightFolders.set(cacheKey, work);
-  try {
-    return await work;
-  } finally {
-    inflightFolders.delete(cacheKey);
+  if (!createRes.ok) {
+    const errText = await createRes.text().catch(() => '');
+    const err = new Error(`Failed creating Drive folder (${createRes.status}): ${errText}`);
+    err.status = createRes.status;
+    throw err;
   }
+
+  const created = await createRes.json();
+  folderCache.set(cacheKey, created.id);
+  return created.id;
 }
 
 export async function ensureNestedFolderPath(accessToken, rootParentId, segments = [], fetchImpl = fetch) {
@@ -631,14 +617,12 @@ async function deleteDriveItemById(accessToken, itemId, protectedIds, fetchImpl 
 export async function deleteDriveArtifactsForTeam({
   teamId,
   problemCode = '',
-  utrNumber = '',
   fileIds = [],
   folderIds = []
 }, fetchImpl = fetch) {
   const cleanTeamId = String(teamId || '').trim().toUpperCase();
   const cleanProblemCode = String(problemCode || '').trim().toUpperCase();
-  const cleanUtr = String(utrNumber || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
-  if (!cleanTeamId) return { deletedCount: 0, deletedIds: [], failedIds: [], partialFailure: false };
+  if (!cleanTeamId) return { deletedCount: 0, deletedIds: [] };
 
   const cfg = getGoogleDriveConfig();
   const explicitIds = [...new Set([...fileIds, ...folderIds].map((x) => String(x || '').trim()).filter(Boolean))];
@@ -649,7 +633,7 @@ export async function deleteDriveArtifactsForTeam({
       err.code = 'DRIVE_NOT_CONFIGURED';
       throw err;
     }
-    return { deletedCount: 0, deletedIds: [], failedIds: [], partialFailure: false, skippedNoCredentials: true };
+    return { deletedCount: 0, deletedIds: [], skippedNoCredentials: true };
   }
 
   const protectedIds = new Set([cfg.rootFolderId, cfg.receiptsFolderId].filter(Boolean));
@@ -669,29 +653,13 @@ export async function deleteDriveArtifactsForTeam({
     }
   }
 
-  const receiptRoots = [];
-  if (cfg.receiptsFolderId) receiptRoots.push(cfg.receiptsFolderId);
-  if (cfg.rootFolderId) {
-    const privateRootId = await findChildFolder(accessToken, cfg.rootFolderId, JUDGING_DRIVE_FOLDERS.PRIVATE_FINANCE_ROOT, fetchImpl);
-    if (privateRootId) {
-      protectedIds.add(privateRootId);
-      receiptRoots.push(privateRootId);
-    }
-  }
-
-  for (const rRoot of [...new Set(receiptRoots)]) {
-    const receiptsSubId = await findChildFolder(accessToken, rRoot, JUDGING_DRIVE_FOLDERS.ROUND2_RECEIPTS, fetchImpl);
+  if (cfg.receiptsFolderId) {
+    const receiptsSubId = await findChildFolder(accessToken, cfg.receiptsFolderId, JUDGING_DRIVE_FOLDERS.ROUND2_RECEIPTS, fetchImpl);
     if (receiptsSubId) {
       protectedIds.add(receiptsSubId);
       const teamReceiptFolderId = await findChildFolder(accessToken, receiptsSubId, cleanTeamId, fetchImpl);
       if (teamReceiptFolderId && !protectedIds.has(teamReceiptFolderId)) {
         targets.add(teamReceiptFolderId);
-      }
-      if (cleanUtr) {
-        const utrFolderId = await findChildFolder(accessToken, receiptsSubId, `UTR_${cleanUtr}`, fetchImpl);
-        if (utrFolderId && !protectedIds.has(utrFolderId)) {
-          targets.add(utrFolderId);
-        }
       }
       const prefixMatches = await findTeamPrefixFiles(accessToken, receiptsSubId, cleanTeamId, fetchImpl);
       for (const id of prefixMatches) targets.add(id);
@@ -699,30 +667,12 @@ export async function deleteDriveArtifactsForTeam({
   }
 
   const deletedIds = [];
-  const failedIds = [];
   for (const id of targets) {
-    try {
-      const outcome = await deleteDriveItemById(accessToken, id, protectedIds, fetchImpl);
-      if (outcome.deleted) {
-        deletedIds.push(id);
-      }
-    } catch (err) {
-      failedIds.push({
-        id,
-        status: err?.status || 500,
-        error: err?.message || 'Drive delete failed'
-      });
+    const outcome = await deleteDriveItemById(accessToken, id, protectedIds, fetchImpl);
+    if (outcome.deleted) {
+      deletedIds.push(id);
     }
   }
 
-  // Clear folderCache so deleted folder IDs cannot linger in warm serverless instances.
-  folderCache.clear();
-  inflightFolders.clear();
-
-  return {
-    deletedCount: deletedIds.length,
-    deletedIds,
-    failedIds,
-    partialFailure: failedIds.length > 0
-  };
+  return { deletedCount: deletedIds.length, deletedIds };
 }

@@ -10,8 +10,7 @@ export default function CollegeSearchSelect({
   isOtherSelected,
   onToggleOther,
   id = "college-select",
-  hasError = false,
-  errors = {}
+  hasError = false
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -19,18 +18,6 @@ export default function CollegeSearchSelect({
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
   const searchInputRef = useRef(null);
-  const customNameRef = useRef(null);
-
-  const openCustomMode = (typedTerm = '') => {
-    const clean = String(typedTerm || '').trim();
-    onToggleOther(true, clean);
-    setIsOpen(false);
-    setActiveIndex(-1);
-    setSearchTerm('');
-    setTimeout(() => {
-      customNameRef.current?.focus();
-    }, 30);
-  };
 
   // Close dropdown on click/tap outside or Escape
   useEffect(() => {
@@ -66,19 +53,11 @@ export default function CollegeSearchSelect({
 
   return (
     <div ref={wrapperRef} className="relative w-full">
-      <label htmlFor={isOtherSelected ? `${id}-custom-name` : id} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5 flex items-center justify-between">
+      <label htmlFor={id} className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5 flex items-center justify-between">
         <span>College / Institution *</span>
         <button
           type="button"
-          onClick={() => {
-            if (isOtherSelected) {
-              setSearchTerm('');
-              setActiveIndex(-1);
-              onToggleOther(false);
-            } else {
-              openCustomMode('');
-            }
-          }}
+          onClick={() => onToggleOther(!isOtherSelected)}
           className="text-[11px] text-[#0055FF] hover:underline font-bold cursor-pointer"
         >
           {isOtherSelected ? "Select from list" : "+ Other (Custom College)"}
@@ -86,70 +65,43 @@ export default function CollegeSearchSelect({
       </label>
 
       {isOtherSelected ? (
-        <div className={`space-y-3 bg-[#F4F4F6] p-3.5 rounded-xl border-2 ${
-          hasError || errors.name || errors.city || errors.state ? 'border-[#FF2E93]' : 'border-[#111116]'
-        }`}>
+        <div className="space-y-3 bg-[#F4F4F6] p-3.5 rounded-xl border-2 border-[#111116]">
           <div>
             <span className="block font-mono text-[10px] font-bold text-[#6B6B78] uppercase mb-1">
               Custom Institution Name *
             </span>
             <input
-              ref={customNameRef}
-              id={`${id}-custom-name`}
               type="text"
               placeholder="e.g. Government Engineering College, Thrissur"
               value={customCollege.name || ''}
               onChange={(e) => onCustomCollegeChange({ ...customCollege, name: e.target.value })}
-              className={`w-full h-12 bg-white border-2 ${
-                errors.name ? 'border-[#FF2E93]' : 'border-[#111116]'
-              } rounded-lg px-3 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
+              className="w-full h-12 bg-white border-2 border-[#111116] rounded-lg px-3 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
             />
-            {errors.name && (
-              <span className="text-[11px] font-bold text-[#FF2E93] mt-1 block">
-                {errors.name}
-              </span>
-            )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <div>
               <span className="block font-mono text-[10px] font-bold text-[#6B6B78] uppercase mb-1">
                 City / District *
               </span>
               <input
-                id={`${id}-custom-city`}
                 type="text"
                 placeholder="e.g. Thrissur"
                 value={customCollege.city || ''}
                 onChange={(e) => onCustomCollegeChange({ ...customCollege, city: e.target.value })}
-                className={`w-full h-12 bg-white border-2 ${
-                  errors.city ? 'border-[#FF2E93]' : 'border-[#111116]'
-                } rounded-lg px-3 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
+                className="w-full h-12 bg-white border-2 border-[#111116] rounded-lg px-3 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
               />
-              {errors.city && (
-                <span className="text-[11px] font-bold text-[#FF2E93] mt-1 block">
-                  {errors.city}
-                </span>
-              )}
             </div>
             <div>
               <span className="block font-mono text-[10px] font-bold text-[#6B6B78] uppercase mb-1">
                 State *
               </span>
               <input
-                id={`${id}-custom-state`}
                 type="text"
                 placeholder="e.g. Kerala"
                 value={customCollege.state || ''}
                 onChange={(e) => onCustomCollegeChange({ ...customCollege, state: e.target.value })}
-                className={`w-full h-12 bg-white border-2 ${
-                  errors.state ? 'border-[#FF2E93]' : 'border-[#111116]'
-                } rounded-lg px-3 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
+                className="w-full h-12 bg-white border-2 border-[#111116] rounded-lg px-3 text-base font-semibold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
               />
-              {errors.state && (
-                <span className="text-[11px] font-bold text-[#FF2E93] mt-1 block">
-                  {errors.state}
-                </span>
-              )}
             </div>
           </div>
         </div>
@@ -196,8 +148,8 @@ export default function CollegeSearchSelect({
               hasError ? 'border-[#FF2E93]' : 'border-[#111116]'
             } rounded-xl px-3.5 flex items-center justify-between cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-[#FFE500]`}
           >
-            <span className={`text-sm font-semibold truncate ${selectedCollegeObj ? 'text-[#111116]' : 'text-[#6B6B78]'}`}>
-              {selectedCollegeObj ? selectedCollegeObj.name : "Search or select your college..."}
+            <span className={`text-sm font-semibold truncate ${value ? 'text-[#111116]' : 'text-[#6B6B78]'}`}>
+              {value || "Search or select your college..."}
             </span>
             <ChevronDown className={`w-4 h-4 text-[#111116] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </div>
@@ -216,13 +168,8 @@ export default function CollegeSearchSelect({
                     type="text"
                     value={searchTerm}
                     onChange={(e) => {
-                      const nextSearch = e.target.value;
-                      setSearchTerm(nextSearch);
-                      const matches = CANONICAL_COLLEGES.filter(c =>
-                        c.name.toLowerCase().includes(nextSearch.toLowerCase()) ||
-                        c.city.toLowerCase().includes(nextSearch.toLowerCase())
-                      );
-                      setActiveIndex(matches.length === 0 ? 0 : -1);
+                      setSearchTerm(e.target.value);
+                      setActiveIndex(-1);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'ArrowDown') {
@@ -238,16 +185,16 @@ export default function CollegeSearchSelect({
                           onChange(selected.name, selected.city, selected.state);
                           setIsOpen(false);
                           setActiveIndex(-1);
-                          setSearchTerm('');
                           triggerRef.current?.focus();
-                        } else if (activeIndex === filtered.length || filtered.length === 0) {
-                          openCustomMode(searchTerm);
+                        } else if (activeIndex === filtered.length) {
+                          onToggleOther(true, searchTerm.trim());
+                          setIsOpen(false);
+                          setActiveIndex(-1);
                         } else if (filtered.length > 0) {
                           const selected = filtered[0];
                           onChange(selected.name, selected.city, selected.state);
                           setIsOpen(false);
                           setActiveIndex(-1);
-                          setSearchTerm('');
                           triggerRef.current?.focus();
                         }
                       } else if (e.key === 'Escape') {
@@ -306,8 +253,11 @@ export default function CollegeSearchSelect({
                 {/* Option to switch to custom other */}
                 <div
                   role="option"
-                  aria-selected={activeIndex === filtered.length}
-                  onClick={() => openCustomMode(searchTerm)}
+                  onClick={() => {
+                    onToggleOther(true, searchTerm.trim());
+                    setIsOpen(false);
+                    setActiveIndex(-1);
+                  }}
                   className={`p-2.5 rounded-lg text-xs font-black text-[#0055FF] cursor-pointer flex items-center gap-1.5 border-t border-[#111116]/10 ${
                     activeIndex === filtered.length ? 'bg-[#0055FF]/10' : 'hover:bg-[#0055FF]/10'
                   }`}
@@ -321,11 +271,6 @@ export default function CollegeSearchSelect({
                 </div>
               </div>
             </div>
-          )}
-          {!isOtherSelected && errors.name && (
-            <span className="text-[11px] font-bold text-[#FF2E93] mt-1 block">
-              {errors.name}
-            </span>
           )}
         </div>
       )}
