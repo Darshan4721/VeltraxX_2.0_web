@@ -3,27 +3,25 @@ import { Zap, Cpu, Users, Award, ShieldCheck, MapPin, Sparkles, Layers } from 'l
 
 export default function MarqueeRibbon() {
   const items = [
-    { text: "DIRECT 24H ONSITE HACKATHON", color: "bg-[#B6FF00] text-[#111116]", icon: Zap },
-    { text: "OPEN TO ALL DISCIPLINES (3 MEMBERS)", color: "bg-[#FFE500] text-[#111116]", icon: Users },
+    { text: "₹5,000 WINNING TEAM CASH PRIZE", color: "bg-[#FFE500] text-[#111116]", icon: Award },
+    { text: "DIRECT 24H ONSITE · NO PRELIMS", color: "bg-[#B6FF00] text-[#111116]", icon: Zap },
+    { text: "OPEN TO ALL DISCIPLINES (3 MEMBERS)", color: "bg-white text-[#111116]", icon: Users },
     { text: "ASIC & RTL DIGITAL DESIGN", color: "bg-[#00E5FF] text-[#111116]", icon: Cpu },
     { text: "FPGA ACCELERATION & RISC-V", color: "bg-[#FF2E93] text-white", icon: Layers },
     { text: "EDGE AI & TINYML SYSTEMS", color: "bg-[#7B2FFF] text-white", icon: Sparkles },
-    { text: "SMART IOT & CYBER-PHYSICAL", color: "bg-[#FFE500] text-[#111116]", icon: Cpu },
-    { text: "₹500 / MEMBER · MAX 60 TEAMS", color: "bg-white text-[#111116]", icon: Award },
+    { text: "VLSI INTERNSHIP OPPORTUNITY*", color: "bg-[#FFE500] text-[#111116]", icon: ShieldCheck },
     { text: "15-16 DEC 2026 @ SIET COIMBATORE", color: "bg-[#B6FF00] text-[#111116]", icon: MapPin }
   ];
 
   const subItems = [
-    "RTL SYNTHESIS",
-    "CADENCE INNOVUS",
-    "GENUS 180nm/28nm",
-    "FPGA HARDWARE-IN-THE-LOOP",
-    "TINYML EDGE INFERENCE",
-    "RISC-V PROTOTYPING",
+    "₹5,000 FIRST WINNER CASH (WINNING TEAM)",
+    "MAX 60 PARTICIPATING TEAMS · DIRECT ENTRY",
+    "20 CHALLENGES + 5 OPEN INNOVATION THEMES",
+    "3 MEALS + 2 REFRESHMENTS INCLUDED",
+    "CERTIFICATES TO ALL PARTICIPANTS",
+    "CADENCE INNOVUS & RISC-V TRACKS",
     "CLOSES 12 DEC (11:59 PM IST)",
-    "SIET EE-VDT EXCELLENCE",
-    "3 MEALS + 2 REFRESHMENTS",
-    "24-HOUR NON-STOP ARENA"
+    "SIET EE-VDT NATIONAL ARENA"
   ];
 
   return (

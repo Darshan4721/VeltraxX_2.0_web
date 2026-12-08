@@ -1,3 +1,5 @@
+import { CANONICAL_COLLEGES } from './colleges.js';
+
 /**
  * VELTRAXX 2.0 - ACADEMIC DEGREE & DEPARTMENT TAXONOMY
  * Grounded in official programmes offered across PSG Institutions
@@ -332,4 +334,106 @@ export function resolveDepartmentDraftCompatibility(degree, rawDepartment) {
     return { department: mapped, customDepartment: "" };
   }
   return { department: rawDepartment === "Other" ? "Other" : (allowed.includes("Other") ? "Other" : ""), customDepartment: rawDepartment === "Other" ? "" : rawDepartment };
+}
+
+/**
+ * Normalizes any raw phone string (including pasted +91 / 0-prefixed formats)
+ * to a canonical 10-digit Indian phone string matching server SQL RIGHT(..., 10).
+ */
+export function normalizeIndianPhone(raw) {
+  const digits = String(raw || "").replace(/[^0-9]/g, "");
+  if (digits.length === 14 && digits.startsWith("0091")) return digits.slice(4);
+  if (digits.length === 13 && digits.startsWith("091")) return digits.slice(3);
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  if (digits.length > 10) return digits.slice(-10);
+  return digits;
+}
+
+/**
+ * Single authoritative academic & college resolution helper used across UI cards,
+ * live Tier preview, submitted roster payload, and validation.
+ */
+export function resolveMemberAcademicProfile(member = {}, leaderData = {}, isLeader = false) {
+  const m = member || {};
+  const leader = leaderData || {};
+  const leaderIsWorkingProf = !isLeader && leader.level === "Working professional";
+  const isMemberWorkingProf = m.level === "Working professional";
+
+  const effectiveSameCollege = !isLeader && !isMemberWorkingProf && !leaderIsWorkingProf && (m.same_college ?? true);
+  const effectiveSameAcademics = !isLeader && !isMemberWorkingProf && !leaderIsWorkingProf && (m.same_academics ?? true);
+
+  const resolvedLevel = effectiveSameAcademics ? (leader.level || "UG") : (m.level || "UG");
+  if (isMemberWorkingProf || resolvedLevel === "Working professional") {
+    return {
+      isWorkingProf: true,
+      leaderIsWorkingProf,
+      effectiveSameCollege: false,
+      effectiveSameAcademics: false,
+      level: "Working professional",
+      isOtherCollege: false,
+      collegeName: "",
+      collegeCity: "",
+      collegeState: "",
+      degreeSelect: "",
+      degree: "",
+      customDegree: "",
+      departmentSelect: "",
+      department: "",
+      customDepartment: "",
+      yearOfStudy: "",
+      organisation: String(m.organisation || "").trim(),
+      designation: String(m.designation || "").trim(),
+      rollNo: ""
+    };
+  }
+
+  const collegeSrc = effectiveSameCollege ? leader : m;
+  const isOtherCollege = Boolean(collegeSrc?.is_other_college);
+  const rawCollegeName = isOtherCollege
+    ? (collegeSrc?.custom_college_name || collegeSrc?.college_name || "")
+    : (collegeSrc?.college_name || "");
+  const cleanCollegeName = String(rawCollegeName).trim();
+  const matchedCanonical = !isOtherCollege
+    ? CANONICAL_COLLEGES.find((c) => c.name === cleanCollegeName)
+    : null;
+
+  const collegeCity = isOtherCollege
+    ? String(collegeSrc?.custom_college_city || collegeSrc?.college_city || "").trim()
+    : String(collegeSrc?.college_city || matchedCanonical?.city || "").trim();
+  const collegeState = isOtherCollege
+    ? String(collegeSrc?.custom_college_state || collegeSrc?.college_state || "").trim()
+    : String(collegeSrc?.college_state || matchedCanonical?.state || "").trim();
+
+  const acadSrc = effectiveSameAcademics ? leader : m;
+  const rawDegree = String(acadSrc?.degree || "").trim();
+  const customDegree = String(acadSrc?.custom_degree || "").trim();
+  const degree = rawDegree === "Other" ? customDegree : rawDegree;
+
+  const compat = resolveDepartmentDraftCompatibility(rawDegree, acadSrc?.department || "");
+  const departmentSelect = compat.department || String(acadSrc?.department || "").trim();
+  const customDepartment = String(acadSrc?.custom_department || compat.customDepartment || "").trim();
+  const department = departmentSelect === "Other" ? customDepartment : departmentSelect;
+
+  return {
+    isWorkingProf: false,
+    leaderIsWorkingProf,
+    effectiveSameCollege,
+    effectiveSameAcademics,
+    level: resolvedLevel,
+    isOtherCollege,
+    collegeName: cleanCollegeName,
+    collegeCity,
+    collegeState,
+    degreeSelect: rawDegree,
+    degree,
+    customDegree,
+    departmentSelect,
+    department,
+    customDepartment,
+    yearOfStudy: String(acadSrc?.year_of_study || "").trim(),
+    organisation: "",
+    designation: "",
+    rollNo: String(m.roll_no || "").trim()
+  };
 }

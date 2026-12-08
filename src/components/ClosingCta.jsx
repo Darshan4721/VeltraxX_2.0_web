@@ -22,13 +22,13 @@ export default function ClosingCta() {
           <span>SINGLE-ROUND 24H ONSITE · MAX 60 TEAMS</span>
         </div>
 
-        <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight mb-6">
-          Ready to Enter the <br />
-          <span className="text-[#FFE500]">24-Hour Arena</span>?
+        <h2 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.06] mb-6">
+          Compete for the <span className="text-[#FFE500]">₹5,000 Title</span> <br />
+          &amp; Build Onsite.
         </h2>
 
         <p className="text-base sm:text-lg md:text-xl text-white/75 max-w-2xl mx-auto mb-10 leading-relaxed font-medium">
-          Form your squad of <span className="text-white font-bold underline decoration-[#FFE500]">strictly 3 members</span> (₹500 per member · ₹1,500 per team), pick 1 of 20 predefined challenges or 5 Track 05 open themes, and verify your seat before the 60-team cap fills.
+          Register your squad of <span className="text-white font-bold underline decoration-[#FFE500]">strictly 3 members</span> (₹500 per member · ₹1,500 per team) across 20 predefined challenges or 5 Track 05 open themes. Direct 24-hour competition capped at 60 teams, with <span className="text-[#FFE500] font-bold">₹5,000 for the winning team</span>, VLSI internship opportunities (subject to selection), 3 meals, 2 refreshments, and official certificates.
         </p>
 
         {/* 4-Step Flow Badges */}
@@ -53,8 +53,8 @@ export default function ClosingCta() {
 
           <div className="bg-white/5 border border-white/10 p-3.5 rounded-xl hover:bg-white/10 transition-colors">
             <div className="font-mono text-xs text-[#FF2E93] font-black">STEP 04</div>
-            <div className="font-bold text-xs text-white mt-1">24H Hackathon</div>
-            <div className="text-[11px] font-mono text-white/50 mt-0.5">Dec 15-16 @ SIET</div>
+            <div className="font-bold text-xs text-white mt-1">24H Onsite Sprint</div>
+            <div className="text-[11px] font-mono text-white/50 mt-0.5">Dec 15-16 · ₹5,000 Prize</div>
           </div>
         </div>
 
@@ -62,18 +62,18 @@ export default function ClosingCta() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-5">
           <Link
             to="/register"
-            className="w-full sm:w-auto bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-black text-base px-10 py-5 rounded-2xl border-3 border-[#111116] shadow-[5px_5px_0px_0px_#FF2E93] hover:shadow-[2px_2px_0px_0px_#FF2E93] hover:translate-x-[3px] hover:translate-y-[3px] active:translate-x-[5px] active:translate-y-[5px] active:shadow-none transition-all flex items-center justify-center gap-3 group"
+            className="tactile-press w-full sm:w-auto bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-black text-base px-8 py-4.5 rounded-2xl border-3 border-[#111116] shadow-[5px_5px_0px_0px_#FF2E93] hover:shadow-[2px_2px_0px_0px_#FF2E93] hover:translate-x-[3px] hover:translate-y-[3px] active:shadow-none transition-all flex items-center justify-center gap-3 group whitespace-nowrap"
           >
-            <span>REGISTER TEAM NOW (₹1,500 / TEAM)</span>
-            <ArrowUpRight className="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1" />
+            <span>Register Team (₹1,500)</span>
+            <ArrowUpRight className="w-5 h-5 transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1 shrink-0" />
           </Link>
 
           <a
             href="#downloads"
-            className="w-full sm:w-auto px-8 py-5 rounded-2xl border-2 border-white/20 text-white font-bold hover:bg-white/10 transition-colors text-base flex items-center justify-center gap-2"
+            className="tactile-press w-full sm:w-auto px-7 py-4.5 rounded-2xl border-2 border-white/25 text-white font-bold hover:bg-white/10 transition-colors text-base flex items-center justify-center gap-2 whitespace-nowrap"
           >
-            <Download className="w-4 h-4" />
-            <span>Download Problem Book &amp; Rulebook</span>
+            <Download className="w-4 h-4 shrink-0" />
+            <span>Problem Book &amp; Rulebook</span>
           </a>
         </div>
 

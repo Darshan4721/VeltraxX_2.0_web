@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ArrowRight, FileText, Sparkles, Minus, Maximize2 } from 'lucide-react';
 import { smoothScrollTo } from './ScrollManager';
 import SocialLinks from './common/SocialLinks';
+import { getPublicWindowSnapshot } from '../lib/publicApi';
 import gsap from 'gsap';
 import veltraxxLogo from '../assets/veltraxx-logo.png';
 import veltraxxLogoDark from '../assets/veltraxx-logo-dark.png';
@@ -10,7 +11,9 @@ import veltraxxLogoDark from '../assets/veltraxx-logo-dark.png';
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [liveWindow, setLiveWindow] = useState(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const isHomePage = normalizedPath === '/';
   const isAboutPage = normalizedPath === '/about';
@@ -130,6 +133,20 @@ export default function Navbar() {
       document.body.style.overflow = '';
     }
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    let mounted = true;
+    getPublicWindowSnapshot()
+      .then((snap) => { if (mounted && snap) setLiveWindow(snap); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const navCap = Number(liveWindow?.max_teams_cap || 60);
+  const navFeePerHead = Number(liveWindow?.round2_fee_per_member ?? 500);
+  const navFeePerTeam = navFeePerHead * 3;
+  const navClosed = liveWindow ? (!liveWindow.round1_open && liveWindow.registration_override !== 'force_open') : false;
+  const navFull = Boolean(liveWindow?.is_capacity_full);
 
   const handleCloseDrawer = () => {
     setMobileMenuOpen(false);
@@ -538,7 +555,7 @@ export default function Navbar() {
                 to="/register"
                 className="bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-black text-xs sm:text-sm px-4 py-2 rounded-xl border-2 border-[#111116] shadow-[3px_3px_0px_0px_#111116] hover:shadow-[4px_4px_0px_0px_#111116] hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all flex items-center gap-1.5 whitespace-nowrap"
               >
-                <span>Register Team →</span>
+                <span>{navFull ? 'Cap Full · Status →' : navClosed ? 'Reg Closed · Status →' : 'Register Team →'}</span>
               </Link>
 
               {/* Freely Hung Hydrodynamic "Bottle in Water" Capacity Satellite Badge */}
@@ -564,7 +581,7 @@ export default function Navbar() {
                       aria-expanded={badgeOpen}
                     >
                       <span className="w-2 h-2 rounded-full bg-[#111116] animate-pulse shrink-0" />
-                      <span>24H OFFLINE · ₹500/HEAD · MAX 60 TEAMS</span>
+                      <span>24H OFFLINE · DEC 15-16 · {navFull ? 'CAP FULL' : navClosed ? 'REG CLOSED' : `MAX ${navCap} TEAMS`}</span>
                       <Sparkles className="w-3.5 h-3.5 text-[#111116] shrink-0" />
                     </button>
 
@@ -603,20 +620,24 @@ export default function Navbar() {
 
                             <div className="bg-[#F4F4F6] border border-[#111116]/30 p-2.5 rounded-xl">
                               <div className="font-black text-[#111116] flex items-center justify-between">
-                                <span>STEP 2 · 24H ONSITE ARENA</span>
+                                <span>STEP 2 · 24H ONSITE FINALE</span>
                                 <span className="bg-[#FFE500] text-[#111116] font-mono text-[10px] font-black px-1.5 py-0.5 rounded border border-[#111116]">DEC 15-16</span>
                               </div>
                               <p className="text-[11px] text-[#111116]/80 mt-1 leading-relaxed">
-                                Capped at 60 teams (180 participants) at SIET Coimbatore with 3 meals &amp; 2 refreshments provided.
+                                Direct 24-hour onsite sprint at SIET Coimbatore (maximum {navCap} teams). 3 meals, 2 refreshments, and official certificates included.
                               </p>
                             </div>
                           </div>
 
                           <div className="mt-3.5 pt-2.5 border-t border-[#111116]/15 flex items-center justify-between gap-2">
-                            <button
+                              <button
                               onClick={() => {
                                 setBadgeOpen(false);
-                                smoothScrollTo('pipeline');
+                                if (!isHomePage) {
+                                  navigate('/#pipeline');
+                                } else {
+                                  smoothScrollTo('pipeline');
+                                }
                               }}
                               className="flex-1 bg-[#111116] hover:bg-[#111116]/90 text-white font-black text-xs py-2 px-3 rounded-xl border border-[#111116] flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0px_0px_#FFE500] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
                             >
@@ -684,7 +705,7 @@ export default function Navbar() {
         >
           <div 
             ref={drawerRef}
-            className="w-full max-w-sm bg-[#111116] text-white border-l-3 border-[#FFE500] h-full flex flex-col justify-between p-6 shadow-[-6px_0px_0px_0px_#FFE500] relative animate-in slide-in-from-right duration-200"
+            className="w-full max-w-sm bg-[#111116] text-white border-l-3 border-[#FFE500] h-full overflow-y-auto overscroll-contain flex flex-col justify-between p-6 shadow-[-6px_0px_0px_0px_#FFE500] relative animate-in slide-in-from-right duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
@@ -787,7 +808,7 @@ export default function Navbar() {
                 onClick={handleCloseDrawer}
                 className="w-full bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-black text-base py-3.5 rounded-xl border-2 border-[#111116] shadow-[4px_4px_0px_0px_#B6FF00] flex items-center justify-center gap-2 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >
-                <span>REGISTER TEAM (₹1,500)</span>
+                <span>{navFull ? 'CAPACITY FULL · STATUS' : navClosed ? 'REG CLOSED · STATUS' : `REGISTER TEAM (₹${navFeePerTeam.toLocaleString('en-IN')})`}</span>
                 <ArrowRight className="w-5 h-5" />
               </Link>
               <SocialLinks theme="dark" variant="compact" className="pt-1" />

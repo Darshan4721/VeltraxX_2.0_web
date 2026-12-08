@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { eventConfig } from '../../config/eventConfig';
 import { completeUnifiedRegistration, submitRound2Payment, getWindowStatus } from '../../lib/api';
+import { prepareReceiptImageFile } from '../../lib/receiptImage';
 import {
   Clock,
   QrCode,
@@ -23,8 +24,12 @@ function makeIdempotencyKey() {
   return `vtx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function CheckoutHoldCountdown({ isPaymentsEnabled, reservation, teamData, windowStatus, onExpiredChange }) {
+function CheckoutHoldCountdown({ isUnifiedMode, isPaymentsEnabled, reservation, teamData, windowStatus, onExpiredChange }) {
   const fallbackMinutes = windowStatus?.payment_reservation_minutes || eventConfig.registration?.paymentReservationMinutes || 5;
+  const deadlineSource = reservation?.expires_at || reservation?.payment_deadline || teamData?.payment_deadline || null;
+  const isVerifiedAlready = Boolean(teamData?.is_paid_verified);
+  const hasCountdownDeadline = Boolean(deadlineSource || isUnifiedMode);
+
   const [timeLeft, setTimeLeft] = useState({
     minutes: fallbackMinutes,
     seconds: 0,
@@ -33,14 +38,13 @@ function CheckoutHoldCountdown({ isPaymentsEnabled, reservation, teamData, windo
   const expiredReportedRef = useRef(false);
 
   useEffect(() => {
-    if (!isPaymentsEnabled) {
+    if (isVerifiedAlready || !isPaymentsEnabled || !hasCountdownDeadline) {
       expiredReportedRef.current = false;
       onExpiredChange?.(false);
       setTimeLeft({ minutes: fallbackMinutes, seconds: 0, isExpired: false });
       return undefined;
     }
 
-    const deadlineSource = reservation?.expires_at || reservation?.payment_deadline || teamData?.payment_deadline;
     const deadlineMs = deadlineSource
       ? new Date(deadlineSource).getTime()
       : Date.now() + fallbackMinutes * 60 * 1000;
@@ -70,13 +74,31 @@ function CheckoutHoldCountdown({ isPaymentsEnabled, reservation, teamData, windo
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [isPaymentsEnabled, reservation, teamData, fallbackMinutes, onExpiredChange]);
+  }, [isPaymentsEnabled, isVerifiedAlready, hasCountdownDeadline, deadlineSource, fallbackMinutes, onExpiredChange]);
+
+  if (isVerifiedAlready) {
+    return (
+      <div className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-[#B6FF00]/20 border border-[#B6FF00] text-[11px] sm:text-xs font-semibold text-[#B6FF00] flex items-center gap-1">
+        <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        <span>Verified</span>
+      </div>
+    );
+  }
 
   if (!isPaymentsEnabled) {
     return (
       <div className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-white/10 border border-white/20 text-[11px] sm:text-xs font-semibold text-white/80 flex items-center gap-1">
         <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FFE500]" />
         <span>Locked</span>
+      </div>
+    );
+  }
+
+  if (!hasCountdownDeadline) {
+    return (
+      <div className="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-white/10 border border-[#FFE500]/40 text-[11px] sm:text-xs font-mono font-bold text-[#FFE500] flex items-center gap-1">
+        <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+        <span>Open</span>
       </div>
     );
   }
@@ -117,17 +139,24 @@ export default function PaymentCheckoutPanel({
   isModal = true
 }) {
   const isLegacyRecovery = Boolean(teamData?.team_id && !unifiedDraft);
+  const isUnifiedMode = !isLegacyRecovery;
 
   const [utrNumber, setUtrNumber] = useState(teamData?.submitted_utr || teamData?.utr_number || '');
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [screenshotPreview, setScreenshotPreview] = useState('');
+  const [screenshotSha256, setScreenshotSha256] = useState('');
+  const [uploadErrorMsg, setUploadErrorMsg] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [reconciliationOptIn, setReconciliationOptIn] = useState(false);
+  const [reconciliationResult, setReconciliationResult] = useState(null);
   const [isUploadExpanded, setIsUploadExpanded] = useState(true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [windowStatus, setWindowStatus] = useState(initialWindowStatus);
 
+  const errorBannerRef = useRef(null);
+  const selectionSeqRef = useRef(0);
   const idempotencyKeyRef = useRef(
     reservation?.idempotency_key || makeIdempotencyKey()
   );
@@ -135,51 +164,100 @@ export default function PaymentCheckoutPanel({
   const [isHoldExpired, setIsHoldExpired] = useState(false);
 
   useEffect(() => {
+    if (reservation?.idempotency_key) {
+      idempotencyKeyRef.current = reservation.idempotency_key;
+    }
+  }, [reservation?.idempotency_key]);
+
+  useEffect(() => {
     if (initialWindowStatus) {
       setWindowStatus(initialWindowStatus);
-      return;
     }
+    let mounted = true;
     getWindowStatus().then((ws) => {
-      if (ws) setWindowStatus(ws);
+      if (mounted && ws) setWindowStatus(ws);
     }).catch(() => {});
-  }, [initialWindowStatus]);
+    return () => {
+      mounted = false;
+    };
+  }, [initialWindowStatus, reservation?.reservation_token]);
 
-  const teamSize = eventConfig.registration?.teamSize || 3;
-  const feePerMember = reservation?.fee_per_member || teamData?.fee_per_member || eventConfig.registration?.feePerMemberINR || 500;
-  const totalAmount = reservation?.total_fee || teamData?.total_fee || teamSize * feePerMember;
-
-  // Static QR display gated solely by organizer payment activation (and isUpiVerified config)
-  const isMockMode = import.meta.env.VITE_USE_MOCK === 'true';
-  const isPaymentsEnabled = Boolean(
-    eventConfig.registration?.isUpiVerified &&
-    (windowStatus?.payment_open === true || reservation?.payment_open === true || isMockMode)
+  const teamSize = teamData?.team_size || unifiedDraft?.team_size || eventConfig.registration?.teamSize || 3;
+  const feePerMember = Number(
+    reservation?.fee_per_member ??
+    unifiedDraft?.fee_per_member ??
+    teamData?.fee_per_member ??
+    windowStatus?.fee_per_member ??
+    windowStatus?.round2_fee_per_member ??
+    eventConfig.registration?.feePerMemberINR ??
+    500
   );
-  const canSubmitLive = isPaymentsEnabled || isMockMode;
+  const totalAmount = Number(
+    reservation?.total_fee ??
+    unifiedDraft?.total_fee ??
+    teamData?.total_fee ??
+    (teamSize * feePerMember)
+  );
+
+  const isUpiConfigured = Boolean(eventConfig.registration?.isUpiVerified);
+  const isVerifiedAlready = Boolean(isLegacyRecovery && teamData?.is_paid_verified);
+  const isRegistrationClosed = isUnifiedMode && windowStatus?.registration_open === false;
+  const isSeatFull = isUnifiedMode && windowStatus?.is_full === true;
+  const isPaymentPaused = windowStatus?.payment_open === false;
+  const isDeadlineExpired = isLegacyRecovery
+    ? Boolean(teamData?.payment_deadline && new Date(teamData.payment_deadline).getTime() <= Date.now())
+    : Boolean(isHoldExpired);
+
+  // Separate permission to make a NEW UPI transfer from permission to submit ALREADY-PAID reconciliation proof
+  const canMakeNewTransfer = Boolean(
+    !isVerifiedAlready &&
+    isUpiConfigured &&
+    !isRegistrationClosed &&
+    !isSeatFull &&
+    !isPaymentPaused &&
+    !isDeadlineExpired
+  );
+  const isClosedOrExpiredForNewTransfer = !canMakeNewTransfer && !isVerifiedAlready && isUpiConfigured;
+  const canSubmitLive = Boolean(canMakeNewTransfer || (isClosedOrExpiredForNewTransfer && reconciliationOptIn));
+
+  const lockReasonText = isRegistrationClosed
+    ? 'Registrations are currently closed by the organizing committee. Do NOT make a new UPI transfer.'
+    : isSeatFull
+      ? `All ${windowStatus?.max_teams_cap || 60} team seats are currently claimed. Do NOT make a new UPI transfer.`
+      : isPaymentPaused
+        ? 'Online payments are currently paused by the organizing committee. Do NOT make a new UPI transfer.'
+        : isDeadlineExpired
+          ? 'Your checkout reservation deadline has elapsed. Do NOT initiate a new UPI transfer.'
+          : 'Payments are currently locked.';
+
   const payeeName = eventConfig.registration?.payeeName || 'VELTRAXX 2.0';
   const qrImagePath = eventConfig.registration?.paymentQrPath || '/images/payment-qr.png';
   const displayTeamLabel = unifiedDraft?.team_name || teamData?.team_name || 'Your Squad';
 
-  const handleScreenshotChange = (e) => {
+  const handleScreenshotChange = async (e) => {
+    const seq = ++selectionSeqRef.current;
     setErrorMsg('');
+    setUploadErrorMsg('');
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      setErrorMsg('Payment screenshot must be under 2 MB.');
-      return;
-    }
-
-    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
-    if (file.type && !allowedTypes.includes(file.type.toLowerCase())) {
-      setErrorMsg('Please upload a JPG, PNG, or WebP image.');
-      return;
-    }
-
-    setScreenshotFile(file);
     setIsUploadExpanded(true);
-    const reader = new FileReader();
-    reader.onload = () => setScreenshotPreview(String(reader.result || ''));
-    reader.readAsDataURL(file);
+    try {
+      const prepared = await prepareReceiptImageFile(file);
+      if (seq !== selectionSeqRef.current) return;
+      setScreenshotFile(prepared.file);
+      setScreenshotPreview(prepared.dataUrl);
+      setScreenshotSha256(prepared.sha256 || '');
+    } catch (err) {
+      if (seq !== selectionSeqRef.current) return;
+      setScreenshotFile(null);
+      setScreenshotPreview('');
+      setScreenshotSha256('');
+      setUploadErrorMsg(err?.message || 'Unreadable or invalid image file.');
+      if (e.target) {
+        try { e.target.value = ''; } catch {}
+      }
+    }
   };
 
   const cleanUtr = utrNumber.trim();
@@ -187,25 +265,46 @@ export default function PaymentCheckoutPanel({
   const hasScreenshot = Boolean(screenshotFile || screenshotPreview);
   const isFormCompleteReady = canSubmitLive && consentAccepted && isUtrValid && hasScreenshot && !isSubmitting;
 
+  const showFormError = (msg) => {
+    setErrorMsg(msg);
+    setTimeout(() => {
+      errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 20);
+  };
+
   const handleCompleteSubmit = async (e) => {
     if (e?.preventDefault) e.preventDefault();
     setErrorMsg('');
 
-    if (!canSubmitLive) {
-      setErrorMsg('Live payments are currently locked by the organizing committee.');
+    const latestWs = await getWindowStatus().catch(() => null);
+    if (latestWs) setWindowStatus(latestWs);
+
+    const latestClosedOrExpired =
+      (isUnifiedMode && latestWs?.registration_open === false) ||
+      (isUnifiedMode && latestWs?.is_full === true) ||
+      latestWs?.payment_open === false ||
+      isDeadlineExpired;
+
+    const submitAsReconciliation = !canMakeNewTransfer || latestClosedOrExpired;
+    if (submitAsReconciliation && !reconciliationOptIn) {
+      showFormError('New payments are currently locked. If you already paid earlier, check the reconciliation confirmation option below to submit your proof for coordinator review.');
+      return;
+    }
+    if (!isUpiConfigured) {
+      showFormError('UPI payments are not configured right now. Contact the organizing committee.');
       return;
     }
     if (!consentAccepted) {
-      setErrorMsg('Please confirm the policy acknowledgment before paying and submitting.');
+      showFormError('Please confirm the policy acknowledgment before paying and submitting.');
       return;
     }
     if (!isUtrValid) {
-      setErrorMsg('Enter the exact 12-digit numeric UPI Transaction Reference (UTR).');
+      showFormError('Enter the exact 12-digit numeric UPI Transaction Reference (UTR).');
       return;
     }
     if (!hasScreenshot) {
       setIsUploadExpanded(true);
-      setErrorMsg('Please upload your payment confirmation screenshot.');
+      showFormError('Please upload your payment confirmation screenshot.');
       return;
     }
 
@@ -219,12 +318,20 @@ export default function PaymentCheckoutPanel({
           passcode,
           utr_number: cleanUtr,
           screenshotFile,
-          payment_screenshot_url: screenshotPreview
+          payment_screenshot_url: screenshotPreview,
+          receipt_sha256: screenshotSha256,
+          reconciliation_only: submitAsReconciliation
         });
+        if (result?.reconciliation_logged) {
+          setReconciliationResult(result);
+          return;
+        }
         result = {
           ...result,
           team_id: teamData.team_id,
           team_name: teamData.team_name,
+          fee_per_member: feePerMember,
+          total_fee: totalAmount,
           utr_number: cleanUtr,
           payment_status: 'PENDING_VERIFICATION'
         };
@@ -237,20 +344,69 @@ export default function PaymentCheckoutPanel({
           idempotency_key: idempotencyKeyRef.current,
           consent_accepted: true,
           screenshotFile,
-          payment_screenshot_url: screenshotPreview
+          payment_screenshot_url: screenshotPreview,
+          receipt_sha256: screenshotSha256,
+          reconciliation_only: submitAsReconciliation
         });
-        onRegistrationComplete?.(result);
+        if (result?.reconciliation_logged) {
+          setReconciliationResult(result);
+          return;
+        }
+        onRegistrationComplete?.({
+          ...result,
+          accepted_snapshot: unifiedDraft,
+          fee_per_member: result.fee_per_member ?? feePerMember,
+          total_fee: result.total_fee ?? totalAmount
+        });
       }
 
-      try {
-        sessionStorage.removeItem(PENDING_PAYMENT_STORAGE_KEY);
-      } catch {}
+      if (!result?.reconciliation_logged) {
+        try {
+          sessionStorage.removeItem(PENDING_PAYMENT_STORAGE_KEY);
+        } catch {}
+      }
     } catch (err) {
-      setErrorMsg(err?.message || 'Unable to submit registration right now. Your details are saved - please retry.');
+      if (err?.code === 'EXPIRED_WITH_UTR') {
+        setIsHoldExpired(true);
+      }
+      showFormError(err?.message || 'Unable to submit registration right now. Your details are saved - please retry.');
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (reconciliationResult) {
+    return (
+      <div className="bg-white rounded-3xl border-3 border-[#111116] p-6 sm:p-8 space-y-5">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#FFE500] text-[#111116] border-2 border-[#111116] font-mono text-xs font-black uppercase">
+          <AlertTriangle className="w-4 h-4 text-[#FF2E93]" />
+          <span>RECONCILIATION EVIDENCE LOGGED · SEAT NOT CONFIRMED</span>
+        </div>
+        <h2 className="text-xl sm:text-2xl font-black text-[#111116]">
+          Payment Proof Received for Manual Review
+        </h2>
+        <p className="text-sm text-[#111116]/85 leading-relaxed font-medium">
+          Your checkout hold had expired or registration seats/payments closed, so a team seat was <strong>not</strong> automatically confirmed and payment is <strong>not</strong> marked verified. Your UTR and screenshot have been safely logged for coordinator reconciliation.
+        </p>
+        <div className="bg-[#FAF8F5] rounded-2xl border-2 border-[#111116] p-4 font-mono text-xs space-y-1.5">
+          <div><strong>Team Name:</strong> {displayTeamLabel}</div>
+          <div><strong>UTR Reference:</strong> {reconciliationResult.utr_number || cleanUtr}</div>
+          <div><strong>Amount Logged:</strong> ₹{totalAmount.toLocaleString()}</div>
+          <div><strong>Status:</strong> PENDING COORDINATOR RECONCILIATION</div>
+          <div><strong>Support Desk:</strong> {eventConfig.contacts?.confirmationSenderEmail}</div>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full h-12 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] cursor-pointer"
+          >
+            CLOSE PANEL
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -288,7 +444,8 @@ export default function PaymentCheckoutPanel({
             </span>
 
             <CheckoutHoldCountdown
-              isPaymentsEnabled={isPaymentsEnabled}
+              isUnifiedMode={isUnifiedMode}
+              isPaymentsEnabled={canMakeNewTransfer}
               reservation={reservation}
               teamData={teamData}
               windowStatus={windowStatus}
@@ -309,9 +466,9 @@ export default function PaymentCheckoutPanel({
           </div>
         </div>
 
-        {/* Fixed Static QR Display (White padded card) */}
+        {/* Fixed Static QR Display (Shown ONLY when new transfer is actively permitted) */}
         <div className="pt-3.5 flex flex-row items-center gap-3.5 sm:gap-5">
-          {isPaymentsEnabled ? (
+          {canMakeNewTransfer ? (
             <>
               <div className="w-28 h-28 sm:w-40 sm:h-40 bg-white p-2 sm:p-2.5 rounded-2xl border-2 border-[#FFE500] shadow-[3px_3px_0px_0px_#FFE500] sm:shadow-[4px_4px_0px_0px_#FFE500] shrink-0 flex items-center justify-center">
                 <img
@@ -342,16 +499,16 @@ export default function PaymentCheckoutPanel({
               <div className="w-24 h-24 bg-white/10 border-2 border-dashed border-[#FFE500] rounded-2xl shrink-0 flex flex-col items-center justify-center text-center p-2">
                 <QrCode className="w-8 h-8 text-[#FFE500] mb-1" />
                 <span className="text-[10px] font-bold text-[#FFE500] leading-tight">
-                  QR Locked
+                  QR Closed
                 </span>
               </div>
               <div className="flex-1 text-center sm:text-left space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FFE500]">
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Payments Not Activated Yet</span>
+                  <span>New Transfers Unavailable</span>
                 </div>
-                <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-                  Live fee collection is currently paused by the organizing committee. Your team details are safely saved locally while checkout is locked.
+                <p className="text-xs sm:text-sm text-white/85 leading-relaxed">
+                  {lockReasonText}
                 </p>
                 <p className="text-xs font-semibold text-[#00E5FF]">
                   Team Fee: ₹{totalAmount.toLocaleString()} (₹{feePerMember} × {teamSize} Members)
@@ -367,13 +524,26 @@ export default function PaymentCheckoutPanel({
           UTR INPUT, EXPANDABLE SCREENSHOT UPLOAD & PREVIEW, SUBMIT BUTTON
          =================================================================== */}
       <div className="flex-1 overflow-y-auto scroll-smooth p-5 sm:p-6 space-y-5 bg-white">
-        {isPaymentsEnabled && isHoldExpired && (
-          <div className="p-3.5 rounded-xl bg-[#FFE500]/20 border-2 border-[#111116] flex items-start gap-2.5 text-xs sm:text-sm text-[#111116]">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#FF2E93]" />
-            <div>
-              <strong>Reservation Window Elapsed:</strong> If you have already paid ₹1,500, still submit your UTR &amp; screenshot below so your payment evidence is logged, or contact{' '}
-              <strong>{eventConfig.contacts?.confirmationSenderEmail}</strong>.
+        {isClosedOrExpiredForNewTransfer && (
+          <div className="p-4 rounded-2xl bg-[#FFE500]/20 border-2 border-[#111116] space-y-2.5 text-xs sm:text-sm text-[#111116]">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#FF2E93]" />
+              <div>
+                <strong>Already Paid Earlier?</strong> {lockReasonText} You can still submit your existing UTR and screenshot below strictly for coordinator reconciliation (this does not auto-confirm a seat).
+              </div>
             </div>
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-white border-2 border-[#111116] cursor-pointer font-semibold text-xs">
+              <input
+                id="checkout-reconciliation-optin"
+                type="checkbox"
+                checked={reconciliationOptIn}
+                onChange={(e) => setReconciliationOptIn(e.target.checked)}
+                className="w-4 h-4 mt-0.5 accent-[#111116]"
+              />
+              <span>
+                I already completed my ₹{totalAmount.toLocaleString()} transfer and want to submit evidence for coordinator reconciliation.
+              </span>
+            </label>
           </div>
         )}
 
@@ -387,7 +557,7 @@ export default function PaymentCheckoutPanel({
               <strong>Strictly 3 Members, No Substitutions:</strong> Team member changes after registration are not permitted.
             </li>
             <li>
-              <strong>Non-Refundable Fee:</strong> The ₹1,500 team fee is non-refundable for voluntary withdrawal or non-attendance.
+              <strong>Non-Refundable Fee:</strong> The ₹{totalAmount.toLocaleString()} team fee is non-refundable for voluntary withdrawal or non-attendance.
             </li>
             <li>
               <strong>Verification &amp; Eligibility:</strong> All members must bring valid college ID cards. Seats confirm after bank verification via{' '}
@@ -435,14 +605,22 @@ export default function PaymentCheckoutPanel({
                 )}
               </div>
               <ol className="text-xs sm:text-sm text-[#111116]/85 space-y-1 list-decimal pl-4 leading-relaxed">
-                <li>Scan the static QR pinned above and pay exactly <strong>₹1,500</strong>.</li>
+                <li>
+                  {canMakeNewTransfer
+                    ? <>Scan the static QR pinned above and pay exactly <strong>₹{totalAmount.toLocaleString()}</strong>.</>
+                    : <>Only if you already paid <strong>₹{totalAmount.toLocaleString()}</strong> earlier, confirm the reconciliation box above.</>}
+                </li>
                 <li>Enter the <strong>12-digit numeric UTR</strong> from your payment receipt below.</li>
-                <li>Attach your payment screenshot and click <strong>Complete Registration</strong>.</li>
+                <li>Attach your payment screenshot and click <strong>{canMakeNewTransfer ? 'Complete Registration' : 'Submit Reconciliation Evidence'}</strong>.</li>
               </ol>
+              <div className="mt-3 pt-2.5 border-t border-[#111116]/15 text-[11px] font-mono text-[#111116]/80 leading-relaxed">
+                Every UTR and receipt is reconciled by the SIET EE-VDT organizing team, with official confirmation dispatched from <strong>vlsireseachlab@siet.ac.in</strong>. Need payment help? Call +91-9751340838 (Student Coordinator) or +91-9629561731 (Faculty Convener).
+              </div>
             </div>
 
             {errorMsg && (
               <div
+                ref={errorBannerRef}
                 role="alert"
                 className="p-3.5 rounded-xl bg-[#FF2E93]/10 border-2 border-[#FF2E93] flex items-start gap-2.5 text-xs sm:text-sm font-semibold text-[#111116]"
               >
@@ -544,14 +722,26 @@ export default function PaymentCheckoutPanel({
                         <button
                           type="button"
                           onClick={() => {
+                            selectionSeqRef.current += 1;
                             setScreenshotFile(null);
                             setScreenshotPreview('');
+                            setScreenshotSha256('');
+                            setUploadErrorMsg('');
                           }}
                           className="text-xs font-bold text-[#FF2E93] hover:underline cursor-pointer"
                         >
                           Remove
                         </button>
                       </div>
+                    </div>
+                  )}
+                  {uploadErrorMsg && (
+                    <div
+                      role="alert"
+                      className="p-2.5 rounded-xl bg-[#FF2E93]/10 border border-[#FF2E93] flex items-start gap-2 text-xs font-bold text-[#FF2E93]"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{uploadErrorMsg}</span>
                     </div>
                   )}
                 </div>
@@ -571,10 +761,12 @@ export default function PaymentCheckoutPanel({
             <ShieldCheck className="w-5 h-5" />
             <span>
               {isSubmitting
-                ? 'Submitting Registration...'
+                ? 'Submitting...'
                 : !canSubmitLive
-                  ? 'Complete Registration (Payments Locked)'
-                  : 'Complete Registration'}
+                  ? (isClosedOrExpiredForNewTransfer ? 'Payments Locked (Check Reconciliation Above)' : 'Complete Registration (Payments Locked)')
+                  : canMakeNewTransfer
+                    ? 'Complete Registration'
+                    : 'Submit Reconciliation Evidence'}
             </span>
           </button>
 

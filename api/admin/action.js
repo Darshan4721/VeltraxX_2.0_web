@@ -72,9 +72,24 @@ export async function handleDeleteTeamRequest(body, coordinator, {
   const driveCleanup = await deleteDriveFn({
     teamId: cleanTeamId,
     problemCode: team.problem_code || '',
+    utrNumber: team.utr_number || '',
     fileIds,
     folderIds
   });
+
+  if (driveCleanup?.partialFailure || (Array.isArray(driveCleanup?.failedIds) && driveCleanup.failedIds.length > 0)) {
+    return {
+      status: 502,
+      body: {
+        success: false,
+        code: 'DRIVE_PARTIAL_DELETE_FAILED',
+        team_id: cleanTeamId,
+        deleted_drive_items: driveCleanup.deletedIds || [],
+        failed_drive_items: driveCleanup.failedIds || [],
+        error: `Google Drive cleanup failed for ${driveCleanup.failedIds.length} artifact(s); database row preserved so you can retry.`
+      }
+    };
+  }
 
   // Prefer hardened admin_delete_team RPC; gracefully handle pre-010 RPC restriction via authenticated service_role DELETE
   let rpcResult = null;
@@ -103,6 +118,11 @@ export async function handleDeleteTeamRequest(body, coordinator, {
     };
   }
 
+  // Purge/anonymize linked completed checkout_reservations so no orphaned receipt PII remains after team deletion
+  await queryRestFn(`checkout_reservations?completed_team_id=eq.${encodeURIComponent(cleanTeamId)}`, {
+    method: 'DELETE'
+  }).catch(() => {});
+
   const remainingTeams = await queryRestFn('teams?select=team_id').catch(() => null);
   const remainingCount = Array.isArray(remainingTeams) ? remainingTeams.length : null;
 
@@ -114,9 +134,31 @@ export async function handleDeleteTeamRequest(body, coordinator, {
       deleted_count: rpcResult.deleted_count || 1,
       deleted_drive_items: driveCleanup.deletedIds || [],
       deleted_drive_count: driveCleanup.deletedCount || 0,
+      failed_drive_items: driveCleanup.failedIds || [],
       remaining_teams_count: remainingCount,
       message: `Team ${cleanTeamId} and ${driveCleanup.deletedCount || 0} Drive artifact(s) permanently deleted.`
     }
+  };
+}
+
+export async function handleCronDrainRequest({
+  authHeader = '',
+  cronSecret = process.env.CRON_SECRET || '',
+  verifyCoordinatorFn = verifyCoordinatorAuth,
+  assertWritableFn = assertServerWritable,
+  drainFn = drainDueSyncJobs,
+  req = null
+} = {}) {
+  assertWritableFn('Cron sync drain');
+  const hasValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  if (!hasValidCronSecret) {
+    await verifyCoordinatorFn(req);
+  }
+  const summary = await drainFn({ limit: 8 });
+  const ok = !summary?.skipped && Number(summary?.failed || 0) === 0;
+  return {
+    status: ok ? 200 : 502,
+    body: { success: ok, mode: 'cron_drain', ...summary }
   };
 }
 
@@ -127,14 +169,11 @@ export default async function handler(req, res) {
 
     // Allow authenticated Vercel / scheduled cron runner using CRON_SECRET for background sync drain only
     if ((req.method === 'GET' || req.method === 'POST') && opParam === 'cron_drain') {
-      const cronSecret = process.env.CRON_SECRET || '';
-      const authHeader = req.headers.authorization || '';
-      const hasValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
-      if (!hasValidCronSecret) {
-        await verifyCoordinatorAuth(req);
-      }
-      const summary = await drainDueSyncJobs({ limit: 8 });
-      return res.status(200).json({ success: true, mode: 'cron_drain', ...summary });
+      const cronRes = await handleCronDrainRequest({
+        authHeader: req.headers.authorization || '',
+        req
+      });
+      return res.status(cronRes.status).json(cronRes.body);
     }
 
     const coordinator = await verifyCoordinatorAuth(req);
@@ -164,6 +203,11 @@ export default async function handler(req, res) {
       if (op === 'drive_health') {
         const health = await checkDriveOAuthHealth();
         return res.status(health.ok ? 200 : 502).json({ success: health.ok, ...health });
+      }
+
+      if (op === 'attendance') {
+        const rows = await callRpc('admin_get_attendance');
+        return res.status(200).json({ success: true, attendance: Array.isArray(rows) ? rows : [] });
       }
 
       if (op === 'file') {
@@ -221,6 +265,9 @@ export default async function handler(req, res) {
       }
 
       if (op === 'update_event_state') {
+        const clearClockTimestamps = Boolean(
+          body.clear_clock_timestamps || body.clock_state === 'STOPPED'
+        );
         const updated = await callRpc('admin_update_event_state', {
           p_round1_open: body.round1_open ?? null,
           p_ppt_submission_open: body.ppt_submission_open ?? null,
@@ -236,16 +283,40 @@ export default async function handler(req, res) {
           p_clock_start_timestamp: body.clock_start_timestamp ?? null,
           p_clock_end_timestamp: body.clock_end_timestamp ?? null,
           p_max_teams_cap: body.max_teams_cap ?? null,
-          p_payment_reservation_minutes: body.payment_reservation_minutes ?? null
+          p_payment_reservation_minutes: body.payment_reservation_minutes ?? null,
+          p_clear_clock_timestamps: clearClockTimestamps
         });
         const windowStatus = await callRpc('get_window_status');
         return res.status(200).json({ success: true, event_state: updated, window_status: windowStatus });
       }
 
+      if (op === 'attendance') {
+        const attendancePayload = body.attendance && typeof body.attendance === 'object'
+          ? body.attendance
+          : {
+              checkin: Boolean(body.checkin),
+              audit1: Boolean(body.audit1),
+              audit2: Boolean(body.audit2),
+              members: body.members && typeof body.members === 'object' ? body.members : {}
+            };
+        const saved = await callRpc('admin_upsert_attendance', {
+          p_team_id: String(body.team_id || '').trim().toUpperCase(),
+          p_attendance: attendancePayload
+        });
+        if (saved && saved.success === false) {
+          return res.status(400).json(saved);
+        }
+        return res.status(200).json(saved);
+      }
+
       if (op === 'grant_payment_access') {
         const granted = await callRpc('admin_grant_payment_access', {
-          p_team_id: body.team_id
+          p_team_id: body.team_id,
+          p_hours: Number(body.hours || 36)
         });
+        if (granted && granted.success === false) {
+          return res.status(409).json(granted);
+        }
         await drainDueSyncJobs({ limit: 3 }).catch(() => {});
         return res.status(200).json(granted);
       }
@@ -255,6 +326,9 @@ export default async function handler(req, res) {
           p_team_id: body.team_id,
           p_verified: Boolean(body.is_verified)
         });
+        if (resPay && resPay.success === false) {
+          return res.status(409).json(resPay);
+        }
         await drainDueSyncJobs({ limit: 3 }).catch(() => {});
         return res.status(200).json(resPay);
       }
@@ -274,7 +348,7 @@ export default async function handler(req, res) {
         }
 
         const rows = await queryRest(
-          `teams?team_id=eq.${encodeURIComponent(teamId)}&select=team_id,team_name,track_id,problem_code,academic_tier,is_shortlisted,is_paid_verified,utr_number,round1_status,members(*)`
+          `teams?team_id=eq.${encodeURIComponent(teamId)}&select=team_id,team_name,track_id,problem_code,academic_tier,fee_per_member,total_fee,is_shortlisted,is_paid_verified,utr_number,round1_status,members(*)`
         );
         const rawTeam = Array.isArray(rows) ? rows[0] : null;
         if (!rawTeam) {
@@ -306,6 +380,8 @@ export default async function handler(req, res) {
                 trackId: team.track_id,
                 problemCode: team.problem_code,
                 academicTier: team.academic_tier,
+                feePerMember: team.fee_per_member ?? null,
+                totalFee: team.total_fee ?? null,
                 isShortlisted: team.is_shortlisted,
                 isPaidVerified: team.is_paid_verified,
                 utrNumber: team.utr_number,
