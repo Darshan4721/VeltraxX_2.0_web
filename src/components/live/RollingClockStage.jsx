@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Maximize2, Minimize2, Radio } from 'lucide-react';
 import MechanicalDigitDrum from './MechanicalDigitDrum';
+import SiliconHorizonBg from './SiliconHorizonBg';
 import {
   computeAuthoritativeRemainingMs,
   formatClockDigits,
@@ -72,6 +73,7 @@ export default function RollingClockStage({
   backgroundSlot = null,
   renderBackground = null,
   launchOverlaySlot = null,
+  freezeDecorative = false,
   children = null
 }) {
   const [tickNowMs, setTickNowMs] = useState(() => Date.now());
@@ -192,7 +194,7 @@ export default function RollingClockStage({
         background: `linear-gradient(180deg, ${theme.skyTop} 0%, ${theme.skyMid} 52%, ${theme.skyLow} 100%)`
       }}
     >
-      {renderBackground ? renderBackground(theme) : backgroundSlot}
+      {renderBackground ? renderBackground(theme) : (backgroundSlot || <SiliconHorizonBg theme={theme} freezeDecorative={freezeDecorative} />)}
 
       <div className="relative z-10 px-3 sm:px-6 md:px-10 py-6 sm:py-8 md:py-10 flex flex-col items-center gap-5 sm:gap-6">
         {/* Top Stage Bar */}

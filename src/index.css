@@ -394,6 +394,54 @@
   }
 }
 
+@keyframes arenaCloudDrift {
+  0%, 100% {
+    transform: translate3d(-18px, 0, 0);
+  }
+  50% {
+    transform: translate3d(18px, 0, 0);
+  }
+}
+
+@keyframes arenaStarTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes arenaShootingStar {
+  0%, 92% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  94% {
+    opacity: 0.72;
+  }
+  98%, 100% {
+    opacity: 0;
+    transform: translate3d(160px, 52px, 0);
+  }
+}
+
+.arena-sky-cloud-slow {
+  animation: arenaCloudDrift 42s ease-in-out infinite;
+}
+
+.arena-sky-cloud-mid {
+  animation: arenaCloudDrift 32s ease-in-out infinite reverse;
+}
+
+.arena-sky-star {
+  animation: arenaStarTwinkle 5.5s ease-in-out infinite;
+}
+
+.arena-sky-shooting-star {
+  animation: arenaShootingStar 28s linear infinite;
+}
+
 .arena-tab-paused .arena-sky-cloud,
 .arena-tab-paused .arena-sky-star,
 .arena-tab-paused .arena-sky-shooting-star {
