@@ -296,6 +296,60 @@ export default async function handler(req, res) {
         });
       }
 
+      if (op === 'launch_clock_atomic') {
+        const result = await callRpc('admin_launch_clock_atomic', {
+          p_duration_ms: Number(body.duration_ms || 86400000),
+          p_make_public: body.make_public !== undefined ? Boolean(body.make_public) : null
+        });
+        if (result && result.success === false) {
+          return res.status(result.already_running ? 409 : 400).json(result);
+        }
+        return res.status(200).json({
+          success: true,
+          event_state: result?.event_state || null,
+          server_now_utc: result?.server_now_utc || new Date().toISOString()
+        });
+      }
+
+      if (op === 'pause_resume_clock') {
+        const result = await callRpc('admin_pause_resume_clock', {
+          p_action: String(body.action || '').toUpperCase()
+        });
+        if (result && result.success === false) {
+          return res.status(409).json(result);
+        }
+        return res.status(200).json({
+          success: true,
+          event_state: result?.event_state || null,
+          server_now_utc: result?.server_now_utc || new Date().toISOString()
+        });
+      }
+
+      if (op === 'adjust_clock_time') {
+        const result = await callRpc('admin_adjust_clock_time', {
+          p_delta_ms: Number(body.delta_ms || 0)
+        });
+        if (result && result.success === false) {
+          return res.status(409).json(result);
+        }
+        return res.status(200).json({
+          success: true,
+          event_state: result?.event_state || null,
+          server_now_utc: result?.server_now_utc || new Date().toISOString()
+        });
+      }
+
+      if (op === 'reset_clock_standby') {
+        const result = await callRpc('admin_reset_clock_standby', {
+          p_target_state: String(body.target_state || 'STOPPED').toUpperCase()
+        });
+        return res.status(200).json({
+          success: true,
+          event_state: result?.event_state || null,
+          server_now_utc: result?.server_now_utc || new Date().toISOString()
+        });
+      }
+
       if (op === 'attendance') {
         const attendancePayload = body.attendance && typeof body.attendance === 'object'
           ? body.attendance

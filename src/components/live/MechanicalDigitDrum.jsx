@@ -138,6 +138,7 @@ export default function MechanicalDigitDrum({
   const passedPeek = /^\d$/.test(prevChar) ? String((Number(prevChar) + 1) % base) : '';
 
   const isLaunchSize = size === 'launch';
+  const isCompactSize = size === 'compact';
   const boxStyle = isLaunchSize
     ? {
         width: 'clamp(7.2rem, 20vw, 12.5rem)',
@@ -146,13 +147,21 @@ export default function MechanicalDigitDrum({
         backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
         boxShadow: `6px 6px 0px 0px ${shadowColor}`
       }
-    : {
-        width: 'clamp(2.55rem, 11.2vw, 7.6rem)',
-        height: 'clamp(3.85rem, 15.8vw, 10.6rem)',
-        fontSize: 'clamp(1.95rem, 8.6vw, 6.4rem)',
-        backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
-        boxShadow: `4px 4px 0px 0px ${shadowColor}`
-      };
+    : isCompactSize
+      ? {
+          width: 'clamp(2.15rem, 9.5vw, 3.6rem)',
+          height: 'clamp(3.2rem, 13.5vw, 5.1rem)',
+          fontSize: 'clamp(1.55rem, 7vw, 2.85rem)',
+          backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
+          boxShadow: `3px 3px 0px 0px ${shadowColor}`
+        }
+      : {
+          width: 'clamp(2.55rem, 11.2vw, 7.6rem)',
+          height: 'clamp(3.85rem, 15.8vw, 10.6rem)',
+          fontSize: 'clamp(1.95rem, 8.6vw, 6.4rem)',
+          backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
+          boxShadow: `4px 4px 0px 0px ${shadowColor}`
+        };
 
   const centerFaceChar = isRolling ? prevChar : nextChar;
   const topFaceChar = isRolling ? nextChar : upcomingPeek;

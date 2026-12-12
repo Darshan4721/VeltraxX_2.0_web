@@ -1564,6 +1564,125 @@ export async function adminUpdateEventState(authToken, patch) {
   };
 }
 
+export async function adminClockCommand(authToken, { op, ...payload }) {
+  assertWritableEnvironment('Clock command');
+  const token = await getFreshCoordinatorToken(authToken);
+
+  if (!IS_MOCK_ENV) {
+    const res = await fetch('/api/admin/action', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ op, ...payload })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.success === false) {
+      const err = new Error(data?.error || `Clock command (${op}) failed.`);
+      err.statusCode = res.status;
+      err.alreadyRunning = Boolean(data?.already_running);
+      throw err;
+    }
+    return data;
+  }
+
+  const now = Date.now();
+  const currentState = await getLiveEventState();
+  let nextState = { ...currentState };
+
+  if (op === 'launch_clock_atomic') {
+    if (String(currentState.clock_state || 'STOPPED').toUpperCase() !== 'STOPPED') {
+      const err = new Error('Clock was already launched or is not in STOPPED standby.');
+      err.statusCode = 409;
+      err.alreadyRunning = true;
+      throw err;
+    }
+    const dur = Math.max(1000, Math.min(86400000, Number(payload.duration_ms || 86400000)));
+    nextState = {
+      ...currentState,
+      clock_state: 'RUNNING',
+      clock_start_timestamp: new Date(now).toISOString(),
+      clock_end_timestamp: new Date(now + dur).toISOString(),
+      paused_remaining_ms: null,
+      ...(payload.make_public !== undefined ? { is_clock_public: Boolean(payload.make_public) } : {}),
+      updated_at: new Date(now).toISOString()
+    };
+  } else if (op === 'pause_resume_clock') {
+    const act = String(payload.action || '').toUpperCase();
+    if (act === 'PAUSE') {
+      const endMs = currentState.clock_end_timestamp ? Date.parse(currentState.clock_end_timestamp) : now + 86400000;
+      const rem = Math.max(0, Math.min(86400000, endMs - now));
+      nextState = {
+        ...currentState,
+        clock_state: rem <= 0 ? 'FINISHED' : 'PAUSED',
+        paused_remaining_ms: rem,
+        clock_start_timestamp: new Date(now).toISOString(),
+        clock_end_timestamp: new Date(now + rem).toISOString(),
+        updated_at: new Date(now).toISOString()
+      };
+    } else if (act === 'RESUME') {
+      const rem = Number.isFinite(Number(currentState.paused_remaining_ms))
+        ? Number(currentState.paused_remaining_ms)
+        : (currentState.clock_end_timestamp && currentState.clock_start_timestamp
+            ? Date.parse(currentState.clock_end_timestamp) - Date.parse(currentState.clock_start_timestamp)
+            : 86400000);
+      nextState = {
+        ...currentState,
+        clock_state: 'RUNNING',
+        paused_remaining_ms: null,
+        clock_start_timestamp: new Date(now - (86400000 - rem)).toISOString(),
+        clock_end_timestamp: new Date(now + rem).toISOString(),
+        updated_at: new Date(now).toISOString()
+      };
+    }
+  } else if (op === 'adjust_clock_time') {
+    const deltaMs = Number(payload.delta_ms || 0);
+    const st = String(currentState.clock_state || 'STOPPED').toUpperCase();
+    const curRem = st === 'PAUSED'
+      ? Number(currentState.paused_remaining_ms ?? 86400000)
+      : Math.max(0, Date.parse(currentState.clock_end_timestamp) - now);
+    const nextRem = Math.max(1000, Math.min(86400000, curRem + deltaMs));
+    nextState = st === 'PAUSED'
+      ? {
+          ...currentState,
+          paused_remaining_ms: nextRem,
+          clock_start_timestamp: new Date(now).toISOString(),
+          clock_end_timestamp: new Date(now + nextRem).toISOString(),
+          updated_at: new Date(now).toISOString()
+        }
+      : {
+          ...currentState,
+          clock_start_timestamp: new Date(now - (86400000 - nextRem)).toISOString(),
+          clock_end_timestamp: new Date(now + nextRem).toISOString(),
+          updated_at: new Date(now).toISOString()
+        };
+  } else if (op === 'reset_clock_standby') {
+    const target = String(payload.target_state || 'STOPPED').toUpperCase() === 'FINISHED' ? 'FINISHED' : 'STOPPED';
+    nextState = {
+      ...currentState,
+      clock_state: target,
+      clock_start_timestamp: null,
+      clock_end_timestamp: null,
+      paused_remaining_ms: null,
+      updated_at: new Date(now).toISOString()
+    };
+  }
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(EVENT_STATE_KEY, JSON.stringify(nextState));
+    }
+  } catch {}
+
+  return {
+    success: true,
+    event_state: nextState,
+    window_status: await getWindowStatus(),
+    server_now_utc: new Date(now).toISOString()
+  };
+}
+
 export async function adminVerifyRound2Payment(authToken, teamId, isVerified) {
   assertWritableEnvironment('Payment verification');
   const token = await getFreshCoordinatorToken(authToken);

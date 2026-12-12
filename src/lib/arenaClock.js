@@ -309,7 +309,10 @@ export function computeAuthoritativeRemainingMs(
 
   if (rawState === 'PAUSED') {
     let pausedRemaining = ARENA_DURATION_MS;
-    if (Number.isFinite(endMs) && Number.isFinite(startMs) && endMs > startMs && (endMs - startMs) < ARENA_DURATION_MS) {
+    const explicitPaused = Number(eventState?.paused_remaining_ms);
+    if (Number.isFinite(explicitPaused) && explicitPaused >= 0) {
+      pausedRemaining = explicitPaused;
+    } else if (Number.isFinite(endMs) && Number.isFinite(startMs) && endMs > startMs && (endMs - startMs) < ARENA_DURATION_MS) {
       // Encoded pause window (immune to intervening announcement updated_at writes)
       pausedRemaining = endMs - startMs;
     } else if (Number.isFinite(endMs) && Number.isFinite(updatedMs)) {

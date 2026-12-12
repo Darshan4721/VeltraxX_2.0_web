@@ -6,11 +6,11 @@ import SeoHead from '../components/common/SeoHead';
 import KineticClockStage from '../components/live/KineticClockStage';
 import MechanicalDigitDrum from '../components/live/MechanicalDigitDrum';
 import {
-  adminUpdateEventState,
+  adminClockCommand,
   getAdminOverview,
   getFreshCoordinatorToken
 } from '../lib/api';
-import { buildClockTransitionPatch } from '../lib/arenaClock';
+import { ARENA_DURATION_MS } from '../lib/arenaClock';
 import { getLiveArenaSnapshot } from '../lib/publicApi';
 
 /**
@@ -153,26 +153,11 @@ export default function AdminClockLaunchPage() {
       if (unmountedRef.current) return;
       setCeremonyPhase('confirming');
 
-      // Duplicate-launch protection: verify authoritative server state before committing
-      const freshSnap = await getLiveArenaSnapshot().catch(() => null);
-      const freshState = freshSnap?.eventState || eventState;
-      const freshStatus = String(freshState?.clock_state || 'STOPPED').toUpperCase();
-      if (freshStatus === 'RUNNING') {
-        setEventState(freshState);
-        setServerOffsetMs(freshSnap?.serverOffsetMs ?? serverOffsetMs);
-        setCeremonyPhase('running');
-        return;
-      }
-
-      const patch = buildClockTransitionPatch({
-        nextClockState: 'RUNNING',
-        currentEventState: freshState,
-        isClockPublic: Boolean(freshState?.is_clock_public),
-        announcementText: freshState?.live_announcement_text || '',
-        serverOffsetMs: freshSnap?.serverOffsetMs ?? serverOffsetMs
+      // Duplicate-launch protection: commit atomically via SQL 015 RPC
+      const res = await adminClockCommand(token, {
+        op: 'launch_clock_atomic',
+        duration_ms: ARENA_DURATION_MS
       });
-
-      const res = await adminUpdateEventState(token, patch);
       if (unmountedRef.current) return;
 
       if (res?.server_now_utc) {
