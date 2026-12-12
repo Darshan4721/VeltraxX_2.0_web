@@ -42,6 +42,14 @@ import { AUTHORIZED_COORDINATOR_EMAILS } from '../src/lib/supabaseClient.js';
 import { getTrackerRoster, adminUpdateTeamStatus, adminDeleteTeam } from '../src/lib/api.js';
 import { buildVerifiedWelcomeEmail, sortTeamMembersLeaderFirst } from '../src/lib/confirmationEmail.js';
 import { buildRegistrationsWorkbook } from '../src/lib/exportRoster.js';
+import {
+  ARENA_DURATION_MS,
+  buildClockTransitionPatch,
+  computeAuthoritativeRemainingMs,
+  formatClockDigits,
+  getSiliconHorizonTheme,
+  resolveApprovedTimetable
+} from '../src/lib/arenaClock.js';
 
 async function makeObjectStreamPdf(pages = 6) {
   const doc = await PDFDocument.create();
@@ -1892,4 +1900,105 @@ test('22. Batch 3 public pages, single-owner SEO, lazy hash scroll, About lightb
   // Unused orphaned files deleted cleanly
   await assert.rejects(() => fs.access(path.resolve('src/components/ChallengeSection.jsx')));
   await assert.rejects(() => fs.access(path.resolve('src/components/register/PaymentStep.jsx')));
+});
+
+test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, OKLab sky & isolated bundle contracts', async () => {
+  assert.equal(formatClockDigits(ARENA_DURATION_MS).formatted, '24:00:00');
+  assert.deepEqual(formatClockDigits(ARENA_DURATION_MS).digits, ['2', '4', '0', '0', '0', '0']);
+  assert.equal(formatClockDigits(ARENA_DURATION_MS - 1001).formatted, '23:59:59');
+  assert.deepEqual(formatClockDigits(ARENA_DURATION_MS - 1001).digits, ['2', '3', '5', '9', '5', '9']);
+  assert.equal(formatClockDigits(0).formatted, '00:00:00');
+
+  const t0 = Date.UTC(2026, 11, 15, 4, 30, 0);
+  const startPatch = buildClockTransitionPatch({
+    nextClockState: 'RUNNING',
+    currentEventState: { clock_state: 'STOPPED' },
+    isClockPublic: true,
+    announcementText: 'Arena Live',
+    serverOffsetMs: 0,
+    nowMs: t0
+  });
+  assert.equal(startPatch.clock_state, 'RUNNING');
+  assert.equal(startPatch.clear_clock_timestamps, false);
+
+  const tPlus2h = t0 + 2 * 3600 * 1000;
+  const runSnap = computeAuthoritativeRemainingMs(startPatch, 30000, tPlus2h);
+  assert.equal(runSnap.status, 'RUNNING');
+  assert.equal(runSnap.remainingMs, 22 * 3600 * 1000 - 30000);
+
+  const pausePatch = buildClockTransitionPatch({
+    nextClockState: 'PAUSED',
+    currentEventState: startPatch,
+    isClockPublic: true,
+    announcementText: 'Lunch Hold',
+    serverOffsetMs: 0,
+    nowMs: tPlus2h
+  });
+  const pausedWithAnnounce = {
+    ...pausePatch,
+    updated_at: new Date(tPlus2h + 3600 * 1000).toISOString()
+  };
+  const pausedSnap = computeAuthoritativeRemainingMs(pausedWithAnnounce, 0, tPlus2h + 5400 * 1000);
+  assert.equal(pausedSnap.status, 'PAUSED');
+  assert.equal(pausedSnap.remainingMs, 22 * 3600 * 1000);
+
+  const tResume = tPlus2h + 5400 * 1000;
+  const resumePatch = buildClockTransitionPatch({
+    nextClockState: 'RUNNING',
+    currentEventState: pausedWithAnnounce,
+    isClockPublic: true,
+    announcementText: 'Resumed',
+    serverOffsetMs: 0,
+    nowMs: tResume
+  });
+  const resumedSnap = computeAuthoritativeRemainingMs(resumePatch, 0, tResume);
+  assert.equal(resumedSnap.status, 'RUNNING');
+  assert.equal(resumedSnap.remainingMs, 22 * 3600 * 1000);
+
+  const resetPatch = buildClockTransitionPatch({
+    nextClockState: 'STOPPED',
+    currentEventState: resumePatch,
+    isClockPublic: false,
+    announcementText: 'Standby',
+    serverOffsetMs: 0,
+    nowMs: tResume + 1000
+  });
+  assert.equal(resetPatch.clear_clock_timestamps, true);
+  assert.equal(resetPatch.clock_start_timestamp, null);
+  assert.equal(computeAuthoritativeRemainingMs(resetPatch).remainingMs, ARENA_DURATION_MS);
+
+  const dawn = getSiliconHorizonTheme(0, { phasePreset: 'DAWN' });
+  const day = getSiliconHorizonTheme(0, { phasePreset: 'DAY' });
+  const dusk = getSiliconHorizonTheme(0, { phasePreset: 'DUSK' });
+  const night = getSiliconHorizonTheme(0, { phasePreset: 'NIGHT' });
+  assert.equal(dawn.phaseName, 'DAWN');
+  assert.equal(day.phaseName, 'DAY');
+  assert.equal(dusk.phaseName, 'DUSK');
+  assert.equal(night.phaseName, 'NIGHT');
+  assert.equal(night.hoursColor, '#00BCD1');
+  assert.equal(night.minutesColor, '#A4D65E');
+  assert.equal(night.secondsColor, '#DD659C');
+  assert.ok(day.sun.opacity > 0.7);
+  assert.ok(night.moon.opacity > 0.5);
+  assert.ok(night.starOpacity > 0.7);
+
+  assert.deepEqual(resolveApprovedTimetable([], 'RUNNING', 50), []);
+  const tt = resolveApprovedTimetable([{ time: '15 DEC', title: 'Start' }, { time: '16 DEC', title: 'End' }], 'RUNNING', 50);
+  assert.equal(tt[0].phaseState, 'completed');
+  assert.equal(tt[1].phaseState, 'current');
+
+  const [appSrc, navSrc, regSrc, previewSrc, drumSrc] = await Promise.all([
+    fs.readFile(path.resolve('src/App.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/Navbar.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/pages/RegisterPage.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/live/PreviewSimulatorDrawer.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/live/MechanicalDigitDrum.jsx'), 'utf8')
+  ]);
+  assert.match(appSrc, /lazy\(\(\)\s*=>\s*import\(['"]\.\/pages\/LiveArenaPage['"]\)\)/);
+  assert.match(appSrc, /path="\/live"/);
+  assert.match(navSrc, /24H CLOCK/);
+  assert.doesNotMatch(regSrc, /RollingClockStage|arenaClock|LiveArena/);
+  assert.match(previewSrc, /PREVIEW MODE, NOT THE LIVE CLOCK/);
+  assert.doesNotMatch(previewSrc, /adminUpdateEventState/);
+  assert.match(drumSrc, /prefers-reduced-motion:\s*reduce/);
 });

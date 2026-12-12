@@ -139,15 +139,15 @@ export default function MechanicalDigitDrum({
   const isLaunchSize = size === 'launch';
   const boxStyle = isLaunchSize
     ? {
-        width: 'clamp(5.4rem, 15vw, 8.2rem)',
-        height: 'clamp(6.8rem, 19vw, 10.4rem)',
-        fontSize: 'clamp(3.6rem, 10.5vw, 6.2rem)',
+        width: 'clamp(4.4rem, 12vw, 6.4rem)',
+        height: 'clamp(5.2rem, 13.5vw, 7.6rem)',
+        fontSize: 'clamp(2.8rem, 8vw, 4.8rem)',
         backgroundColor: isNightDimmed ? '#11131A' : '#14141B'
       }
     : {
-        width: 'clamp(2.35rem, 8.8vw, 5.4rem)',
-        height: 'clamp(3.3rem, 11.8vw, 7.3rem)',
-        fontSize: 'clamp(1.65rem, 6.2vw, 4.35rem)',
+        width: 'clamp(1.95rem, 8.4vw, 5.4rem)',
+        height: 'clamp(2.9rem, 11.4vw, 7.3rem)',
+        fontSize: 'clamp(1.45rem, 5.9vw, 4.35rem)',
         backgroundColor: isNightDimmed ? '#11131A' : '#14141B'
       };
 

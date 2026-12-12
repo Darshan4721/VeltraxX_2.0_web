@@ -215,7 +215,7 @@ export default function LaunchSequenceController({
     canLaunch && (phase === 'idle' || phase === 'holding' || phase === 'error' || phase === 'countdown');
 
   return (
-    <div ref={rootRef} className="w-full max-w-4xl flex flex-col items-center gap-3 relative z-20">
+    <div ref={rootRef} className="w-full max-w-4xl flex flex-col items-center gap-3 z-20">
       {/* Standby Launch Action Surface (kept mounted into countdown start so GSAP morphs cleanly) */}
       {showLaunchSurface && (
         <div className="w-full flex flex-col items-center gap-2.5">
@@ -266,16 +266,16 @@ export default function LaunchSequenceController({
         </div>
       )}
 
-      {/* Continuous Center Morph Overlay during 3 -> 2 -> 1 -> Confirm -> GO */}
+      {/* Continuous Center Morph Overlay anchored to Obsidian Countdown Frame during 3 -> 2 -> 1 -> Confirm -> GO */}
       {isOverlaySequence && (
         <div
-          className="fixed sm:absolute inset-0 z-40 flex items-center justify-center bg-[#0D0D11]/92 backdrop-blur-sm rounded-3xl p-4"
+          className="absolute inset-0 z-40 flex items-center justify-center bg-[#0D0D11]/94 backdrop-blur-sm rounded-2xl sm:rounded-3xl p-3 sm:p-5"
           role="status"
           aria-live="polite"
         >
           <div
             ref={centralApertureRef}
-            className="flex flex-col items-center gap-4 bg-[#111116] border-3 border-[#FFE500] rounded-3xl px-8 py-7 shadow-[6px_6px_0px_0px_#FFE500]"
+            className="flex flex-col items-center gap-2.5 sm:gap-3 bg-[#111116] border-3 border-[#FFE500] rounded-2xl sm:rounded-3xl px-6 sm:px-8 py-4 sm:py-5 shadow-[6px_6px_0px_0px_#FFE500] max-w-full"
           >
             <div className="font-mono text-[11px] font-black uppercase tracking-[0.25em] text-[#FFE500]">
               {phase === 'confirming'
@@ -311,7 +311,7 @@ export default function LaunchSequenceController({
             <div className="font-mono text-xs text-white/70 font-bold">
               {phase === 'confirming'
                 ? 'Awaiting authoritative database timestamp...'
-                : phase === 'go'
+                : phase === 'go' || phase === 'expanding'
                   ? '24-hour build timer active.'
                   : 'Preparing 24:00:00 arena build...'}
             </div>
