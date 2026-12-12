@@ -17,6 +17,7 @@ export default function Navbar() {
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const isHomePage = normalizedPath === '/';
   const isAboutPage = normalizedPath === '/about';
+  const isLivePage = normalizedPath === '/live';
   const isAdminPage = normalizedPath === '/admin' || normalizedPath === '/tracker';
   const isDepartmentPortal = normalizedPath === '/our_department';
 
@@ -136,10 +137,25 @@ export default function Navbar() {
 
   useEffect(() => {
     let mounted = true;
-    getPublicWindowSnapshot()
-      .then((snap) => { if (mounted && snap) setLiveWindow(snap); })
-      .catch(() => {});
-    return () => { mounted = false; };
+    const refreshNavWindow = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      getPublicWindowSnapshot()
+        .then((snap) => { if (mounted && snap) setLiveWindow(snap); })
+        .catch(() => {});
+    };
+    refreshNavWindow();
+    const interval = setInterval(refreshNavWindow, 60000);
+    const onVis = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshNavWindow();
+      }
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const navCap = Number(liveWindow?.max_teams_cap || 60);
@@ -147,6 +163,8 @@ export default function Navbar() {
   const navFeePerTeam = navFeePerHead * 3;
   const navClosed = liveWindow ? (!liveWindow.round1_open && liveWindow.registration_override !== 'force_open') : false;
   const navFull = Boolean(liveWindow?.is_capacity_full);
+  const navClockPublic = Boolean(liveWindow?.is_clock_public);
+  const navClockRunning = navClockPublic && String(liveWindow?.clock_state || '').toUpperCase() === 'RUNNING';
 
   const handleCloseDrawer = () => {
     setMobileMenuOpen(false);
@@ -161,7 +179,8 @@ export default function Navbar() {
     { label: "Downloads", anchor: "downloads" },
     { label: "Timeline", anchor: "timeline" },
     { label: "FAQs", anchor: "faqs" },
-    { label: "Our Journey", path: "/about" }
+    { label: "Our Journey", path: "/about" },
+    ...(navClockPublic ? [{ label: "24H CLOCK", path: "/live", isLiveClock: true }] : [])
   ];
 
   // Helper to calculate and animate active thick line
@@ -208,6 +227,8 @@ export default function Navbar() {
   useEffect(() => {
     if (isAboutPage) {
       setActiveKey('/about');
+    } else if (isLivePage) {
+      setActiveKey('/live');
     } else if (isHomePage) {
       if (location.hash) {
         const hash = location.hash.replace('#', '');
@@ -221,14 +242,14 @@ export default function Navbar() {
     } else {
       setActiveKey(null);
     }
-  }, [location.pathname, location.hash, isAboutPage, isHomePage]);
+  }, [location.pathname, location.hash, isAboutPage, isLivePage, isHomePage]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       updateActiveLine(true);
     }, 40);
     return () => clearTimeout(timer);
-  }, [activeKey, location.pathname]);
+  }, [activeKey, location.pathname, navClockPublic]);
 
   // Recalibrate line on window resize (debounced + passive) and font load
   useEffect(() => {
@@ -467,7 +488,9 @@ export default function Navbar() {
             <nav 
               ref={navContainerRef}
               onMouseLeave={handleNavMouseLeave}
-              className="relative hidden min-[1150px]:flex items-center gap-4 xl:gap-6 shrink-0 py-1"
+              className={`relative hidden min-[1150px]:flex items-center shrink-0 py-1 ${
+                navClockPublic ? 'gap-3 xl:gap-4' : 'gap-4 xl:gap-6'
+              }`}
             >
               {/* Thicker Active Marker (Where the user is currently) */}
               <div
@@ -498,13 +521,19 @@ export default function Navbar() {
                       to={item.path}
                       onMouseEnter={() => handleItemHover(idx)}
                       onClick={(e) => handleItemClick(item, idx, e)}
-                      className={`text-sm font-extrabold transition-colors py-1.5 whitespace-nowrap select-none ${
+                      className={`text-sm font-extrabold transition-colors py-1.5 whitespace-nowrap select-none inline-flex items-center gap-1.5 ${
                         isActive
                           ? 'text-[#111116]'
                           : 'text-[#111116]/65 hover:text-[#111116]'
                       }`}
                     >
-                      {item.label}
+                      {item.isLiveClock && navClockRunning && (
+                        <span
+                          aria-hidden="true"
+                          className="w-2 h-2 rounded-full bg-[#FF2E93] animate-pulse-live shrink-0"
+                        />
+                      )}
+                      <span>{item.label}</span>
                     </Link>
                   );
                 }
@@ -517,13 +546,19 @@ export default function Navbar() {
                       to={`/#${item.anchor}`}
                       onMouseEnter={() => handleItemHover(idx)}
                       onClick={(e) => handleItemClick(item, idx, e)}
-                      className={`text-sm font-extrabold transition-colors py-1.5 whitespace-nowrap select-none ${
+                      className={`text-sm font-extrabold transition-colors py-1.5 whitespace-nowrap select-none inline-flex items-center gap-1.5 ${
                         isActive
                           ? 'text-[#111116]'
                           : 'text-[#111116]/65 hover:text-[#111116]'
                       }`}
                     >
-                      {item.label}
+                      {item.isLiveClock && navClockRunning && (
+                        <span
+                          aria-hidden="true"
+                          className="w-2 h-2 rounded-full bg-[#FF2E93] animate-pulse-live shrink-0"
+                        />
+                      )}
+                      <span>{item.label}</span>
                     </Link>
                   );
                 }
@@ -758,7 +793,15 @@ export default function Navbar() {
                             : 'text-white/90 hover:text-[#FFE500] hover:bg-white/5'
                         }`}
                       >
-                        <span>{item.label}</span>
+                        <span className="inline-flex items-center gap-2">
+                          {item.isLiveClock && navClockRunning && (
+                            <span
+                              aria-hidden="true"
+                              className="w-2 h-2 rounded-full bg-[#FF2E93] animate-pulse-live shrink-0"
+                            />
+                          )}
+                          <span>{item.label}</span>
+                        </span>
                         <span className="font-mono text-xs">{isActive ? '●' : '→'}</span>
                       </Link>
                     );
@@ -776,7 +819,15 @@ export default function Navbar() {
                             : 'text-white/90 hover:text-[#FFE500] hover:bg-white/5'
                         }`}
                       >
-                        <span>{item.label}</span>
+                        <span className="inline-flex items-center gap-2">
+                          {item.isLiveClock && navClockRunning && (
+                            <span
+                              aria-hidden="true"
+                              className="w-2 h-2 rounded-full bg-[#FF2E93] animate-pulse-live shrink-0"
+                            />
+                          )}
+                          <span>{item.label}</span>
+                        </span>
                         <span className="font-mono text-xs text-white/40">{isActive ? '●' : '→'}</span>
                       </Link>
                     );

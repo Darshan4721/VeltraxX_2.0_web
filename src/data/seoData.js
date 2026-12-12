@@ -497,6 +497,17 @@ export const PRIVATE_PORTAL_SEO = {
     twitterCard: 'summary_large_image',
     schemas: []
   },
+  '/live': {
+    path: '/live',
+    robots: 'index, follow',
+    title: '24H Live Arena Clock · VELTRAXX 2.0 | SIET Coimbatore',
+    description: 'Official 24-hour onsite hackathon countdown timer, live broadcasts, and approved arena schedule for VELTRAXX 2.0 at SIET Coimbatore.',
+    canonical: `${BASE_URL}/live`,
+    ogType: 'website',
+    ogImage: DEFAULT_OG_IMAGE,
+    twitterCard: 'summary_large_image',
+    schemas: []
+  },
   '/404': {
     path: '/404',
     robots: 'noindex, nofollow, noarchive',

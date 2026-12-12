@@ -15,6 +15,7 @@ const TrackerPage = lazy(() => import('./pages/TrackerPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
 const OurDepartmentPage = lazy(() => import('./pages/OurDepartmentPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const LiveArenaPage = lazy(() => import('./pages/LiveArenaPage'));
 
 function Telemetry() {
   const location = useLocation();
@@ -65,6 +66,7 @@ export default function App() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/our_department" element={<OurDepartmentPage />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+              <Route path="/live" element={<LiveArenaPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/submit-ppt" element={<SubmitPptPage />} />
               <Route path="/round2-confirm" element={<Round2ConfirmPage />} />
