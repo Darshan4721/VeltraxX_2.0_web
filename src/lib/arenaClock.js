@@ -448,6 +448,48 @@ export function buildClockTransitionPatch({
 }
 
 /**
+ * Adjusts remaining clock duration by deltaMs (e.g., +/- 60s or +/- 5m) while RUNNING or PAUSED
+ * using existing clock_start_timestamp & clock_end_timestamp columns.
+ */
+export function buildTimeAdjustmentPatch({
+  deltaMs,
+  currentEventState,
+  isClockPublic,
+  announcementText,
+  serverOffsetMs = 0,
+  nowMs = Date.now()
+}) {
+  const status = String(currentEventState?.clock_state || 'STOPPED').toUpperCase();
+  if (status !== 'RUNNING' && status !== 'PAUSED') {
+    throw new Error('Time adjustments are only available while the clock is RUNNING or PAUSED.');
+  }
+
+  const authoritativeNowMs = nowMs + (Number.isFinite(serverOffsetMs) ? serverOffsetMs : 0);
+  const { remainingMs } = computeAuthoritativeRemainingMs(currentEventState, serverOffsetMs, nowMs);
+  const adjustedRemaining = Math.max(1000, Math.min(ARENA_DURATION_MS, remainingMs + Number(deltaMs || 0)));
+
+  if (status === 'PAUSED') {
+    return {
+      is_clock_public: Boolean(isClockPublic),
+      clock_state: 'PAUSED',
+      live_announcement_text: announcementText,
+      clock_start_timestamp: new Date(authoritativeNowMs).toISOString(),
+      clock_end_timestamp: new Date(authoritativeNowMs + Math.min(ARENA_DURATION_MS - 1, adjustedRemaining)).toISOString(),
+      clear_clock_timestamps: false
+    };
+  }
+
+  return {
+    is_clock_public: Boolean(isClockPublic),
+    clock_state: 'RUNNING',
+    live_announcement_text: announcementText,
+    clock_start_timestamp: new Date(authoritativeNowMs - (ARENA_DURATION_MS - adjustedRemaining)).toISOString(),
+    clock_end_timestamp: new Date(authoritativeNowMs + adjustedRemaining).toISOString(),
+    clear_clock_timestamps: false
+  };
+}
+
+/**
  * Derives completed/current/upcoming phase states strictly from approved eventConfig.finaleSchedule
  * without inventing clock times or extra entries.
  */

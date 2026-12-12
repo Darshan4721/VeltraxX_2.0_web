@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import SeoHead from '../components/common/SeoHead';
 import Footer from '../components/Footer';
-import RollingClockStage from '../components/live/RollingClockStage';
+import KineticClockStage from '../components/live/KineticClockStage';
 import ArenaTimetable from '../components/live/ArenaTimetable';
 import PreviewSimulatorDrawer from '../components/live/PreviewSimulatorDrawer';
 import { getLiveArenaSnapshot } from '../lib/publicApi';
@@ -244,10 +244,10 @@ export default function LiveArenaPage() {
             {/* B & C. Primary Countdown Stage + Silicon Horizon + Progress */}
             <div
               ref={stageWrapRef}
-              className={isFullscreen ? 'bg-[#0D0D11] min-h-screen flex flex-col justify-center p-4 sm:p-10' : ''}
+              className={isFullscreen ? 'min-h-screen flex flex-col justify-center' : ''}
             >
-              <RollingClockStage
-                mode="display"
+              <KineticClockStage
+                fullViewport={isFullscreen}
                 eventState={arenaSnap?.eventState}
                 serverOffsetMs={arenaSnap?.serverOffsetMs || 0}
                 previewOverride={previewOverride}

@@ -76,7 +76,7 @@ import {
 const AUTH_STORAGE_KEY = 'veltraxx_admin_auth_v2';
 const EVENT_STATE_STORAGE_KEY = 'veltraxx_event_state';
 
-export default function TrackerPage() {
+export default function TrackerPage({ initialTab = 'ROUND1' }) {
   const [authData, setAuthData] = useState(() => {
     try {
       const stored = sessionStorage.getItem(AUTH_STORAGE_KEY);
@@ -94,7 +94,7 @@ export default function TrackerPage() {
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
 
   // Chrome-Style Tab State: 'ROUND1' | 'ROUND2' | 'ATTENDANCE' | 'CLOCK'
-  const [activeTab, setActiveTab] = useState('ROUND1');
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Teams Roster
   const [teams, setTeams] = useState([]);

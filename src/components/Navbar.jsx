@@ -18,7 +18,7 @@ export default function Navbar() {
   const isHomePage = normalizedPath === '/';
   const isAboutPage = normalizedPath === '/about';
   const isLivePage = normalizedPath === '/live';
-  const isAdminPage = normalizedPath === '/admin' || normalizedPath === '/tracker';
+  const isAdminPage = normalizedPath === '/admin' || normalizedPath === '/tracker' || normalizedPath.startsWith('/admin/clock');
   const isDepartmentPortal = normalizedPath === '/our_department';
 
   // Floating Interactive Round 1 Architecture Badge State

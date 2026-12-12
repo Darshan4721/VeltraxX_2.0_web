@@ -19,6 +19,7 @@ function getReducedMotion() {
 export default function MechanicalDigitDrum({
   digit = '0',
   color = '#00E5FF',
+  shadowColor = '#111116',
   label = '',
   isNightDimmed = false,
   instant = false,
@@ -139,16 +140,18 @@ export default function MechanicalDigitDrum({
   const isLaunchSize = size === 'launch';
   const boxStyle = isLaunchSize
     ? {
-        width: 'clamp(4.4rem, 12vw, 6.4rem)',
-        height: 'clamp(5.2rem, 13.5vw, 7.6rem)',
-        fontSize: 'clamp(2.8rem, 8vw, 4.8rem)',
-        backgroundColor: isNightDimmed ? '#11131A' : '#14141B'
+        width: 'clamp(7.2rem, 20vw, 12.5rem)',
+        height: 'clamp(9.4rem, 26vw, 16rem)',
+        fontSize: 'clamp(4.8rem, 15vw, 9.8rem)',
+        backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
+        boxShadow: `6px 6px 0px 0px ${shadowColor}`
       }
     : {
-        width: 'clamp(1.95rem, 8.4vw, 5.4rem)',
-        height: 'clamp(2.9rem, 11.4vw, 7.3rem)',
-        fontSize: 'clamp(1.45rem, 5.9vw, 4.35rem)',
-        backgroundColor: isNightDimmed ? '#11131A' : '#14141B'
+        width: 'clamp(2.55rem, 11.2vw, 7.6rem)',
+        height: 'clamp(3.85rem, 15.8vw, 10.6rem)',
+        fontSize: 'clamp(1.95rem, 8.6vw, 6.4rem)',
+        backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
+        boxShadow: `4px 4px 0px 0px ${shadowColor}`
       };
 
   const centerFaceChar = isRolling ? prevChar : nextChar;
@@ -158,7 +161,7 @@ export default function MechanicalDigitDrum({
 
   return (
     <div
-      className="arena-drum-viewport relative rounded-xl sm:rounded-2xl border border-white/12 shadow-[inset_0_2px_8px_rgba(0,0,0,0.72)] select-none"
+      className="arena-drum-viewport relative rounded-xl sm:rounded-2xl border-2 sm:border-3 border-[#111116] select-none"
       style={boxStyle}
       aria-label={label ? `${label}: ${nextChar}` : undefined}
       data-digit={nextChar}
@@ -189,7 +192,7 @@ export default function MechanicalDigitDrum({
           {topHorizonChar ? (
             <div
               aria-hidden="true"
-              className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums opacity-20"
+              className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums opacity-12"
               style={{
                 color,
                 transform: `rotateX(${STEP_DEG * 2}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
@@ -203,7 +206,7 @@ export default function MechanicalDigitDrum({
           <div
             aria-hidden="true"
             className={`arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums ${
-              isRolling ? 'opacity-95' : 'opacity-22'
+              isRolling ? 'opacity-95' : 'opacity-14'
             }`}
             style={{
               color,
@@ -227,7 +230,7 @@ export default function MechanicalDigitDrum({
           {/* Lower Receding Face (-48deg) */}
           <div
             aria-hidden="true"
-            className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums opacity-22"
+            className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums opacity-14"
             style={{
               color,
               transform: `rotateX(-${STEP_DEG}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
