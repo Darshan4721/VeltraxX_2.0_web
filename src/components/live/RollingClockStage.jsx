@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Clock, Maximize2, Minimize2, Radio } from 'lucide-react';
 import MechanicalDigitDrum from './MechanicalDigitDrum';
 import {
@@ -7,19 +7,25 @@ import {
   getSiliconHorizonTheme
 } from '../../lib/arenaClock';
 
-function DigitPair({ digits, color, unitLabel, isNightDimmed }) {
+function DigitPair({ digits, color, unitLabel, maxTens = 9, isNightDimmed, instant, rollDurationMs }) {
   return (
     <div className="flex flex-col items-center">
       <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2">
         <MechanicalDigitDrum
           digit={digits[0]}
           color={color}
+          maxDigit={maxTens}
           isNightDimmed={isNightDimmed}
+          instant={instant}
+          durationMs={rollDurationMs}
         />
         <MechanicalDigitDrum
           digit={digits[1]}
           color={color}
+          maxDigit={9}
           isNightDimmed={isNightDimmed}
+          instant={instant}
+          durationMs={rollDurationMs}
         />
       </div>
       <span className="font-mono text-[9px] sm:text-[10px] md:text-xs font-bold uppercase tracking-[0.22em] text-white/60 mt-1.5 sm:mt-2">
@@ -51,7 +57,8 @@ function ColonDivider({ isRunning }) {
 
 /**
  * Shared Live Arena stage used identically in both Coordinator Controller (`mode="admin"`)
- * and Public Display (`mode="display"`). Isolates 1s aligned clock ticks internally.
+ * and Public Display (`mode="display"`). Isolates 1s aligned clock ticks internally and snaps
+ * without an animation storm on initial load, tab refocus, or large server sync jumps.
  */
 export default function RollingClockStage({
   mode = 'display',
@@ -62,12 +69,31 @@ export default function RollingClockStage({
   isFullscreen = false,
   onToggleFullscreen = null,
   announcementText = '',
+  backgroundSlot = null,
+  renderBackground = null,
+  launchOverlaySlot = null,
   children = null
 }) {
   const [tickNowMs, setTickNowMs] = useState(() => Date.now());
+  const isFirstPaintRef = useRef(true);
+  const forceInstantRef = useRef(true);
+  const prevFormattedRef = useRef(null);
+  const prevRemainingRef = useRef(null);
+  const prevStatusRef = useRef(null);
+
+  // Aligned second-boundary tick (plus smooth frame updates during accelerated preview)
+  const previewSpeed = previewOverride?.active ? Number(previewOverride.speed || 1) : 1;
 
   useEffect(() => {
     let timerId = null;
+    if (previewOverride?.active && previewSpeed > 1) {
+      const intervalMs = previewSpeed >= 3600 ? 120 : previewSpeed >= 600 ? 150 : 200;
+      timerId = setInterval(() => {
+        setTickNowMs(Date.now());
+      }, intervalMs);
+      return () => clearInterval(timerId);
+    }
+
     const scheduleNextTick = () => {
       const now = Date.now();
       const delay = 1000 - (now % 1000) + 12;
@@ -80,6 +106,19 @@ export default function RollingClockStage({
     return () => {
       if (timerId) clearTimeout(timerId);
     };
+  }, [previewOverride?.active, previewSpeed]);
+
+  // Snap immediately without roll storm when tab returns from background
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') {
+        forceInstantRef.current = true;
+        setTickNowMs(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => document.removeEventListener('visibilitychange', onVisChange);
   }, []);
 
   const authSnap = computeAuthoritativeRemainingMs(
@@ -89,6 +128,30 @@ export default function RollingClockStage({
     previewOverride
   );
   const { digits, formatted } = formatClockDigits(authSnap.remainingMs);
+
+  // Detect large jumps or mode switches -> snap cleanly instead of creating an animation storm
+  const deltaRemaining = prevRemainingRef.current !== null
+    ? Math.abs(authSnap.remainingMs - prevRemainingRef.current)
+    : 0;
+  const statusChanged = prevStatusRef.current !== null && prevStatusRef.current !== authSnap.status;
+  const isAccelerated = Boolean(previewOverride?.active && previewSpeed > 1);
+  const shouldSnapInstant =
+    isFirstPaintRef.current ||
+    forceInstantRef.current ||
+    statusChanged ||
+    (!isAccelerated && deltaRemaining > 2600);
+
+  const rollDurationMs = isAccelerated
+    ? (previewSpeed >= 3600 ? 140 : previewSpeed >= 600 ? 180 : 260)
+    : 400;
+
+  useEffect(() => {
+    isFirstPaintRef.current = false;
+    forceInstantRef.current = false;
+    prevFormattedRef.current = formatted;
+    prevRemainingRef.current = authSnap.remainingMs;
+    prevStatusRef.current = authSnap.status;
+  });
 
   const solarUtcMs = previewOverride?.active && previewOverride?.simulatedUtcMs
     ? previewOverride.simulatedUtcMs
@@ -122,15 +185,15 @@ export default function RollingClockStage({
   return (
     <section
       aria-label="VELTRAXX 2.0 24-Hour Arena Clock Stage"
-      className={`relative rounded-3xl border-3 border-[#111116] overflow-hidden transition-colors duration-700 ${
-        theme.isDark
-          ? 'bg-[#10141E] shadow-[6px_6px_0px_0px_#FFE500]'
-          : 'bg-[#141827] shadow-[6px_6px_0px_0px_#FFE500]'
-      }`}
+      data-clock-status={authSnap.status}
+      data-solar-phase={theme.phaseName}
+      className="relative rounded-3xl border-3 border-[#111116] overflow-hidden shadow-[6px_6px_0px_0px_#FFE500] transition-colors duration-700"
       style={{
         background: `linear-gradient(180deg, ${theme.skyTop} 0%, ${theme.skyMid} 52%, ${theme.skyLow} 100%)`
       }}
     >
+      {renderBackground ? renderBackground(theme) : backgroundSlot}
+
       <div className="relative z-10 px-3 sm:px-6 md:px-10 py-6 sm:py-8 md:py-10 flex flex-col items-center gap-5 sm:gap-6">
         {/* Top Stage Bar */}
         <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 bg-[#0D0D11]/92 text-white px-3.5 sm:px-4 py-2.5 rounded-xl border-2 border-[#111116] shadow-[3px_3px_0px_0px_#111116]">
@@ -159,7 +222,7 @@ export default function RollingClockStage({
           </div>
         </div>
 
-        {/* Obsidian Countdown Frame (Hero Reference Styling) */}
+        {/* Obsidian Countdown Frame */}
         <div className="w-full max-w-4xl bg-[#0D0D11] text-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 md:p-8 border-3 border-[#111116] shadow-[6px_6px_0px_0px_#FFE500] relative overflow-hidden">
           <div
             aria-hidden="true"
@@ -184,31 +247,41 @@ export default function RollingClockStage({
             </span>
           </div>
 
-          {/* 6-Digit Single Horizontal Row */}
+          {/* 6-Digit Single Horizontal Row (aria-live="off" avoids announcing every second) */}
           <div
             role="timer"
-            aria-label={`Remaining arena time ${formatted}`}
+            aria-live="off"
+            aria-label="24-hour competition countdown"
             className="flex items-center justify-center gap-1 sm:gap-2.5 md:gap-4 relative z-10"
           >
             <DigitPair
               digits={[digits[0], digits[1]]}
               color={theme.hoursColor}
               unitLabel="Hours"
+              maxTens={2}
               isNightDimmed={theme.isDark}
+              instant={shouldSnapInstant}
+              rollDurationMs={rollDurationMs}
             />
             <ColonDivider isRunning={isRunning} />
             <DigitPair
               digits={[digits[2], digits[3]]}
               color={theme.minutesColor}
               unitLabel="Mins"
+              maxTens={5}
               isNightDimmed={theme.isDark}
+              instant={shouldSnapInstant}
+              rollDurationMs={rollDurationMs}
             />
             <ColonDivider isRunning={isRunning} />
             <DigitPair
               digits={[digits[4], digits[5]]}
               color={theme.secondsColor}
               unitLabel="Secs"
+              maxTens={5}
               isNightDimmed={theme.isDark}
+              instant={shouldSnapInstant}
+              rollDurationMs={rollDurationMs}
             />
           </div>
 
@@ -224,9 +297,10 @@ export default function RollingClockStage({
               />
             </div>
           </div>
+
+          {launchOverlaySlot}
         </div>
 
-        {/* Optional Embedded Slot (Launch Overlay / Announcement Strip) */}
         {children}
 
         {announcementText ? (
