@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import RollingClockStage from './RollingClockStage';
 import LaunchSequenceController from './LaunchSequenceController';
+import PreviewSimulatorDrawer from './PreviewSimulatorDrawer';
 import { buildClockTransitionPatch } from '../../lib/arenaClock';
 import { getLiveArenaSnapshot } from '../../lib/publicApi';
 
@@ -28,16 +29,16 @@ export default function AdminClockWorkspace({
   announcementText,
   onAnnouncementChange,
   onApplyEventPatch,
-  onRefreshOverview,
-  previewSlot = null,
-  previewOverride = null,
-  nightDimmed = false
+  onRefreshOverview
 }) {
   const [busyAction, setBusyAction] = useState(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [broadcastFeedback, setBroadcastFeedback] = useState('');
   const [errorFeedback, setErrorFeedback] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [previewOverride, setPreviewOverride] = useState(null);
+  const [replaySignal, setReplaySignal] = useState(0);
+  const [nightDimmed, setNightDimmed] = useState(false);
 
   const stageContainerRef = useRef(null);
   const mutationLockRef = useRef(false);
@@ -292,14 +293,23 @@ export default function AdminClockWorkspace({
             <div className="mt-5 flex justify-center">
               <LaunchSequenceController
                 canLaunch={isStandby && !previewOverride?.active}
-                isPreviewReplay={false}
-                previewReplaySignal={previewOverride?.replaySignal || 0}
+                isPreviewReplay={Boolean(previewOverride?.active)}
+                previewReplaySignal={replaySignal}
                 onCommitLaunch={handleLaunchCommit}
                 onRefreshAuthoritativeState={onRefreshOverview}
               />
             </div>
           }
-        />
+        >
+          {previewOverride?.active && (
+            <div
+              role="status"
+              className="w-full max-w-4xl bg-[#FFE500] text-[#111116] px-4 py-2 rounded-xl border-2 border-[#111116] font-mono text-xs font-black uppercase tracking-wider text-center"
+            >
+              PREVIEW MODE, NOT THE LIVE CLOCK
+            </div>
+          )}
+        </RollingClockStage>
       </div>
 
       {/* BOTTOM CONTROLS WORKSPACE */}
@@ -410,8 +420,13 @@ export default function AdminClockWorkspace({
         </div>
       </div>
 
-      {/* Collapsible Preview Controls Slot (Checkpoint 8) */}
-      {previewSlot}
+      {/* Collapsible Preview & Simulator Drawer */}
+      <PreviewSimulatorDrawer
+        onPreviewStateChange={setPreviewOverride}
+        onTriggerLaunchReplay={() => setReplaySignal((n) => n + 1)}
+        nightDimmed={nightDimmed}
+        onNightDimmedChange={setNightDimmed}
+      />
 
       {(broadcastFeedback || errorFeedback) && (
         <div

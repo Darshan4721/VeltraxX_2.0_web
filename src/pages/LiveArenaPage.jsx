@@ -16,6 +16,8 @@ import {
 import SeoHead from '../components/common/SeoHead';
 import Footer from '../components/Footer';
 import RollingClockStage from '../components/live/RollingClockStage';
+import ArenaTimetable from '../components/live/ArenaTimetable';
+import PreviewSimulatorDrawer from '../components/live/PreviewSimulatorDrawer';
 import { getLiveArenaSnapshot } from '../lib/publicApi';
 import { computeAuthoritativeRemainingMs, formatClockDigits } from '../lib/arenaClock';
 
@@ -23,10 +25,7 @@ import { computeAuthoritativeRemainingMs, formatClockDigits } from '../lib/arena
  * Dedicated Public 24-Hour Live Arena Display (`/live`).
  * Inherits VELTRAXX 2.0 typography, Neo-Brutalist cards, shadows, and palette.
  */
-export default function LiveArenaPage({
-  timetableRenderer = null,
-  previewOverride = null
-}) {
+export default function LiveArenaPage() {
   const [searchParams] = useSearchParams();
   const [arenaSnap, setArenaSnap] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,6 +33,7 @@ export default function LiveArenaPage({
   const [nightDimmed, setNightDimmed] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [previewOverride, setPreviewOverride] = useState(null);
 
   const stageWrapRef = useRef(null);
   const lastSoundMinuteRef = useRef(null);
@@ -319,8 +319,20 @@ export default function LiveArenaPage({
               </div>
             )}
 
-            {/* E. Approved Timetable Integration Slot */}
-            {timetableRenderer ? timetableRenderer({ clockStatus: authSnap.status, progressPct: authSnap.progressPct }) : null}
+            {/* E. Approved Timetable Integration */}
+            <ArenaTimetable
+              clockStatus={authSnap.status}
+              progressPct={authSnap.progressPct}
+            />
+
+            {/* Optional Local Preview Controls (Mock/Preview Isolation Only) */}
+            {previewQueryAllowed && (
+              <PreviewSimulatorDrawer
+                onPreviewStateChange={setPreviewOverride}
+                nightDimmed={nightDimmed}
+                onNightDimmedChange={setNightDimmed}
+              />
+            )}
           </>
         )}
       </div>
