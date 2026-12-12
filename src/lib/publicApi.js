@@ -45,6 +45,64 @@ export async function getLiveEventState() {
 }
 
 /**
+ * Fetches authoritative event_state alongside server UTC timestamp (RTT midpoint adjusted)
+ * so both /live and the admin controller compute offset-corrected 24H countdowns.
+ */
+export async function getLiveArenaSnapshot() {
+  const defaultState = {
+    id: 1,
+    is_clock_public: false,
+    clock_state: 'STOPPED',
+    clock_start_timestamp: null,
+    clock_end_timestamp: null,
+    updated_at: null,
+    live_announcement_text: 'Welcome to VELTRAXX 2.0. The 24-Hour Offline Arena is initializing.'
+  };
+
+  if (!IS_MOCK_ENV) {
+    try {
+      const headers = {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json'
+      };
+      const t0 = Date.now();
+      const [evRes, wsRes] = await Promise.all([
+        fetch(`${SUPABASE_URL}/rest/v1/event_state?id=eq.1&select=*`, { cache: 'no-store', headers }),
+        fetch(`${SUPABASE_URL}/rest/v1/rpc/get_window_status`, { method: 'POST', cache: 'no-store', headers, body: '{}' })
+      ]);
+      const t1 = Date.now();
+      const evData = evRes.ok ? await evRes.json().catch(() => []) : [];
+      const ws = wsRes.ok ? await wsRes.json().catch(() => null) : null;
+      const ev = Array.isArray(evData) && evData[0] ? evData[0] : null;
+      const serverUtcStr = ws?.now_utc || evRes.headers?.get?.('date') || null;
+      const parsedServer = serverUtcStr ? Date.parse(serverUtcStr) : NaN;
+      const clientMidpoint = (t0 + t1) / 2;
+      const serverOffsetMs = Number.isFinite(parsedServer) ? Math.round(parsedServer - clientMidpoint) : 0;
+
+      if (ev) {
+        return {
+          ok: true,
+          eventState: ev,
+          serverNowUtc: serverUtcStr,
+          serverOffsetMs
+        };
+      }
+    } catch (err) {
+      console.warn('[ArenaSnapshot] Live fetch error:', err);
+    }
+  }
+
+  const fallback = await getLiveEventState();
+  return {
+    ok: IS_MOCK_ENV,
+    eventState: { ...defaultState, ...(fallback || {}) },
+    serverNowUtc: new Date().toISOString(),
+    serverOffsetMs: 0
+  };
+}
+
+/**
  * Lightweight public window status & capacity reader (zero Supabase SDK import).
  */
 export async function getPublicWindowSnapshot() {
@@ -83,6 +141,10 @@ export async function getPublicWindowSnapshot() {
           round2_fee_per_member: Number(ws?.round2_fee_per_member ?? ev?.round2_fee_per_member ?? defaultFee),
           is_clock_public: Boolean(ev?.is_clock_public),
           clock_state: ev?.clock_state || 'STOPPED',
+          clock_start_timestamp: ev?.clock_start_timestamp || null,
+          clock_end_timestamp: ev?.clock_end_timestamp || null,
+          updated_at: ev?.updated_at || null,
+          server_now_utc: ws?.now_utc || null,
           live_announcement_text: ev?.live_announcement_text || ''
         };
       }
@@ -121,6 +183,10 @@ export async function getPublicWindowSnapshot() {
     round2_fee_per_member: Number(ev?.round2_fee_per_member ?? defaultFee),
     is_clock_public: Boolean(ev?.is_clock_public),
     clock_state: ev?.clock_state || 'STOPPED',
+    clock_start_timestamp: ev?.clock_start_timestamp || null,
+    clock_end_timestamp: ev?.clock_end_timestamp || null,
+    updated_at: ev?.updated_at || null,
+    server_now_utc: new Date().toISOString(),
     live_announcement_text: ev?.live_announcement_text || ''
   };
 }

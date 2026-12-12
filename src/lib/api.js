@@ -1559,7 +1559,8 @@ export async function adminUpdateEventState(authToken, patch) {
   return {
     success: true,
     event_state: nextState,
-    window_status: await getWindowStatus()
+    window_status: await getWindowStatus(),
+    server_now_utc: new Date().toISOString()
   };
 }
 

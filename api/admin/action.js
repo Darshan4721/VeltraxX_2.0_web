@@ -194,6 +194,7 @@ export default async function handler(req, res) {
           success: true,
           event_state: Array.isArray(eventStates) ? eventStates[0] : null,
           window_status: windowStatus,
+          server_now_utc: windowStatus?.now_utc || new Date().toISOString(),
           sync_jobs: syncJobs || [],
           recent_attempts: recentAttempts || [],
           audit_logs: auditLogs || []
@@ -287,7 +288,12 @@ export default async function handler(req, res) {
           p_clear_clock_timestamps: clearClockTimestamps
         });
         const windowStatus = await callRpc('get_window_status');
-        return res.status(200).json({ success: true, event_state: updated, window_status: windowStatus });
+        return res.status(200).json({
+          success: true,
+          event_state: updated,
+          window_status: windowStatus,
+          server_now_utc: windowStatus?.now_utc || new Date().toISOString()
+        });
       }
 
       if (op === 'attendance') {
