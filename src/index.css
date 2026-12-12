@@ -354,4 +354,51 @@
   box-shadow: 0 10px 20px -4px rgba(17, 17, 22, 0.2), 3px 3px 0px 0px #111116;
 }
 
+/* =========================================================================
+   VELTRAXX 2.0 · Mechanical 3D Cylinder Clock & Hold-to-Launch Tokens
+   ========================================================================= */
+.arena-drum-viewport {
+  perspective: 920px;
+  perspective-origin: 50% 50%;
+  overflow: hidden;
+  position: relative;
+}
+
+.arena-drum-wheel {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.arena-drum-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.arena-drum-cylinder-shade {
+  background: linear-gradient(
+    180deg,
+    rgba(9, 10, 15, 0.72) 0%,
+    rgba(9, 10, 15, 0.14) 24%,
+    rgba(255, 255, 255, 0.03) 49%,
+    rgba(9, 10, 15, 0.18) 76%,
+    rgba(9, 10, 15, 0.78) 100%
+  );
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-sky-cloud,
+  .arena-sky-star,
+  .arena-sky-shooting-star {
+    animation: none !important;
+  }
+}
+
+.arena-tab-paused .arena-sky-cloud,
+.arena-tab-paused .arena-sky-star,
+.arena-tab-paused .arena-sky-shooting-star {
+  animation-play-state: paused !important;
+}
+
+
 
