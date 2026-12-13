@@ -1,12 +1,12 @@
-/* VELTRAXX 2.0 · Hardware Ignition Dome, Option A Typography & Stage Presentation Tokens */
+/* VELTRAXX 2.0 · Hardware Ignition Dome, Typography & Stage Presentation Tokens */
 
 .vx-font-display {
-  font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: -0.025em;
 }
 
 .vx-font-timer {
-  font-family: 'Chakra Petch', 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -35,7 +35,7 @@
     rgba(255, 229, 0, 0.09) 64%,
     transparent 76%
   );
-  animation: vx-sonar-pulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+  animation: vx-sonar-pulse 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
   pointer-events: none;
 }
 

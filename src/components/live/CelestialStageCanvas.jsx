@@ -27,11 +27,11 @@ function bindFloatingMotion(scopeEl, selector) {
 
   const ctx = gsap.context(() => {
     nodes.forEach((el, idx) => {
-      const dy = Number(el.dataset.fy ?? (idx % 2 === 0 ? 18 : -18)) * ampScale;
-      const dx = Number(el.dataset.fx ?? (idx % 3 === 0 ? 11 : -11)) * ampScale;
-      const drot = Number(el.dataset.frot ?? (idx % 2 === 0 ? 5 : -5)) * ampScale;
-      const baseDur = Number(el.dataset.fdur ?? 2.8 + (idx % 4) * 0.42) * durScale;
-      const phase = Number(el.dataset.fdelay ?? (idx * 0.71) % 3.1);
+      const dy = Number(el.dataset.fy ?? (idx % 2 === 0 ? 10 : -10)) * ampScale;
+      const dx = Number(el.dataset.fx ?? (idx % 3 === 0 ? 6 : -6)) * ampScale;
+      const drot = Number(el.dataset.frot ?? (idx % 2 === 0 ? 2 : -2)) * ampScale;
+      const baseDur = Number(el.dataset.fdur ?? 5.8 + (idx % 4) * 0.75) * durScale;
+      const phase = Number(el.dataset.fdelay ?? (idx * 0.95) % 4.5);
 
       tweens.push(
         gsap.fromTo(
@@ -120,11 +120,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Top-Left Tilted Lime Lightning Pill */}
       <div
-        data-fy="20"
-        data-fx="12"
-        data-frot="5.5"
-        data-fdur="2.7"
-        data-fdelay="0.4"
+        data-fy="10"
+        data-fx="6"
+        data-frot="2"
+        data-fdur="6.2"
+        data-fdelay="0.8"
         className="vx-float-node hidden sm:flex absolute top-[10%] left-[4%] md:left-[6.5%]"
       >
         <div className="w-28 sm:w-32 h-14 sm:h-16 bg-[#B6FF00] border-3 border-[#111116] rounded-2xl shadow-[5px_5px_0px_#111116] -rotate-[15deg] flex items-center justify-center">
@@ -134,11 +134,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Upper-Right Pink Triangle */}
       <div
-        data-fy="-18"
-        data-fx="13"
-        data-frot="7"
-        data-fdur="2.5"
-        data-fdelay="1.2"
+        data-fy="-9"
+        data-fx="6"
+        data-frot="2.5"
+        data-fdur="5.8"
+        data-fdelay="1.9"
         className="vx-float-node hidden sm:block absolute top-[5%] right-[20%] md:right-[24%]"
       >
         <svg width="42" height="42" viewBox="0 0 40 40" className="drop-shadow-[3px_3px_0px_#111116]">
@@ -150,11 +150,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
       {!compact && variant === 'launch' && (
         <>
           <div
-            data-fy="19"
-            data-fx="11"
-            data-frot="4"
-            data-fdur="3.1"
-            data-fdelay="0.8"
+            data-fy="10"
+            data-fx="5"
+            data-frot="1.8"
+            data-fdur="6.8"
+            data-fdelay="1.4"
             data-converge-wing="left"
             className="vx-float-node hidden lg:block absolute top-[33%] left-[4%] xl:left-[7%] w-40 xl:w-48 h-48 xl:h-52"
           >
@@ -169,11 +169,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
           </div>
 
           <div
-            data-fy="-20"
-            data-fx="-12"
-            data-frot="4.5"
-            data-fdur="2.9"
-            data-fdelay="1.6"
+            data-fy="-10"
+            data-fx="-6"
+            data-frot="1.8"
+            data-fdur="6.5"
+            data-fdelay="2.4"
             data-converge-wing="right"
             className="vx-float-node hidden lg:block absolute top-[30%] right-[3.5%] xl:right-[6%] w-40 xl:w-48 h-40 xl:h-48"
           >
@@ -189,11 +189,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Bottom-Left 3D Pink Triangle */}
       <div
-        data-fy="21"
-        data-fx="12"
-        data-frot="-6"
-        data-fdur="2.8"
-        data-fdelay="2.1"
+        data-fy="11"
+        data-fx="6"
+        data-frot="-2.2"
+        data-fdur="6.4"
+        data-fdelay="3.1"
         className="vx-float-node absolute bottom-[9%] left-[3%] sm:left-[5%] md:left-[6.5%]"
       >
         <svg viewBox="0 0 116 112" className="w-16 h-16 sm:w-28 sm:h-28 drop-shadow-[5px_5px_0px_#111116]">
@@ -203,11 +203,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Bottom-Left Diagonal Slashes & Pink Bar */}
       <div
-        data-fy="13"
-        data-fx="-13"
-        data-frot="2.5"
-        data-fdur="3.3"
-        data-fdelay="1.4"
+        data-fy="7"
+        data-fx="-6"
+        data-frot="1.2"
+        data-fdur="7.2"
+        data-fdelay="2.2"
         className="vx-float-node hidden md:flex items-center gap-4 absolute bottom-[11.5%] left-[20%] md:left-[22%]"
       >
         <div className="flex gap-2">
@@ -220,11 +220,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Right Edge Cyan Code Pill */}
       <div
-        data-fy="19"
-        data-fx="-13"
-        data-frot="-5.5"
-        data-fdur="2.6"
-        data-fdelay="0.7"
+        data-fy="10"
+        data-fx="-7"
+        data-frot="-2.2"
+        data-fdur="6.0"
+        data-fdelay="1.1"
         className="vx-float-node hidden lg:block absolute top-[45%] right-[3%] xl:right-[4.5%]"
       >
         <div className="px-4.5 py-2.5 bg-[#00E5FF] border-3 border-[#111116] rounded-xl shadow-[5px_5px_0px_#111116] -rotate-[12deg] font-mono text-lg font-black text-[#111116]">
@@ -234,11 +234,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Right-Lower Bold Solar Yellow Lightning Bolt */}
       <div
-        data-fy="-22"
-        data-fx="11"
-        data-frot="6"
-        data-fdur="2.4"
-        data-fdelay="1.9"
+        data-fy="-11"
+        data-fx="5"
+        data-frot="2.2"
+        data-fdur="5.6"
+        data-fdelay="2.7"
         className="vx-float-node hidden sm:block absolute bottom-[21%] right-[4.5%] md:right-[7%]"
       >
         <svg width="84" height="104" viewBox="0 0 80 100" className="drop-shadow-[5px_5px_0px_#111116]">
@@ -254,11 +254,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Bottom-Right Lime Pill */}
       <div
-        data-fy="17"
-        data-fx="12"
-        data-frot="-4.5"
-        data-fdur="3.0"
-        data-fdelay="2.5"
+        data-fy="9"
+        data-fx="6"
+        data-frot="-1.8"
+        data-fdur="6.9"
+        data-fdelay="3.5"
         className="vx-float-node hidden md:block absolute bottom-[8.5%] right-[21%] md:right-[23%]"
       >
         <div className="w-36 h-10 bg-[#B6FF00] border-3 border-[#111116] rounded-full shadow-[5px_5px_0px_#111116] -rotate-[17deg]" />
@@ -266,11 +266,11 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Bottom-Right Three Pink Dots */}
       <div
-        data-fy="14"
-        data-fx="-10"
-        data-frot="3"
-        data-fdur="2.5"
-        data-fdelay="0.5"
+        data-fy="7"
+        data-fx="-5"
+        data-frot="1.5"
+        data-fdur="5.7"
+        data-fdelay="0.9"
         className="vx-float-node hidden md:flex items-center gap-2.5 absolute bottom-[12.5%] right-[13%]"
       >
         <span className="w-3 h-3 rounded-full bg-[#FF2E93] border border-[#111116]" />
@@ -297,8 +297,8 @@ export function VeltraxxWordmark({ compact = false }) {
         <img src={veltraxxLogo} alt="VELTRAXX Logo" className="w-full h-full object-contain" />
       </div>
       <span
-        className={`vx-font-display font-extrabold text-[#111116] leading-none ${
-          compact ? 'text-xl sm:text-2xl' : 'text-[1.45rem] sm:text-4xl md:text-[3.1rem] lg:text-[3.5rem]'
+        className={`font-black tracking-tight text-[#111116] leading-none ${
+          compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-5xl md:text-6xl'
         }`}
       >
         VELTRAXX
@@ -307,7 +307,7 @@ export function VeltraxxWordmark({ compact = false }) {
         className={`inline-flex items-center gap-1 sm:gap-1.5 bg-[#FFE500] text-[#111116] font-mono font-black border-2 sm:border-3 border-[#111116] shadow-[3px_3px_0px_#111116] leading-none ${
           compact
             ? 'text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl'
-            : 'text-xs sm:text-xl md:text-2xl px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl'
+            : 'text-base sm:text-2xl md:text-3xl px-3 sm:px-4.5 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl'
         }`}
       >
         <span>2.0</span>
@@ -379,25 +379,25 @@ export default function CelestialStageCanvas({
         tl.fromTo(
           chassis,
           { scaleX: 0.24, scaleY: 0.3, opacity: 0.55 },
-          { scaleX: 1, scaleY: 1, opacity: 1, duration: 0.48, ease: 'back.out(1.28)', force3D: true }
+          { scaleX: 1, scaleY: 1, opacity: 1, duration: 0.68, ease: 'power3.out', force3D: true }
         )
           .fromTo(
             leftWings,
-            { x: 140, scale: 0.72, rotation: 10, opacity: 0.8 },
-            { x: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.52, stagger: 0.06, ease: 'back.out(1.45)', force3D: true },
-            0.05
+            { x: 140, scale: 0.72, rotation: 8, opacity: 0.8 },
+            { x: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.72, stagger: 0.08, ease: 'power3.out', force3D: true },
+            0.06
           )
           .fromTo(
             rightWings,
-            { x: -140, scale: 0.72, rotation: -10, opacity: 0.8 },
-            { x: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.52, stagger: 0.06, ease: 'back.out(1.45)', force3D: true },
-            0.05
+            { x: -140, scale: 0.72, rotation: -8, opacity: 0.8 },
+            { x: 0, scale: 1, rotation: 0, opacity: 1, duration: 0.72, stagger: 0.08, ease: 'power3.out', force3D: true },
+            0.06
           )
           .fromTo(
             badge,
-            { y: -26, scale: 0.65, opacity: 0 },
-            { y: 0, scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(1.7)', force3D: true },
-            0.18
+            { y: -22, scale: 0.75, opacity: 0 },
+            { y: 0, scale: 1, opacity: 1, duration: 0.55, ease: 'power3.out', force3D: true },
+            0.22
           );
       }, scope);
 
@@ -466,17 +466,17 @@ export default function CelestialStageCanvas({
 
         {/* Main Layered Neo-Brutalist Clock Chassis */}
         <div className="relative w-full max-w-4xl mx-auto pt-6 sm:pt-10">
-          {/* Left Tilted Violet + Yellow Striped Plates (Floating hover + converge wings) */}
+          {/* Left Tilted Violet + Yellow Striped Plates (Slow serene float + converge wings) */}
           {!compact && (
             <>
               <div
                 aria-hidden="true"
                 data-chassis-wing="left"
-                data-fy="15"
-                data-fx="-9"
-                data-frot="-3.5"
-                data-fdur="3.2"
-                data-fdelay="0.6"
+                data-fy="9"
+                data-fx="-5"
+                data-frot="-1.8"
+                data-fdur="6.6"
+                data-fdelay="1.1"
                 className="vx-chassis-float hidden sm:block absolute -left-8 md:-left-16 lg:-left-20 bottom-2 w-36 md:w-44 h-40 md:h-48 z-0"
               >
                 <div className="w-full h-full bg-[#7B2FFF] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] -rotate-[19deg]" />
@@ -484,11 +484,11 @@ export default function CelestialStageCanvas({
               <div
                 aria-hidden="true"
                 data-chassis-wing="left"
-                data-fy="-18"
-                data-fx="10"
-                data-frot="4"
-                data-fdur="2.9"
-                data-fdelay="1.8"
+                data-fy="-10"
+                data-fx="6"
+                data-frot="2"
+                data-fdur="6.1"
+                data-fdelay="2.8"
                 className="vx-chassis-float hidden sm:block absolute -left-10 md:-left-20 lg:-left-24 top-8 w-40 md:w-48 h-44 md:h-52 z-0"
               >
                 <div className="w-full h-full bg-[#FFE500] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] -rotate-[11deg] flex items-start p-5">
@@ -508,11 +508,11 @@ export default function CelestialStageCanvas({
               <div
                 aria-hidden="true"
                 data-chassis-wing="right"
-                data-fy="16"
-                data-fx="9"
-                data-frot="-4"
-                data-fdur="3.1"
-                data-fdelay="1.1"
+                data-fy="9"
+                data-fx="5"
+                data-frot="-2"
+                data-fdur="6.4"
+                data-fdelay="1.9"
                 className="vx-chassis-float hidden sm:block absolute -right-7 md:-right-[4.5rem] -top-1 md:-top-3 w-40 md:w-48 h-40 md:h-48 z-0"
               >
                 <div className="w-full h-full bg-[#FF2E93] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] rotate-[15deg]" />
@@ -520,11 +520,11 @@ export default function CelestialStageCanvas({
               <div
                 aria-hidden="true"
                 data-chassis-wing="right"
-                data-fy="-20"
-                data-fx="-11"
-                data-frot="4.5"
-                data-fdur="2.8"
-                data-fdelay="2.2"
+                data-fy="-11"
+                data-fx="-6"
+                data-frot="2.2"
+                data-fdur="5.9"
+                data-fdelay="3.4"
                 className="vx-chassis-float hidden sm:block absolute -right-8 -top-10 md:-right-[5.25rem] md:-top-[3.75rem] w-32 md:w-44 z-30 pointer-events-none select-none"
               >
                 <img

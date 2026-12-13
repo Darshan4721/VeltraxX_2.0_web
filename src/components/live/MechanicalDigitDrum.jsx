@@ -111,14 +111,14 @@ export default function MechanicalDigitDrum({
 
   const boxStyle = compact
     ? {
-        width: '0.68em',
+        width: '0.66em',
         height: '1.16em',
-        fontSize: 'clamp(2.25rem, 5.5vw, 3.7rem)'
+        fontSize: 'clamp(2.2rem, 5.4vw, 3.6rem)'
       }
     : {
-        width: '0.68em',
+        width: '0.66em',
         height: '1.16em',
-        fontSize: 'clamp(2.85rem, 9.2vw, 6.4rem)'
+        fontSize: 'clamp(2.65rem, 8.8vw, 6.1rem)'
       };
 
   const centerFaceChar = isRolling ? prevChar : nextChar;

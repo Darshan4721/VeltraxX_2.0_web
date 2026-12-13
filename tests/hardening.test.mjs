@@ -2031,7 +2031,6 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.match(stageSrc, /hero-chip-transparent\.webp/);
   assert.match(stageSrc, /vx-float-node/);
   assert.match(stageSrc, /bindFloatingMotion/);
-  assert.match(stageSrc, /vx-font-display/);
   assert.match(drumSrc, /vx-font-timer/);
   assert.match(stageSrc, /MechanicalDigitDrum/);
   assert.doesNotMatch(stageSrc, /DISPATCH/);

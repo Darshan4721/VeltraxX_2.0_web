@@ -155,8 +155,8 @@ export default function AdminClockLaunchPage() {
             scale: isWing ? 0.82 : 0.58,
             rotation: idx % 2 === 0 ? 18 : -18,
             opacity: isWing ? 0.95 : 0.78,
-            duration: 0.42,
-            ease: 'power3.in',
+            duration: 0.58,
+            ease: 'power2.inOut',
             force3D: true
           },
           0
@@ -166,19 +166,19 @@ export default function AdminClockLaunchPage() {
       if (rocketRef.current) {
         tl.to(
           rocketRef.current,
-          { y: -64, x: 24, scale: 1.25, opacity: 0, duration: 0.24, ease: 'power2.in', force3D: true },
+          { y: -64, x: 24, scale: 1.2, opacity: 0, duration: 0.34, ease: 'power2.inOut', force3D: true },
           0
         );
       }
 
       if (labelRef.current) {
-        tl.to(labelRef.current, { opacity: 0, scale: 0.72, duration: 0.16, ease: 'power2.in', force3D: true }, 0);
+        tl.to(labelRef.current, { opacity: 0, scale: 0.75, duration: 0.22, ease: 'power2.in', force3D: true }, 0);
       }
 
       if (domeRef.current) {
         tl.to(
           domeRef.current,
-          { scale: 0.28, rotation: -14, opacity: 0.2, duration: 0.42, ease: 'power3.in', force3D: true },
+          { scale: 0.28, rotation: -12, opacity: 0.2, duration: 0.56, ease: 'power2.inOut', force3D: true },
           0.02
         );
       }
@@ -187,9 +187,9 @@ export default function AdminClockLaunchPage() {
         tl.fromTo(
           flashRingRef.current,
           { scale: 0.35, opacity: 0 },
-          { scale: 1.9, opacity: 0.95, duration: 0.26, ease: 'power2.out', force3D: true },
-          0.2
-        ).to(flashRingRef.current, { opacity: 0, duration: 0.18, ease: 'power2.in' }, 0.4);
+          { scale: 1.9, opacity: 0.92, duration: 0.34, ease: 'power2.out', force3D: true },
+          0.28
+        ).to(flashRingRef.current, { opacity: 0, duration: 0.24, ease: 'power2.in' }, 0.52);
       }
     });
 
@@ -226,12 +226,12 @@ export default function AdminClockLaunchPage() {
         scale: 1,
         rotation: 0,
         opacity: 1,
-        duration: 0.62,
-        stagger: { amount: 0.12, from: 'center' },
+        duration: 0.85,
+        stagger: { amount: 0.18, from: 'center' },
         ease: 'power3.out',
         force3D: true
       },
-      0.04
+      0.06
     );
 
     orbitReleaseRef.current = tl;
@@ -355,12 +355,12 @@ export default function AdminClockLaunchPage() {
         <div ref={titleWrapRef} className="flex flex-col items-center text-center gap-2">
           <VeltraxxWordmark />
           {isStandby ? (
-            <h1 className="vx-font-display text-xl sm:text-3xl lg:text-[2.25rem] font-extrabold tracking-tight text-[#111116] mt-1 max-w-2xl">
+            <h1 className="font-black tracking-tight text-2xl sm:text-4xl lg:text-[2.65rem] text-[#111116] mt-1">
               Official 24-Hour Stage Launch
             </h1>
           ) : (
             <>
-              <h1 className="vx-font-display text-xl sm:text-3xl font-extrabold uppercase tracking-wider text-[#111116] mt-1">
+              <h1 className="font-black uppercase tracking-wider text-xl sm:text-3xl text-[#111116] mt-1">
                 {clockStatus === 'FINISHED' ? 'VELTRAXX 2.0 CONCLUDED' : 'VELTRAXX 2.0 IS LIVE'}
               </h1>
               <p className="font-mono text-xs sm:text-sm font-bold uppercase tracking-widest text-[#111116]/70">
@@ -420,7 +420,7 @@ export default function AdminClockLaunchPage() {
                 </svg>
                 <span
                   ref={labelRef}
-                  className="vx-font-display relative z-10 text-xl sm:text-[1.42rem] font-extrabold uppercase tracking-tight text-white max-w-[196px] leading-[1.1] drop-shadow-[0_2px_2px_rgba(17,17,22,0.3)]"
+                  className="relative z-10 text-xl sm:text-[1.42rem] font-black uppercase tracking-wide text-white max-w-[196px] leading-[1.1] drop-shadow-[0_2px_2px_rgba(17,17,22,0.3)]"
                 >
                   {isLaunching ? 'LAUNCHING...' : 'LAUNCH 24H ARENA'}
                 </span>
