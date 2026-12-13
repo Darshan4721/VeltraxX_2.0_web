@@ -27,7 +27,6 @@ export default function AdminClockLaunchPage() {
   const [authorized, setAuthorized] = useState(false);
   const [eventState, setEventState] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
-  const [launcherName, setLauncherName] = useState('');
   const [isLaunching, setIsLaunching] = useState(false);
   const [launchError, setLaunchError] = useState('');
 
@@ -210,34 +209,12 @@ export default function AdminClockLaunchPage() {
             <ArenaNeoBrutalistBackdrop variant="launch" />
 
             {/* Clean Fullscreen Ceremony Content (Fits Single Viewport Without Scroll) */}
-            <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-5 text-center max-w-2xl mx-auto w-full gap-4">
+            <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-5 text-center max-w-2xl mx-auto w-full gap-6">
               <VeltraxxWordmark />
 
-              <div className="space-y-1">
-                <h1 className="text-2xl sm:text-4xl lg:text-[2.65rem] font-black tracking-tight text-[#111116]">
-                  Official 24-Hour Stage Launch
-                </h1>
-                <p className="font-mono text-xs sm:text-sm font-bold uppercase tracking-widest text-[#111116]/70">
-                  Stage status: {clockStatus}
-                </p>
-              </div>
-
-              <div className="w-full max-w-md text-left space-y-1.5">
-                <label
-                  htmlFor="vx-vip-launcher-name"
-                  className="block font-mono text-[11px] font-black uppercase tracking-wider text-[#111116]/80"
-                >
-                  Chief Guest / Dignitary / Faculty In-Charge
-                </label>
-                <input
-                  id="vx-vip-launcher-name"
-                  type="text"
-                  value={launcherName}
-                  onChange={(e) => setLauncherName(e.target.value)}
-                  placeholder="e.g. Dr. Principal / Head of Department"
-                  className="w-full h-11 px-4 rounded-xl bg-white border-3 border-[#111116] shadow-[3px_3px_0px_#111116] text-sm font-bold text-[#111116] placeholder:text-[#111116]/40 focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
-                />
-              </div>
+              <h1 className="text-2xl sm:text-4xl lg:text-[2.65rem] font-black tracking-tight text-[#111116]">
+                Official 24-Hour Stage Launch
+              </h1>
 
               {/* Single Prominent Circular Launch Dome */}
               <div className="vx-launch-dome-wrap">
@@ -313,11 +290,7 @@ export default function AdminClockLaunchPage() {
               mode="stage"
               isPublicAndReady
               heroTitle={clockStatus === 'FINISHED' ? 'VELTRAXX 2.0 CONCLUDED' : 'VELTRAXX 2.0 IS LIVE'}
-              heroSubtitle={
-                launcherName.trim()
-                  ? `Inaugurated by ${launcherName.trim()}`
-                  : '24-Hour Continuous Onsite VLSI & Hardware Hackathon'
-              }
+              heroSubtitle="24-Hour Continuous Onsite VLSI & Hardware Hackathon"
             />
 
             <footer className="relative z-10 w-full px-4 py-3 text-center font-mono text-[11px] text-[#111116]/60 bg-[#FBFBFB]/75 border-t border-[#111116]/10">

@@ -1,5 +1,10 @@
 /* VELTRAXX 2.0 · Hardware Ignition Dome & Stage Presentation Tokens */
 
+.vx-float-node,
+.vx-chassis-float {
+  will-change: transform;
+}
+
 .vx-launch-dome-wrap {
   position: relative;
   display: inline-flex;

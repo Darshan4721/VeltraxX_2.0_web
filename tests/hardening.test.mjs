@@ -2030,6 +2030,7 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.match(stageSrc, /veltraxx-logo\.png/);
   assert.match(stageSrc, /hero-chip-transparent\.webp/);
   assert.match(stageSrc, /vx-float-node/);
+  assert.match(stageSrc, /bindFloatingMotion/);
   assert.match(stageSrc, /MechanicalDigitDrum/);
   assert.doesNotMatch(stageSrc, /DISPATCH/);
   assert.doesNotMatch(liveSrc, /IgnitionSequenceOverlay|Daylight|Chime|DISPATCH|Website/);
@@ -2037,7 +2038,7 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.match(launchSrc, /vx-launch-dome-btn/);
   assert.match(launchSrc, /LAUNCH 24H ARENA/);
   assert.match(launchSrc, /VELTRAXX 2\.0 IS LIVE/);
-  assert.doesNotMatch(launchSrc, /IgnitionSequenceOverlay|RE-IGNITE|Open Public Arena|Timer Admin|Desk Admin/);
+  assert.doesNotMatch(launchSrc, /IgnitionSequenceOverlay|RE-IGNITE|Open Public Arena|Timer Admin|Desk Admin|vx-vip-launcher-name|Stage status:/);
   assert.match(ctrlSrc, /adminStartClockPreset/);
   assert.match(ctrlSrc, /End Event/);
   assert.match(ctrlSrc, /Reset \(24:00:00\)/);
