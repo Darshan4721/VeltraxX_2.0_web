@@ -111,14 +111,14 @@ export default function MechanicalDigitDrum({
 
   const boxStyle = compact
     ? {
-        width: '0.66em',
-        height: '1.16em',
-        fontSize: 'clamp(2.2rem, 5.4vw, 3.6rem)'
+        width: '0.82em',
+        height: '1.18em',
+        fontSize: 'clamp(1.6rem, 4.2vw, 2.95rem)'
       }
     : {
-        width: '0.66em',
-        height: '1.16em',
-        fontSize: 'clamp(2.65rem, 8.8vw, 6.1rem)'
+        width: '0.82em',
+        height: '1.18em',
+        fontSize: 'clamp(1.85rem, 6.4vw, 4.75rem)'
       };
 
   const centerFaceChar = isRolling ? prevChar : nextChar;
@@ -145,7 +145,7 @@ export default function MechanicalDigitDrum({
           {topFaceChar ? (
             <div
               aria-hidden="true"
-              className="arena-drum-face vx-font-timer absolute inset-0 flex items-center justify-center font-bold leading-none tabular-nums"
+              className="arena-drum-face vx-font-timer absolute inset-0 flex items-center justify-center font-extrabold leading-none tabular-nums"
               style={{
                 color,
                 transform: `rotateX(${STEP_DEG}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
@@ -156,7 +156,7 @@ export default function MechanicalDigitDrum({
           ) : null}
 
           <div
-            className={`arena-drum-face vx-font-timer absolute inset-0 flex items-center justify-center font-bold leading-none tabular-nums transition-opacity duration-200 ${
+            className={`arena-drum-face vx-font-timer absolute inset-0 flex items-center justify-center font-extrabold leading-none tabular-nums transition-opacity duration-200 ${
               isRolling ? 'opacity-25' : 'opacity-100'
             }`}
             style={{

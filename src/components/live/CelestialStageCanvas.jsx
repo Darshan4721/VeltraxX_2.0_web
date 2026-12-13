@@ -297,8 +297,8 @@ export function VeltraxxWordmark({ compact = false }) {
         <img src={veltraxxLogo} alt="VELTRAXX Logo" className="w-full h-full object-contain" />
       </div>
       <span
-        className={`font-black tracking-tight text-[#111116] leading-none ${
-          compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-5xl md:text-6xl'
+        className={`vx-font-display font-extrabold text-[#111116] leading-none ${
+          compact ? 'text-xl sm:text-2xl' : 'text-[1.4rem] sm:text-4xl md:text-[3rem] lg:text-[3.35rem]'
         }`}
       >
         VELTRAXX
@@ -307,7 +307,7 @@ export function VeltraxxWordmark({ compact = false }) {
         className={`inline-flex items-center gap-1 sm:gap-1.5 bg-[#FFE500] text-[#111116] font-mono font-black border-2 sm:border-3 border-[#111116] shadow-[3px_3px_0px_#111116] leading-none ${
           compact
             ? 'text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl'
-            : 'text-base sm:text-2xl md:text-3xl px-3 sm:px-4.5 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl'
+            : 'text-xs sm:text-xl md:text-2xl px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl'
         }`}
       >
         <span>2.0</span>
@@ -452,7 +452,7 @@ export default function CelestialStageCanvas({
           <div className="flex flex-col items-center text-center gap-2">
             <VeltraxxWordmark compact={compact} />
             {heroTitle && (
-              <h1 className="vx-font-display text-lg sm:text-2xl font-extrabold uppercase tracking-wider text-[#111116] mt-1">
+              <h1 className="vx-font-display text-base sm:text-2xl font-bold uppercase tracking-wider text-[#111116] mt-1">
                 {heroTitle}
               </h1>
             )}

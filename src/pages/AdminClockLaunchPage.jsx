@@ -355,12 +355,12 @@ export default function AdminClockLaunchPage() {
         <div ref={titleWrapRef} className="flex flex-col items-center text-center gap-2">
           <VeltraxxWordmark />
           {isStandby ? (
-            <h1 className="font-black tracking-tight text-2xl sm:text-4xl lg:text-[2.65rem] text-[#111116] mt-1">
+            <h1 className="vx-font-display text-lg sm:text-2xl lg:text-[1.95rem] font-bold tracking-tight text-[#111116] mt-1 max-w-2xl">
               Official 24-Hour Stage Launch
             </h1>
           ) : (
             <>
-              <h1 className="font-black uppercase tracking-wider text-xl sm:text-3xl text-[#111116] mt-1">
+              <h1 className="vx-font-display text-base sm:text-2xl font-bold uppercase tracking-wider text-[#111116] mt-1">
                 {clockStatus === 'FINISHED' ? 'VELTRAXX 2.0 CONCLUDED' : 'VELTRAXX 2.0 IS LIVE'}
               </h1>
               <p className="font-mono text-xs sm:text-sm font-bold uppercase tracking-widest text-[#111116]/70">

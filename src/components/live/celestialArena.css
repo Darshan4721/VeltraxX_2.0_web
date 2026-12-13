@@ -1,12 +1,12 @@
 /* VELTRAXX 2.0 · Hardware Ignition Dome, Typography & Stage Presentation Tokens */
 
 .vx-font-display {
-  font-family: var(--font-sans);
+  font-family: 'Unbounded', 'Plus Jakarta Sans', sans-serif;
   letter-spacing: -0.025em;
 }
 
 .vx-font-timer {
-  font-family: var(--font-mono);
+  font-family: 'Unbounded', 'JetBrains Mono', monospace;
   font-variant-numeric: tabular-nums;
 }
 
