@@ -1,25 +1,22 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 
-const STARS = [
-  { cx: 112, cy: 76, r: 1.5, delay: '0s', dur: '4.8s' },
-  { cx: 218, cy: 132, r: 1.1, delay: '1.3s', dur: '6.2s' },
-  { cx: 344, cy: 62, r: 1.6, delay: '2.1s', dur: '5.1s' },
-  { cx: 468, cy: 108, r: 1.1, delay: '0.7s', dur: '5.8s' },
-  { cx: 590, cy: 52, r: 1.4, delay: '3.2s', dur: '4.6s' },
-  { cx: 742, cy: 84, r: 1.2, delay: '1.9s', dur: '6.5s' },
-  { cx: 884, cy: 48, r: 1.7, delay: '0.4s', dur: '5.4s' },
-  { cx: 1018, cy: 116, r: 1.1, delay: '2.7s', dur: '4.9s' },
-  { cx: 1164, cy: 68, r: 1.5, delay: '1.1s', dur: '6.0s' },
-  { cx: 1296, cy: 122, r: 1.3, delay: '3.6s', dur: '5.2s' },
-  { cx: 1384, cy: 64, r: 1.1, delay: '2.4s', dur: '5.9s' },
-  { cx: 158, cy: 204, r: 1.0, delay: '4.1s', dur: '6.4s' },
-  { cx: 1244, cy: 210, r: 1.0, delay: '0.9s', dur: '5.6s' }
-];
+const STARS = (() => {
+  const list = [];
+  for (let i = 0; i < 64; i += 1) {
+    const cx = Math.round((((Math.sin(i * 997) * 10000) % 1380) + 1380) % 1380 + 30);
+    const cy = Math.round((((Math.cos(i * 733) * 10000) % 410) + 410) % 410 + 22);
+    const r = Number((0.9 + ((i * 7) % 11) / 10).toFixed(2));
+    const delay = `${(((i * 13) % 48) / 10).toFixed(1)}s`;
+    const dur = `${(4.2 + (i % 5) * 0.7).toFixed(1)}s`;
+    list.push({ cx, cy, r, delay, dur });
+  }
+  return list;
+})();
 
 /**
  * Single continuous architectural SVG landscape ("Silicon Horizon") inspired by
  * Coimbatore ridges & circuit geometry. Uses continuous OKLab interpolated tokens
- * and pauses all decorative motion cleanly when tab is hidden or frozen in preview.
+ * across Sunrise, Bright Daylight, Sunset, and Starlit Nighttime (Coimbatore IST).
  */
 export default function SiliconHorizonBg({
   theme,
@@ -37,11 +34,18 @@ export default function SiliconHorizonBg({
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
+  const horizonFadeOpacity = useMemo(() => {
+    if (!theme) return 0;
+    return theme.phaseName === 'DAWN' || theme.phaseName === 'DUSK' ? 0.55 : 0.28;
+  }, [theme]);
+
   if (!theme) return null;
 
   const pauseMotion = freezeDecorative || tabHidden;
   const skyGradId = `sky-${uid}`;
+  const horizonGlowId = `horizon-glow-${uid}`;
   const sunGlowId = `sun-halo-${uid}`;
+  const moonGlowId = `moon-halo-${uid}`;
   const moonMaskId = `moon-crescent-${uid}`;
   const gridPatternId = `silicon-grid-${uid}`;
 
@@ -64,14 +68,26 @@ export default function SiliconHorizonBg({
             <stop offset="100%" stopColor={theme.skyLow} />
           </linearGradient>
 
+          <radialGradient id={horizonGlowId} cx="50%" cy="100%" r="70%">
+            <stop offset="0%" stopColor={theme.sunColor} stopOpacity="0.45" />
+            <stop offset="55%" stopColor={theme.skyLow} stopOpacity="0.2" />
+            <stop offset="100%" stopColor={theme.skyLow} stopOpacity="0" />
+          </radialGradient>
+
           <radialGradient id={sunGlowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={theme.sunColor} stopOpacity="0.48" />
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.72" />
+            <stop offset="40%" stopColor={theme.sunColor} stopOpacity="0.45" />
             <stop offset="100%" stopColor={theme.sunColor} stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id={moonGlowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#00E5FF" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#00E5FF" stopOpacity="0" />
           </radialGradient>
 
           <mask id={moonMaskId}>
             <rect x="-40" y="-40" width="80" height="80" fill="white" />
-            <circle cx="11" cy="-8" r="19" fill="black" />
+            <circle cx="12" cy="-9" r="20" fill="black" />
           </mask>
 
           <pattern id={gridPatternId} width="72" height="72" patternUnits="userSpaceOnUse">
@@ -79,20 +95,30 @@ export default function SiliconHorizonBg({
               d="M 72 0 L 0 0 0 72"
               fill="none"
               stroke={theme.gridInk}
-              strokeOpacity={theme.isDark ? 0.08 : 0.055}
+              strokeOpacity={theme.isDark ? 0.09 : 0.06}
               strokeWidth="1"
             />
-            <circle cx="0" cy="0" r="1.4" fill={theme.gridInk} fillOpacity={theme.isDark ? 0.14 : 0.09} />
+            <circle cx="0" cy="0" r="1.4" fill={theme.gridInk} fillOpacity={theme.isDark ? 0.16 : 0.1} />
           </pattern>
         </defs>
 
         {/* Continuous Atmospheric Sky Field */}
         <rect x="0" y="0" width="1440" height="720" fill={`url(#${skyGradId})`} />
 
-        {/* Architectural Wafer Micro-Grid Overlay (quiet negative space behind timer) */}
+        {/* Solar Atmospheric Horizon Bloom */}
+        <ellipse
+          cx={theme.sun.x}
+          cy="495"
+          rx="540"
+          ry="180"
+          fill={`url(#${horizonGlowId})`}
+          style={{ opacity: theme.sun.opacity * horizonFadeOpacity }}
+        />
+
+        {/* Subtle Architectural Wafer Grid */}
         <rect x="0" y="0" width="1440" height="520" fill={`url(#${gridPatternId})`} />
 
-        {/* Sparse Asynchronous Stars */}
+        {/* Atmospheric Starfield (emerges during sunset -> night -> pre-dawn) */}
         <g style={{ opacity: theme.starOpacity }}>
           {STARS.map((s, idx) => (
             <circle
@@ -100,7 +126,7 @@ export default function SiliconHorizonBg({
               cx={s.cx}
               cy={s.cy}
               r={s.r}
-              fill="#F5F3EC"
+              fill={idx % 5 === 0 ? '#D8FBFF' : idx % 7 === 0 ? '#FFF6CC' : '#F8FAFC'}
               className="arena-sky-star"
               style={{
                 animationDelay: s.delay,
@@ -127,8 +153,8 @@ export default function SiliconHorizonBg({
           transform={`translate(${theme.sun.x.toFixed(1)}, ${theme.sun.y.toFixed(1)})`}
           style={{ opacity: theme.sun.opacity }}
         >
-          <circle cx="0" cy="0" r="96" fill={`url(#${sunGlowId})`} />
-          <circle cx="0" cy="0" r="30" fill={theme.sunColor} />
+          <circle cx="0" cy="0" r="118" fill={`url(#${sunGlowId})`} />
+          <circle cx="0" cy="0" r="32" fill={theme.sunColor} />
         </g>
 
         {/* Continuous Orbital Crescent Moon */}
@@ -136,18 +162,19 @@ export default function SiliconHorizonBg({
           transform={`translate(${theme.moon.x.toFixed(1)}, ${theme.moon.y.toFixed(1)})`}
           style={{ opacity: theme.moon.opacity }}
         >
-          <circle cx="0" cy="0" r="22" fill={theme.moonColor} mask={`url(#${moonMaskId})`} />
+          <circle cx="0" cy="0" r="64" fill={`url(#${moonGlowId})`} />
+          <circle cx="0" cy="0" r="23" fill={theme.moonColor} mask={`url(#${moonMaskId})`} />
         </g>
 
-        {/* Restrained Geometric Architectural Clouds */}
-        <g style={{ opacity: theme.cloudOpacity }}>
+        {/* Daytime Soft Drifting Clouds */}
+        <g style={{ opacity: Math.min(0.85, theme.cloudOpacity * 1.45) }}>
           <g className="arena-sky-cloud arena-sky-cloud-slow">
-            <rect x="130" y="156" width="148" height="16" rx="8" fill="#FFFFFF" fillOpacity="0.22" />
-            <rect x="164" y="144" width="84" height="14" rx="7" fill="#FFFFFF" fillOpacity="0.16" />
+            <rect x="130" y="148" width="168" height="22" rx="11" fill="#FFFFFF" fillOpacity="0.45" />
+            <rect x="172" y="132" width="96" height="18" rx="9" fill="#FFFFFF" fillOpacity="0.35" />
           </g>
           <g className="arena-sky-cloud arena-sky-cloud-mid">
-            <rect x="1080" y="176" width="174" height="18" rx="9" fill="#FFFFFF" fillOpacity="0.2" />
-            <rect x="1126" y="164" width="96" height="14" rx="7" fill="#FFFFFF" fillOpacity="0.15" />
+            <rect x="1040" y="168" width="192" height="24" rx="12" fill="#FFFFFF" fillOpacity="0.4" />
+            <rect x="1090" y="152" width="108" height="18" rx="9" fill="#FFFFFF" fillOpacity="0.3" />
           </g>
         </g>
 
@@ -163,15 +190,15 @@ export default function SiliconHorizonBg({
           fill={theme.ridgeBack}
         />
 
-        {/* Subtle IC Bus Trace Lines along Mid Ridge */}
+        {/* Subtle VLSI Bus Traces along Ridge */}
         <g stroke={theme.gridInk} strokeOpacity={theme.isDark ? 0.28 : 0.16} strokeWidth="1.5" fill="none">
           <path d="M 80 584 H 260 L 292 612 H 480" />
           <path d="M 960 612 H 1165 L 1195 582 H 1360" />
-          <circle cx="260" cy="584" r="3" fill={theme.hoursColor} fillOpacity="0.45" />
-          <circle cx="1165" cy="612" r="3" fill={theme.minutesColor} fillOpacity="0.45" />
+          <circle cx="260" cy="584" r="3" fill={theme.hoursColor} fillOpacity="0.65" />
+          <circle cx="1165" cy="612" r="3" fill={theme.minutesColor} fillOpacity="0.65" />
         </g>
 
-        {/* Deep Foreground Ground Plane */}
+        {/* Deep Foreground Silicon Plane */}
         <path
           d="M 0 620 L 220 598 L 460 622 L 730 594 L 1010 618 L 1240 596 L 1440 614 L 1440 720 L 0 720 Z"
           fill={theme.deepSilhouette}

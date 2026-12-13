@@ -1999,12 +1999,18 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.equal(celestialSprint.phaseKey, 'sprint');
   assert.equal(celestialSprint.isSprint, true);
 
-  const [appSrc, navSrc, regSrc, previewSrc, drumSrc, liveSrc, launchSrc, ctrlSrc] = await Promise.all([
+  assert.equal(dawn.skyLow, '#FFB97A');
+  assert.equal(day.skyTop, '#2B8CE5');
+  assert.equal(dusk.skyLow, '#FF9248');
+  assert.equal(night.skyTop, '#060A17');
+
+  const [appSrc, navSrc, regSrc, previewSrc, drumSrc, stageSrc, liveSrc, launchSrc, ctrlSrc] = await Promise.all([
     fs.readFile(path.resolve('src/App.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/Navbar.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/pages/RegisterPage.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/live/PreviewSimulatorDrawer.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/live/MechanicalDigitDrum.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/live/CelestialStageCanvas.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/pages/LiveArenaPage.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/pages/AdminClockLaunchPage.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/live/AdminClockWorkspace.jsx'), 'utf8')
@@ -2019,8 +2025,16 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.match(previewSrc, /PREVIEW MODE, NOT THE LIVE CLOCK/);
   assert.doesNotMatch(previewSrc, /adminUpdateEventState/);
   assert.match(drumSrc, /prefers-reduced-motion:\s*reduce/);
-  assert.match(liveSrc, /IgnitionSequenceOverlay/);
+  assert.match(stageSrc, /SiliconHorizonBg/);
+  assert.match(stageSrc, /MechanicalDigitDrum/);
+  assert.doesNotMatch(stageSrc, /DISPATCH/);
+  assert.doesNotMatch(liveSrc, /IgnitionSequenceOverlay|Daylight|Chime|DISPATCH|Website/);
+  assert.match(liveSrc, /revealFullscreenControlsTemporarily/);
   assert.match(launchSrc, /vx-launch-dome-btn/);
+  assert.match(launchSrc, /LAUNCH 24H ARENA/);
+  assert.match(launchSrc, /VELTRAXX 2\.0 IS LIVE/);
+  assert.doesNotMatch(launchSrc, /IgnitionSequenceOverlay|RE-IGNITE|Open Public Arena|Timer Admin|Desk Admin/);
   assert.match(ctrlSrc, /adminStartClockPreset/);
-  assert.match(ctrlSrc, /Trigger 3-2-1/);
+  assert.match(ctrlSrc, /End Event/);
+  assert.match(ctrlSrc, /Reset \(24:00:00\)/);
 });

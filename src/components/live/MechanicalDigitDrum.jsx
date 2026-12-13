@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-const STEP_DEG = 48;
-const CYLINDER_RADIUS_EM = 1.18;
-const EASE_OUT_UI = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const STEP_DEG = 64;
+const CYLINDER_RADIUS_EM = 1.05;
+const EASE_OUT_UI = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 function getReducedMotion() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -13,8 +13,8 @@ function getReducedMotion() {
 
 /**
  * Genuine 3D curved cylindrical drum for one mechanical numeral.
- * Outgoing digit rolls downward (0deg -> -48deg); incoming enters from above (+48deg -> 0deg)
- * along the exact same translateZ(1.18em) cylinder surface.
+ * Outgoing digit rolls smoothly downward (0deg -> -64deg); incoming enters cleanly
+ * from above (+64deg -> 0deg) along the same horizontal drum axis with zero overlap.
  */
 export default function MechanicalDigitDrum({
   digit = '0',
@@ -23,8 +23,7 @@ export default function MechanicalDigitDrum({
   label = '',
   isNightDimmed = false,
   instant = false,
-  durationMs = 400,
-  maxDigit = 9,
+  durationMs = 380,
   size = 'stage'
 }) {
   const nextChar = String(digit ?? '0');
@@ -60,35 +59,27 @@ export default function MechanicalDigitDrum({
       animRef.current = null;
     }
 
-    if (instant) {
+    if (instant || reducedMotion) {
       committedCharRef.current = nextChar;
       setPrevChar(nextChar);
       setIsRolling(false);
       if (wheel) wheel.style.transform = 'rotateX(0deg)';
-      return;
-    }
-
-    if (reducedMotion) {
-      committedCharRef.current = nextChar;
-      setPrevChar(nextChar);
-      setIsRolling(false);
-      if (fadeEl && typeof fadeEl.animate === 'function') {
+      if (reducedMotion && fadeEl && typeof fadeEl.animate === 'function') {
         const anim = fadeEl.animate(
-          [{ opacity: 0.45 }, { opacity: 1 }],
-          { duration: 160, easing: EASE_OUT_UI }
+          [{ opacity: 0.55 }, { opacity: 1 }],
+          { duration: 150, easing: EASE_OUT_UI }
         );
         animRef.current = anim;
       }
       return;
     }
 
-    // Start 3D cylinder roll: wheel turns 0deg -> -STEP_DEG so outgoing rotates down and incoming settles center
     setPrevChar(committedCharRef.current);
     setIsRolling(true);
 
     if (wheel && typeof wheel.animate === 'function') {
       wheel.style.transform = 'rotateX(0deg)';
-      const effectiveDuration = Math.max(120, Math.min(450, Number(durationMs) || 400));
+      const effectiveDuration = Math.max(140, Math.min(440, Number(durationMs) || 380));
       const anim = wheel.animate(
         [
           { transform: 'rotateX(0deg)' },
@@ -132,45 +123,29 @@ export default function MechanicalDigitDrum({
     };
   }, [nextChar, instant, reducedMotion, durationMs]);
 
-  const base = maxDigit + 1;
-  const parsedCurr = /^\d$/.test(nextChar) ? Number(nextChar) : 0;
-  const upcomingPeek = /^\d$/.test(nextChar) ? String((parsedCurr - 1 + base) % base) : '';
-  const passedPeek = /^\d$/.test(prevChar) ? String((Number(prevChar) + 1) % base) : '';
-
-  const isLaunchSize = size === 'launch';
   const isCompactSize = size === 'compact';
-  const boxStyle = isLaunchSize
+  const boxStyle = isCompactSize
     ? {
-        width: 'clamp(7.2rem, 20vw, 12.5rem)',
-        height: 'clamp(9.4rem, 26vw, 16rem)',
-        fontSize: 'clamp(4.8rem, 15vw, 9.8rem)',
-        backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
-        boxShadow: `6px 6px 0px 0px ${shadowColor}`
+        width: 'clamp(2.1rem, 8.8vw, 3.6rem)',
+        height: 'clamp(3.1rem, 12.8vw, 5.1rem)',
+        fontSize: 'clamp(1.5rem, 6.4vw, 2.8rem)',
+        backgroundColor: isNightDimmed ? '#0B0C12' : '#0D0D11',
+        boxShadow: `3px 3px 0px 0px ${shadowColor}`
       }
-    : isCompactSize
-      ? {
-          width: 'clamp(2.15rem, 9.5vw, 3.6rem)',
-          height: 'clamp(3.2rem, 13.5vw, 5.1rem)',
-          fontSize: 'clamp(1.55rem, 7vw, 2.85rem)',
-          backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
-          boxShadow: `3px 3px 0px 0px ${shadowColor}`
-        }
-      : {
-          width: 'clamp(2.55rem, 11.2vw, 7.6rem)',
-          height: 'clamp(3.85rem, 15.8vw, 10.6rem)',
-          fontSize: 'clamp(1.95rem, 8.6vw, 6.4rem)',
-          backgroundColor: isNightDimmed ? '#0D0E14' : '#0D0D11',
-          boxShadow: `4px 4px 0px 0px ${shadowColor}`
-        };
+    : {
+        width: 'clamp(2.25rem, 10.6vw, 7.6rem)',
+        height: 'clamp(3.4rem, 15.2vw, 10.6rem)',
+        fontSize: 'clamp(1.85rem, 8.2vw, 6.45rem)',
+        backgroundColor: isNightDimmed ? '#0B0C12' : '#0D0D11',
+        boxShadow: `4px 4px 0px 0px ${shadowColor}`
+      };
 
   const centerFaceChar = isRolling ? prevChar : nextChar;
-  const topFaceChar = isRolling ? nextChar : upcomingPeek;
-  const topHorizonChar = isRolling ? upcomingPeek : '';
-  const bottomFaceChar = isRolling ? passedPeek : passedPeek;
+  const topFaceChar = isRolling ? nextChar : '';
 
   return (
     <div
-      className="arena-drum-viewport relative rounded-xl sm:rounded-2xl border-2 sm:border-3 border-[#111116] select-none"
+      className="arena-drum-viewport relative rounded-xl sm:rounded-2xl border-2 border-[#111116] select-none shrink-0"
       style={boxStyle}
       aria-label={label ? `${label}: ${nextChar}` : undefined}
       data-digit={nextChar}
@@ -179,14 +154,20 @@ export default function MechanicalDigitDrum({
       {/* Subtle machined side detents */}
       <span
         aria-hidden="true"
-        className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-3 rounded-r bg-white/15 z-30"
+        className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-3.5 rounded-r bg-white/15 z-30"
       />
       <span
         aria-hidden="true"
-        className="absolute right-0 top-1/2 -translate-y-1/2 w-[3px] h-3 rounded-l bg-white/15 z-30"
+        className="absolute right-0 top-1/2 -translate-y-1/2 w-[3px] h-3.5 rounded-l bg-white/15 z-30"
       />
 
-      {/* Multi-face 3D rotating cylinder wheel */}
+      {/* Horizontal mechanical split reflection hairline */}
+      <span
+        aria-hidden="true"
+        className="absolute left-1.5 right-1.5 top-1/2 h-px bg-white/[0.06] z-25 pointer-events-none"
+      />
+
+      {/* Curved 3D rotating cylinder wheel */}
       <div
         ref={fadeRef}
         className="w-full h-full relative z-10 flex items-center justify-center"
@@ -197,55 +178,33 @@ export default function MechanicalDigitDrum({
           className="arena-drum-wheel relative w-full h-full flex items-center justify-center"
           style={{ transformOrigin: '50% 50% 0px' }}
         >
-          {/* Upper Horizon Face (+96deg) */}
-          {topHorizonChar ? (
+          {/* Entering / Upper Face (+64deg) rendered cleanly during active transition only */}
+          {topFaceChar ? (
             <div
               aria-hidden="true"
-              className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums opacity-12"
+              className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tabular-nums"
               style={{
                 color,
-                transform: `rotateX(${STEP_DEG * 2}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
+                textShadow: `0 0 22px ${color}33`,
+                transform: `rotateX(${STEP_DEG}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
               }}
             >
-              {topHorizonChar}
+              {topFaceChar}
             </div>
           ) : null}
 
-          {/* Entering / Upper Face (+48deg) */}
+          {/* Primary Center Face (0deg) */}
           <div
-            aria-hidden="true"
-            className={`arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums ${
-              isRolling ? 'opacity-95' : 'opacity-14'
+            className={`arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tabular-nums transition-opacity duration-200 ${
+              isRolling ? 'opacity-25' : 'opacity-100'
             }`}
             style={{
               color,
-              transform: `rotateX(${STEP_DEG}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
-            }}
-          >
-            {topFaceChar}
-          </div>
-
-          {/* Primary Center Face (0deg) */}
-          <div
-            className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums"
-            style={{
-              color,
+              textShadow: `0 0 24px ${color}38`,
               transform: `rotateX(0deg) translateZ(${CYLINDER_RADIUS_EM}em)`
             }}
           >
             {centerFaceChar}
-          </div>
-
-          {/* Lower Receding Face (-48deg) */}
-          <div
-            aria-hidden="true"
-            className="arena-drum-face absolute inset-0 flex items-center justify-center font-mono font-black leading-none tracking-tight tabular-nums opacity-14"
-            style={{
-              color,
-              transform: `rotateX(-${STEP_DEG}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
-            }}
-          >
-            {bottomFaceChar}
           </div>
         </div>
       </div>
