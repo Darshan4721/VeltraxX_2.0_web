@@ -2,15 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import gsap from 'gsap';
 import { Lock, Trophy, Zap } from 'lucide-react';
+import veltraxxLogo from '../../assets/veltraxx-logo.png';
 import MechanicalDigitDrum from './MechanicalDigitDrum';
 import { computeAuthoritativeRemainingMs, formatClockDigits } from '../../lib/arenaClock';
 
 /**
  * Shared Neo-Brutalist VELTRAXX 2.0 Backdrop Layer:
- * Swiss Engineering Grid background, giant muted VELTRAXX watermark,
- * floating geometric shapes, lightning bolts, < > pill, and 3D exploded ASIC chip.
+ * - Fine Swiss engineering grid paper background
+ * - Bottom-left architectural VELTRAXX watermark
+ * - Independent GPU-composited floating Neo-Brutalist primitives (respecting reduced motion)
+ * - Balanced flanking shapes for both countdown stage ('arena') and ceremonial launch ('launch')
  */
-export function ArenaNeoBrutalistBackdrop({ compact = false }) {
+export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena' }) {
   const wrapRef = useRef(null);
 
   useEffect(() => {
@@ -20,19 +23,31 @@ export function ArenaNeoBrutalistBackdrop({ compact = false }) {
       { reduceMotion: '(prefers-reduced-motion: reduce)' },
       (ctx) => {
         if (ctx.conditions.reduceMotion) return;
-        gsap.to('.vx-float-slow', {
-          y: -8,
-          duration: 3.2,
-          repeat: -1,
-          yoyo: true,
-          ease: 'sine.inOut',
-          stagger: 0.35
+        const nodes = gsap.utils.toArray('.vx-float-node', wrapRef.current);
+        nodes.forEach((el, idx) => {
+          const dy = Number(el.dataset.fy ?? (idx % 2 === 0 ? -9 : 9));
+          const dx = Number(el.dataset.fx ?? (idx % 3 === 0 ? 5 : -5));
+          const drot = Number(el.dataset.frot ?? (idx % 2 === 0 ? 2.5 : -2.5));
+          const dur = Number(el.dataset.fdur ?? 5.4 + (idx % 4) * 0.85);
+          const delay = Number(el.dataset.fdelay ?? (idx % 5) * 0.42);
+
+          gsap.to(el, {
+            y: dy,
+            x: dx,
+            rotation: `+=${drot}`,
+            duration: dur,
+            delay,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+            force3D: true
+          });
         });
       },
       wrapRef
     );
     return () => mm.revert();
-  }, [compact]);
+  }, [compact, variant]);
 
   return (
     <div ref={wrapRef} aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none select-none">
@@ -46,56 +61,135 @@ export function ArenaNeoBrutalistBackdrop({ compact = false }) {
         }}
       />
 
-      {/* Giant Muted Watermark */}
+      {/* Giant Muted Bottom Watermark */}
       {!compact && (
-        <div className="absolute bottom-6 left-2 sm:left-6 font-black tracking-tighter text-[5.2rem] sm:text-[9.5rem] lg:text-[13rem] leading-none text-[#111116]/[0.05]">
+        <div className="absolute bottom-4 sm:bottom-5 left-2 sm:left-6 font-black tracking-tighter text-[4.8rem] sm:text-[9.5rem] lg:text-[13.5rem] leading-none text-[#111116]/[0.055]">
           VELTRAXX
         </div>
       )}
 
-      {/* Corner Yellow Rings */}
-      <div className="hidden sm:block absolute -top-16 -left-16 w-44 h-44 rounded-full border-[14px] border-[#FFE500]" />
-      <div className="hidden sm:block absolute -bottom-20 -right-16 w-52 h-52 rounded-full border-[16px] border-[#FFE500]" />
+      {/* Corner Yellow Arcs (Always visible anchors; scaled compactly on mobile) */}
+      <div className="absolute -top-14 -left-14 w-36 h-36 sm:w-52 sm:h-52 rounded-full border-[12px] sm:border-[18px] border-[#FFE500]" />
+      <div className="absolute -bottom-16 -right-14 w-40 h-40 sm:w-56 sm:h-56 rounded-full border-[12px] sm:border-[18px] border-[#FFE500]" />
 
-      {/* Top-Left Lime Lightning Capsule & Pink Triangle */}
-      <div className="vx-float-slow hidden sm:flex absolute top-[14%] left-[4%] md:left-[7%] w-28 h-14 bg-[#B6FF00] border-3 border-[#111116] rounded-2xl shadow-[5px_5px_0px_#111116] -rotate-[16deg] items-center justify-center">
-        <Zap className="w-7 h-7 text-[#111116] fill-[#111116]" />
+      {/* Top-Left Tilted Lime Lightning Pill */}
+      <div
+        data-fy="-10"
+        data-fx="6"
+        data-frot="3"
+        data-fdur="4.8"
+        data-fdelay="0.1"
+        className="vx-float-node hidden sm:flex absolute top-[11%] left-[4%] md:left-[6.5%] w-28 sm:w-32 h-14 sm:h-16 bg-[#B6FF00] border-3 border-[#111116] rounded-2xl shadow-[5px_5px_0px_#111116] -rotate-[15deg] items-center justify-center"
+      >
+        <Zap className="w-7 h-7 sm:w-8 sm:h-8 text-[#111116] fill-[#111116]" />
       </div>
-      <div className="vx-float-slow hidden md:block absolute top-[5%] right-[24%]">
-        <svg width="34" height="34" viewBox="0 0 36 36">
-          <polygon points="4,30 16,4 32,26" fill="#FF2E93" stroke="#111116" strokeWidth="3.5" strokeLinejoin="round" />
+
+      {/* Upper-Right Pink Triangle */}
+      <div
+        data-fy="8"
+        data-fx="-6"
+        data-frot="6"
+        data-fdur="5.5"
+        data-fdelay="0.6"
+        className="vx-float-node hidden sm:block absolute top-[5%] right-[20%] md:right-[24%]"
+      >
+        <svg width="40" height="40" viewBox="0 0 40 40" className="drop-shadow-[3px_3px_0px_#111116]">
+          <polygon points="5,33 19,5 36,28" fill="#FF2E93" stroke="#111116" strokeWidth="3.5" strokeLinejoin="round" />
         </svg>
       </div>
 
-      {/* Bottom-Left 3D Pink Triangle + Slash Stripes + Pink Accent Line */}
-      <div className="vx-float-slow hidden sm:block absolute bottom-[12%] left-[5%] md:left-[7%]">
-        <svg width="108" height="104" viewBox="0 0 108 104" className="drop-shadow-[5px_5px_0px_#111116]">
-          <polygon points="10,12 96,52 34,92" fill="#FF2E93" stroke="#111116" strokeWidth="4" strokeLinejoin="round" />
+      {/* Launch Variant Flanking Hardware & Striped Cards (keeps Launch screen full, crisp & branded) */}
+      {!compact && variant === 'launch' && (
+        <>
+          <div
+            data-fy="-9"
+            data-fx="4"
+            data-frot="-2.5"
+            data-fdur="6.1"
+            data-fdelay="0.3"
+            className="vx-float-node hidden lg:block absolute top-[34%] left-[4%] xl:left-[7%] w-40 xl:w-48 h-48 xl:h-52"
+          >
+            <div className="absolute left-0 top-10 w-36 h-40 bg-[#7B2FFF] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] -rotate-[20deg]" />
+            <div className="absolute left-3 top-0 w-40 h-44 bg-[#FFE500] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] -rotate-[11deg] p-5 flex items-start">
+              <div className="flex gap-1.5">
+                <span className="w-2 h-6 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                <span className="w-2 h-6 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                <span className="w-2 h-6 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+              </div>
+            </div>
+          </div>
+
+          <div
+            data-fy="-11"
+            data-fx="-5"
+            data-frot="2.5"
+            data-fdur="6.6"
+            data-fdelay="0.5"
+            className="vx-float-node hidden lg:block absolute top-[18%] right-[4.5%] xl:right-[7.5%] w-44 xl:w-52 h-44 xl:h-52"
+          >
+            <div className="absolute right-2 top-6 w-36 xl:w-44 h-36 xl:h-44 bg-[#FF2E93] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] rotate-[14deg]" />
+            <img
+              src="/images/hero-chip-transparent.webp"
+              alt=""
+              className="relative z-10 w-40 xl:w-48 h-auto object-contain drop-shadow-[0_14px_24px_rgba(17,17,22,0.34)] rotate-[6deg]"
+            />
+          </div>
+        </>
+      )}
+
+      {/* Bottom-Left 3D Pink Triangle */}
+      <div
+        data-fy="-8"
+        data-fx="5"
+        data-frot="-3"
+        data-fdur="6.3"
+        data-fdelay="0.9"
+        className="vx-float-node absolute bottom-[9%] left-[3%] sm:left-[5%] md:left-[6.5%]"
+      >
+        <svg viewBox="0 0 116 112" className="w-16 h-16 sm:w-28 sm:h-28 drop-shadow-[5px_5px_0px_#111116]">
+          <polygon points="10,12 104,54 36,98" fill="#FF2E93" stroke="#111116" strokeWidth="4.5" strokeLinejoin="round" />
         </svg>
       </div>
-      <div className="hidden md:flex items-center gap-4 absolute bottom-[13%] left-[21%]">
-        <div className="flex gap-1.5">
+
+      {/* Bottom-Left Diagonal Slashes & Pink Bar */}
+      <div
+        data-fy="5"
+        data-fx="-4"
+        data-frot="1.5"
+        data-fdur="7.2"
+        data-fdelay="1.2"
+        className="vx-float-node hidden md:flex items-center gap-4 absolute bottom-[11.5%] left-[20%] md:left-[22%]"
+      >
+        <div className="flex gap-2">
           {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i} className="w-2.5 h-6 bg-[#111116] -skew-x-[24deg] rounded-xs" />
+            <span key={i} className="w-2.5 h-7 bg-[#111116] -skew-x-[24deg] rounded-xs" />
           ))}
         </div>
-        <span className="w-16 h-1.5 bg-[#FF2E93] rounded-full" />
+        <span className="w-20 h-1.5 bg-[#FF2E93] rounded-full" />
       </div>
 
-      {/* Bottom-Right Lime Capsule & Three Pink Dots */}
-      <div className="vx-float-slow hidden md:block absolute bottom-[10%] right-[22%] w-32 h-9 bg-[#B6FF00] border-3 border-[#111116] rounded-full shadow-[4px_4px_0px_#111116] -rotate-[18deg]" />
-      <div className="hidden md:flex items-center gap-2 absolute bottom-[14%] right-[14%]">
-        <span className="w-2.5 h-2.5 rounded-full bg-[#FF2E93]" />
-        <span className="w-2.5 h-2.5 rounded-full bg-[#FF2E93]" />
-        <span className="w-2.5 h-2.5 rounded-full bg-[#FF2E93]" />
-      </div>
-
-      {/* Right Edge Cyan Code Pill & Solar Lightning Bolt */}
-      <div className="vx-float-slow hidden lg:flex absolute top-[44%] right-[3.5%] px-4 py-2 bg-[#00E5FF] border-3 border-[#111116] rounded-xl shadow-[4px_4px_0px_#111116] -rotate-[12deg] font-mono text-base font-black text-[#111116]">
+      {/* Right Edge Cyan Code Pill */}
+      <div
+        data-fy="9"
+        data-fx="-6"
+        data-frot="-3"
+        data-fdur="5.8"
+        data-fdelay="0.4"
+        className="vx-float-node hidden lg:flex absolute top-[45%] right-[3%] xl:right-[4.5%] px-4.5 py-2.5 bg-[#00E5FF] border-3 border-[#111116] rounded-xl shadow-[5px_5px_0px_#111116] -rotate-[12deg] font-mono text-lg font-black text-[#111116]"
+      >
         &lt; &gt;
       </div>
-      <div className="vx-float-slow hidden sm:block absolute bottom-[22%] right-[6%] md:right-[8%]">
-        <svg width="78" height="96" viewBox="0 0 80 100" className="drop-shadow-[5px_5px_0px_#111116]">
+
+      {/* Right-Lower Bold Solar Yellow Lightning Bolt */}
+      <div
+        data-fy="-11"
+        data-fx="4"
+        data-frot="4"
+        data-fdur="4.5"
+        data-fdelay="0.8"
+        className="vx-float-node hidden sm:block absolute bottom-[21%] right-[4.5%] md:right-[7%]"
+      >
+        <svg width="84" height="104" viewBox="0 0 80 100" className="drop-shadow-[5px_5px_0px_#111116]">
           <polygon
             points="44,4 10,54 36,54 24,96 70,42 42,42"
             fill="#FFE500"
@@ -105,16 +199,52 @@ export function ArenaNeoBrutalistBackdrop({ compact = false }) {
           />
         </svg>
       </div>
+
+      {/* Bottom-Right Lime Pill & Three Pink Dots */}
+      <div
+        data-fy="-6"
+        data-fx="6"
+        data-frot="-2"
+        data-fdur="6.8"
+        data-fdelay="1.4"
+        className="vx-float-node hidden md:block absolute bottom-[8.5%] right-[21%] md:right-[23%] w-36 h-10 bg-[#B6FF00] border-3 border-[#111116] rounded-full shadow-[5px_5px_0px_#111116] -rotate-[17deg]"
+      />
+      <div
+        data-fy="5"
+        data-fx="-3"
+        data-frot="0"
+        data-fdur="5.0"
+        data-fdelay="0.2"
+        className="vx-float-node hidden md:flex items-center gap-2.5 absolute bottom-[12.5%] right-[13%]"
+      >
+        <span className="w-3 h-3 rounded-full bg-[#FF2E93] border border-[#111116]" />
+        <span className="w-3 h-3 rounded-full bg-[#FF2E93] border border-[#111116]" />
+        <span className="w-3 h-3 rounded-full bg-[#FF2E93] border border-[#111116]" />
+      </div>
     </div>
   );
 }
 
 /**
- * Brand Header Lockup matching uploaded screenshot (`VELTRAXX [2.0 •]`).
+ * Official VELTRAXX Brand Header Lockup integrating the website's signature emblem
+ * + bold wordmark + solar yellow `2.0 •` pill.
  */
 export function VeltraxxWordmark({ compact = false }) {
   return (
-    <div className="inline-flex items-center gap-2 sm:gap-3 select-none">
+    <div className="inline-flex items-center gap-2.5 sm:gap-3.5 select-none">
+      <div
+        className={`shrink-0 bg-white border-[#111116] flex items-center justify-center ${
+          compact
+            ? 'w-9 h-9 p-1 rounded-xl border-2 shadow-[2px_2px_0px_#111116]'
+            : 'w-11 h-11 sm:w-14 sm:h-14 p-1.5 rounded-2xl border-3 shadow-[4px_4px_0px_#111116]'
+        }`}
+      >
+        <img
+          src={veltraxxLogo}
+          alt="VELTRAXX Logo"
+          className="w-full h-full object-contain"
+        />
+      </div>
       <span
         className={`font-black tracking-tight text-[#111116] leading-none ${
           compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-5xl md:text-6xl'
@@ -135,9 +265,10 @@ export function VeltraxxWordmark({ compact = false }) {
 }
 
 /**
- * Shared 24H LIVE ARENA Visual Presentation Stage.
- * Renders the exact Neo-Brutalist Swiss-grid + Yellow-bordered Obsidian slab +
- * Magenta pill badge + Tilted backing cards + Exploded 3D Chip artwork.
+ * Shared 24H COUNTDOWN Visual Presentation Stage.
+ * Renders the Neo-Brutalist Swiss-grid backdrop + Official Logo Lockup +
+ * Boldly exposed Left Yellow/Violet plates + Hero Silicon Chip on Magenta plate +
+ * Yellow-bordered Obsidian Countdown Chassis with 3D Mechanical Digit Drums.
  */
 export default function CelestialStageCanvas({
   eventState,
@@ -148,9 +279,10 @@ export default function CelestialStageCanvas({
   compact = false,
   heroTitle = '',
   heroSubtitle = '',
-  badgeLabel = '24H LIVE ARENA'
+  badgeLabel = '24H COUNTDOWN'
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const stageRef = useRef(null);
   const [tickNow, setTickNow] = useState(() => Date.now());
   const [instantRoll, setInstantRoll] = useState(true);
   const prevFormattedRef = useRef('');
@@ -159,6 +291,37 @@ export default function CelestialStageCanvas({
     const id = setInterval(() => setTickNow(Date.now()), 250);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!stageRef.current || compact) return;
+    const mm = gsap.matchMedia();
+    mm.add(
+      { reduceMotion: '(prefers-reduced-motion: reduce)' },
+      (ctx) => {
+        if (ctx.conditions.reduceMotion) return;
+        const cardFloats = gsap.utils.toArray('.vx-chassis-float', stageRef.current);
+        cardFloats.forEach((el, idx) => {
+          const dy = Number(el.dataset.fy ?? -6);
+          const dx = Number(el.dataset.fx ?? 4);
+          const drot = Number(el.dataset.frot ?? 2);
+          const dur = Number(el.dataset.fdur ?? 6.2 + idx * 0.7);
+          gsap.to(el, {
+            y: dy,
+            x: dx,
+            rotation: `+=${drot}`,
+            duration: dur,
+            delay: idx * 0.35,
+            repeat: -1,
+            yoyo: true,
+            ease: 'sine.inOut',
+            force3D: true
+          });
+        });
+      },
+      stageRef
+    );
+    return () => mm.revert();
+  }, [compact]);
 
   const authSnap = computeAuthoritativeRemainingMs(
     eventState,
@@ -186,10 +349,13 @@ export default function CelestialStageCanvas({
   const isSprint = isRunning && authSnap.remainingMs > 0 && authSnap.remainingMs <= 3600 * 1000;
 
   return (
-    <div className="relative w-full flex-1 flex flex-col items-center justify-center bg-[#FBFBFB] text-[#111116] overflow-hidden py-8 sm:py-12">
-      <ArenaNeoBrutalistBackdrop compact={compact} />
+    <div
+      ref={stageRef}
+      className="relative w-full flex-1 flex flex-col items-center justify-center bg-[#FBFBFB] text-[#111116] overflow-hidden py-8 sm:py-12"
+    >
+      <ArenaNeoBrutalistBackdrop compact={compact} variant="arena" />
 
-      <div className="relative z-10 w-full max-w-5xl mx-auto px-3 sm:px-6 flex flex-col items-center justify-center gap-5 sm:gap-7">
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-8 flex flex-col items-center justify-center gap-5 sm:gap-7">
         {/* Top Wordmark + Optional Live Subtitle */}
         <div className="flex flex-col items-center text-center gap-2">
           <VeltraxxWordmark compact={compact} />
@@ -206,39 +372,55 @@ export default function CelestialStageCanvas({
         </div>
 
         {/* Main Layered Neo-Brutalist Clock Chassis */}
-        <div className="relative w-full max-w-4xl mx-auto pt-4">
-          {/* Left Tilted Violet + Yellow Striped Plates Behind Chassis */}
+        <div className="relative w-full max-w-4xl mx-auto pt-5 sm:pt-8">
+          {/* Left Tilted Violet + Yellow Striped Plates (Positioned boldly clear of countdown bezel) */}
           {!compact && (
             <>
               <div
                 aria-hidden="true"
-                className="hidden sm:block absolute -left-5 bottom-0 w-36 h-40 bg-[#7B2FFF] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] -rotate-[16deg] z-0"
+                data-fy="6"
+                data-fx="-4"
+                data-frot="-2"
+                data-fdur="6.7"
+                className="vx-chassis-float hidden sm:block absolute -left-8 md:-left-16 lg:-left-20 bottom-2 w-36 md:w-44 h-40 md:h-48 bg-[#7B2FFF] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] -rotate-[19deg] z-0"
               />
               <div
                 aria-hidden="true"
-                className="hidden sm:flex absolute -left-7 top-6 w-40 h-44 bg-[#FFE500] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] -rotate-[12deg] z-0 items-start p-5"
+                data-fy="-7"
+                data-fx="4"
+                data-frot="2"
+                data-fdur="5.6"
+                className="vx-chassis-float hidden sm:flex absolute -left-10 md:-left-20 lg:-left-24 top-8 w-40 md:w-48 h-44 md:h-52 bg-[#FFE500] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] -rotate-[11deg] z-0 items-start p-5"
               >
                 <div className="flex gap-1.5">
-                  <span className="w-1.5 h-5 bg-[#111116] -skew-x-[20deg] rounded-xs" />
-                  <span className="w-1.5 h-5 bg-[#111116] -skew-x-[20deg] rounded-xs" />
-                  <span className="w-1.5 h-5 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                  <span className="w-2 h-6 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                  <span className="w-2 h-6 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                  <span className="w-2 h-6 bg-[#111116] -skew-x-[20deg] rounded-xs" />
                 </div>
               </div>
             </>
           )}
 
-          {/* Right Tilted Hot-Pink Plate + 3D Exploded ASIC Chip */}
+          {/* Right Tilted Hot-Pink Plate + Authentic 3D VELTRAXX Silicon Chip */}
           {!compact && (
             <>
               <div
                 aria-hidden="true"
-                className="hidden sm:block absolute -right-4 -top-4 w-44 h-44 bg-[#FF2E93] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] rotate-[16deg] z-0"
+                data-fy="-6"
+                data-fx="5"
+                data-frot="-2.5"
+                data-fdur="6.4"
+                className="vx-chassis-float hidden sm:block absolute -right-8 md:-right-16 -top-4 md:-top-6 w-40 md:w-52 h-40 md:h-52 bg-[#FF2E93] border-3 border-[#111116] rounded-3xl shadow-[6px_6px_0px_#111116] rotate-[15deg] z-0"
               />
               <img
-                src="/images/chip-stack-exploded-transparent.webp"
+                src="/images/hero-chip-transparent.webp"
                 alt=""
                 aria-hidden="true"
-                className="hidden sm:block absolute -right-6 -top-16 md:-right-10 md:-top-20 w-32 md:w-44 h-auto object-contain z-30 drop-shadow-[0_14px_22px_rgba(17,17,22,0.35)] rotate-[8deg] pointer-events-none select-none"
+                data-fy="-8"
+                data-fx="-4"
+                data-frot="3"
+                data-fdur="5.9"
+                className="vx-chassis-float hidden sm:block absolute -right-10 -top-16 md:-right-[4.5rem] md:-top-[5.5rem] w-36 md:w-52 h-auto object-contain z-30 drop-shadow-[0_14px_24px_rgba(17,17,22,0.36)] rotate-[6deg] pointer-events-none select-none"
               />
             </>
           )}
@@ -278,7 +460,7 @@ export default function CelestialStageCanvas({
                 className="relative z-20 bg-[#0D0D11] text-white rounded-[1.85rem] sm:rounded-[2.2rem] border-4 border-[#FFE500] shadow-[0_10px_0_#111116,0_22px_48px_rgba(17,17,22,0.25)] ring-2 ring-[#111116] px-3 sm:px-8 pt-10 sm:pt-12 pb-6 sm:pb-9 overflow-hidden"
                 aria-label={`Remaining Time ${formatted}`}
               >
-                {/* Subtle Warm Pink/Violet Rim Highlight Matching Concept Card */}
+                {/* Subtle Warm Pink Rim Accent Matching Poster Palette */}
                 <div
                   aria-hidden="true"
                   className="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-[#FF2E93]/18 blur-3xl pointer-events-none"

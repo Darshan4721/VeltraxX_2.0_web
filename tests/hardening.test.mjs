@@ -2026,7 +2026,10 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.doesNotMatch(previewSrc, /adminUpdateEventState/);
   assert.match(drumSrc, /prefers-reduced-motion:\s*reduce/);
   assert.match(stageSrc, /ArenaNeoBrutalistBackdrop/);
-  assert.match(stageSrc, /24H LIVE ARENA/);
+  assert.match(stageSrc, /24H COUNTDOWN/);
+  assert.match(stageSrc, /veltraxx-logo\.png/);
+  assert.match(stageSrc, /hero-chip-transparent\.webp/);
+  assert.match(stageSrc, /vx-float-node/);
   assert.match(stageSrc, /MechanicalDigitDrum/);
   assert.doesNotMatch(stageSrc, /DISPATCH/);
   assert.doesNotMatch(liveSrc, /IgnitionSequenceOverlay|Daylight|Chime|DISPATCH|Website/);

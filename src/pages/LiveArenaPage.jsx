@@ -160,7 +160,7 @@ export default function LiveArenaPage() {
           type="button"
           onClick={toggleFullscreen}
           aria-label="Enter Fullscreen"
-          className="fixed top-4 right-4 z-30 h-9 px-3.5 rounded-xl bg-white hover:bg-[#FFE500] text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          className="fixed top-4 right-4 z-30 h-9 px-3.5 rounded-xl bg-white hover:bg-[#FFE500] active:scale-[0.97] text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-[transform,background-color] duration-150 ease-out"
         >
           <Maximize2 className="w-3.5 h-3.5" />
           <span>Fullscreen</span>
@@ -192,7 +192,7 @@ export default function LiveArenaPage() {
                 toggleFullscreen();
               }}
               aria-label="Exit Fullscreen"
-              className="h-9 px-3.5 rounded-xl bg-[#FFE500] text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-[#FFE500] active:scale-[0.97] text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-transform duration-150 ease-out"
             >
               <Minimize2 className="w-3.5 h-3.5" />
               <span>Exit Fullscreen</span>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Lock, Rocket } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import SeoHead from '../components/common/SeoHead';
 import CelestialStageCanvas, {
   ArenaNeoBrutalistBackdrop,
@@ -207,7 +207,7 @@ export default function AdminClockLaunchPage() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="relative flex-1 flex flex-col justify-between min-h-[100dvh]"
           >
-            <ArenaNeoBrutalistBackdrop />
+            <ArenaNeoBrutalistBackdrop variant="launch" />
 
             {/* Clean Fullscreen Ceremony Content (Fits Single Viewport Without Scroll) */}
             <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-5 text-center max-w-2xl mx-auto w-full gap-4">
@@ -239,7 +239,7 @@ export default function AdminClockLaunchPage() {
                 />
               </div>
 
-              {/* Single Prominent Circular Launch Button */}
+              {/* Single Prominent Circular Launch Dome */}
               <div className="vx-launch-dome-wrap">
                 <div className="vx-launch-sonar" />
                 <button
@@ -249,8 +249,37 @@ export default function AdminClockLaunchPage() {
                   className="vx-launch-dome-btn"
                   aria-label="LAUNCH 24H ARENA"
                 >
-                  <Rocket className="w-8 h-8 text-white drop-shadow" />
-                  <span className="text-base sm:text-lg font-black uppercase tracking-wider text-white px-4 leading-tight">
+                  <span className="vx-launch-dome-gloss" aria-hidden="true" />
+                  <svg
+                    width="56"
+                    height="56"
+                    viewBox="0 0 64 64"
+                    fill="none"
+                    aria-hidden="true"
+                    className="relative z-10 w-12 h-12 sm:w-14 sm:h-14 drop-shadow-[0_2px_4px_rgba(17,17,22,0.28)]"
+                  >
+                    {/* Three Yellow Radial Sparks */}
+                    <path d="M44 9L46 17" stroke="#FFE500" strokeWidth="4" strokeLinecap="round" />
+                    <path d="M55 15L49 21" stroke="#FFE500" strokeWidth="4" strokeLinecap="round" />
+                    <path d="M58 26L50 27" stroke="#FFE500" strokeWidth="4" strokeLinecap="round" />
+                    {/* Crisp White Outlined Rocket Angled Up-Right */}
+                    <path
+                      d="M42 20C33.5 21 26.5 26 22 33L14 34L19 41L23 45L30 50L31 42C38 37.5 43 30.5 44 22C44 20.8 43.2 20 42 20Z"
+                      stroke="#FFFFFF"
+                      strokeWidth="3.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <circle cx="33.5" cy="30.5" r="2.6" fill="#FFFFFF" />
+                    <path
+                      d="M17.5 46.5C15 49 12.5 50.5 11 53C13.5 51.5 15 49 17.5 46.5Z"
+                      fill="#FFFFFF"
+                      stroke="#FFFFFF"
+                      strokeWidth="3"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="relative z-10 text-[1.05rem] sm:text-xl font-black uppercase tracking-wide text-white max-w-[162px] leading-[1.12] drop-shadow-[0_2px_2px_rgba(17,17,22,0.3)]">
                     {isLaunching ? 'LAUNCHING...' : 'LAUNCH 24H ARENA'}
                   </span>
                 </button>
