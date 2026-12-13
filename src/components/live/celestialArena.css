@@ -1,4 +1,14 @@
-/* VELTRAXX 2.0 · Hardware Ignition Dome & Stage Presentation Tokens */
+/* VELTRAXX 2.0 · Hardware Ignition Dome, Option A Typography & Stage Presentation Tokens */
+
+.vx-font-display {
+  font-family: 'Syne', 'Plus Jakarta Sans', sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.vx-font-timer {
+  font-family: 'Chakra Petch', 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
 
 .vx-float-node,
 .vx-chassis-float {
@@ -10,34 +20,34 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: 22px;
 }
 
 .vx-launch-sonar {
   position: absolute;
-  width: 288px;
-  height: 288px;
+  width: 344px;
+  height: 344px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(255, 10, 84, 0.34) 0%,
+    rgba(255, 10, 84, 0.36) 0%,
     rgba(255, 46, 147, 0.16) 46%,
-    rgba(255, 229, 0, 0.08) 64%,
+    rgba(255, 229, 0, 0.09) 64%,
     transparent 76%
   );
-  animation: vx-sonar-pulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+  animation: vx-sonar-pulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
   pointer-events: none;
 }
 
 @keyframes vx-sonar-pulse {
   0% { transform: scale(0.95); opacity: 0.65; }
-  100% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1.07); opacity: 1; }
 }
 
 .vx-launch-dome-btn {
   position: relative;
-  width: 238px;
-  height: 238px;
+  width: 286px;
+  height: 286px;
   border-radius: 50%;
   background: radial-gradient(
     circle at 34% 26%,
@@ -46,19 +56,19 @@
     #e10028 74%,
     #a8001d 100%
   );
-  border: 7px solid #ffe500;
+  border: 8px solid #ffe500;
   box-shadow:
-    0 0 0 4px #111116,
-    10px 12px 0 3px #111116,
-    0 18px 42px rgba(255, 10, 84, 0.38),
-    inset 0 6px 14px rgba(255, 255, 255, 0.35),
-    inset 0 -10px 18px rgba(86, 0, 16, 0.55);
+    0 0 0 4.5px #111116,
+    12px 14px 0 3.5px #111116,
+    0 22px 48px rgba(255, 10, 84, 0.4),
+    inset 0 7px 16px rgba(255, 255, 255, 0.38),
+    inset 0 -12px 20px rgba(86, 0, 16, 0.56);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   text-align: center;
   overflow: hidden;
   transition:
@@ -70,14 +80,14 @@
 
 .vx-launch-dome-gloss {
   position: absolute;
-  top: 10px;
-  left: 20px;
-  right: 20px;
-  height: 76px;
+  top: 12px;
+  left: 24px;
+  right: 24px;
+  height: 92px;
   border-radius: 50%;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.48) 0%,
     rgba(255, 255, 255, 0.14) 52%,
     rgba(255, 255, 255, 0) 100%
   );
@@ -88,43 +98,43 @@
 .vx-launch-dome-btn:hover:not(:disabled) {
   transform: translate(-2px, -3px) scale(1.02);
   box-shadow:
-    0 0 0 4px #111116,
-    13px 15px 0 3px #111116,
-    0 24px 52px rgba(255, 10, 84, 0.48),
-    inset 0 8px 16px rgba(255, 255, 255, 0.45),
-    inset 0 -10px 18px rgba(86, 0, 16, 0.55);
+    0 0 0 4.5px #111116,
+    15px 17px 0 3.5px #111116,
+    0 28px 56px rgba(255, 10, 84, 0.5),
+    inset 0 8px 18px rgba(255, 255, 255, 0.46),
+    inset 0 -12px 20px rgba(86, 0, 16, 0.56);
 }
 
 .vx-launch-dome-btn:active:not(:disabled) {
   transform: translate(6px, 7px) scale(0.97);
   box-shadow:
-    0 0 0 4px #111116,
-    4px 5px 0 3px #111116,
-    0 10px 24px rgba(255, 10, 84, 0.35),
-    inset 0 4px 10px rgba(255, 255, 255, 0.25),
+    0 0 0 4.5px #111116,
+    5px 6px 0 3.5px #111116,
+    0 12px 26px rgba(255, 10, 84, 0.36),
+    inset 0 4px 12px rgba(255, 255, 255, 0.28),
     inset 0 -8px 16px rgba(86, 0, 16, 0.6);
 }
 
 .vx-launch-dome-btn:disabled {
   cursor: not-allowed;
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 @media (max-width: 768px) {
   .vx-launch-dome-btn {
-    width: 198px;
-    height: 198px;
-    border-width: 6px;
+    width: 222px;
+    height: 222px;
+    border-width: 6.5px;
     box-shadow:
       0 0 0 3.5px #111116,
-      8px 10px 0 2.5px #111116,
-      0 14px 30px rgba(255, 10, 84, 0.34),
+      9px 11px 0 2.5px #111116,
+      0 16px 34px rgba(255, 10, 84, 0.36),
       inset 0 5px 12px rgba(255, 255, 255, 0.35),
-      inset 0 -8px 14px rgba(86, 0, 16, 0.55);
+      inset 0 -8px 16px rgba(86, 0, 16, 0.55);
   }
   .vx-launch-sonar {
-    width: 238px;
-    height: 238px;
+    width: 268px;
+    height: 268px;
   }
 }
 
