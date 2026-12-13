@@ -1,36 +1,143 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Lock } from 'lucide-react';
+import gsap from 'gsap';
+import { Lock, Trophy, Zap } from 'lucide-react';
 import MechanicalDigitDrum from './MechanicalDigitDrum';
-import SiliconHorizonBg from './SiliconHorizonBg';
-import {
-  computeAuthoritativeRemainingMs,
-  formatClockDigits,
-  getSiliconHorizonTheme
-} from '../../lib/arenaClock';
+import { computeAuthoritativeRemainingMs, formatClockDigits } from '../../lib/arenaClock';
 
-function DigitColon({ compact = false, isSprint = false, isDark = true }) {
-  const heightStyle = compact
-    ? { height: 'clamp(3.1rem, 12.8vw, 5.1rem)', fontSize: 'clamp(1.6rem, 6vw, 2.8rem)' }
-    : { height: 'clamp(3.4rem, 15.2vw, 10.6rem)', fontSize: 'clamp(1.8rem, 7.5vw, 5.4rem)' };
+/**
+ * Shared Neo-Brutalist VELTRAXX 2.0 Backdrop Layer:
+ * Swiss Engineering Grid background, giant muted VELTRAXX watermark,
+ * floating geometric shapes, lightning bolts, < > pill, and 3D exploded ASIC chip.
+ */
+export function ArenaNeoBrutalistBackdrop({ compact = false }) {
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!wrapRef.current || compact) return;
+    const mm = gsap.matchMedia();
+    mm.add(
+      { reduceMotion: '(prefers-reduced-motion: reduce)' },
+      (ctx) => {
+        if (ctx.conditions.reduceMotion) return;
+        gsap.to('.vx-float-slow', {
+          y: -8,
+          duration: 3.2,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+          stagger: 0.35
+        });
+      },
+      wrapRef
+    );
+    return () => mm.revert();
+  }, [compact]);
 
   return (
-    <div
-      aria-hidden="true"
-      className={`inline-flex items-center justify-center font-mono font-black select-none leading-none -translate-y-[0.06em] px-0.5 sm:px-1.5 ${
-        isSprint ? 'text-[#FF2E93]' : isDark ? 'text-white/75' : 'text-[#111116]'
-      }`}
-      style={heightStyle}
-    >
-      :
+    <div ref={wrapRef} aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none select-none">
+      {/* Fine Swiss Graph Paper Grid */}
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundSize: '36px 36px',
+          backgroundImage:
+            'linear-gradient(to right, rgba(17, 17, 22, 0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(17, 17, 22, 0.055) 1px, transparent 1px)'
+        }}
+      />
+
+      {/* Giant Muted Watermark */}
+      {!compact && (
+        <div className="absolute bottom-6 left-2 sm:left-6 font-black tracking-tighter text-[5.2rem] sm:text-[9.5rem] lg:text-[13rem] leading-none text-[#111116]/[0.05]">
+          VELTRAXX
+        </div>
+      )}
+
+      {/* Corner Yellow Rings */}
+      <div className="hidden sm:block absolute -top-16 -left-16 w-44 h-44 rounded-full border-[14px] border-[#FFE500]" />
+      <div className="hidden sm:block absolute -bottom-20 -right-16 w-52 h-52 rounded-full border-[16px] border-[#FFE500]" />
+
+      {/* Top-Left Lime Lightning Capsule & Pink Triangle */}
+      <div className="vx-float-slow hidden sm:flex absolute top-[14%] left-[4%] md:left-[7%] w-28 h-14 bg-[#B6FF00] border-3 border-[#111116] rounded-2xl shadow-[5px_5px_0px_#111116] -rotate-[16deg] items-center justify-center">
+        <Zap className="w-7 h-7 text-[#111116] fill-[#111116]" />
+      </div>
+      <div className="vx-float-slow hidden md:block absolute top-[5%] right-[24%]">
+        <svg width="34" height="34" viewBox="0 0 36 36">
+          <polygon points="4,30 16,4 32,26" fill="#FF2E93" stroke="#111116" strokeWidth="3.5" strokeLinejoin="round" />
+        </svg>
+      </div>
+
+      {/* Bottom-Left 3D Pink Triangle + Slash Stripes + Pink Accent Line */}
+      <div className="vx-float-slow hidden sm:block absolute bottom-[12%] left-[5%] md:left-[7%]">
+        <svg width="108" height="104" viewBox="0 0 108 104" className="drop-shadow-[5px_5px_0px_#111116]">
+          <polygon points="10,12 96,52 34,92" fill="#FF2E93" stroke="#111116" strokeWidth="4" strokeLinejoin="round" />
+        </svg>
+      </div>
+      <div className="hidden md:flex items-center gap-4 absolute bottom-[13%] left-[21%]">
+        <div className="flex gap-1.5">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="w-2.5 h-6 bg-[#111116] -skew-x-[24deg] rounded-xs" />
+          ))}
+        </div>
+        <span className="w-16 h-1.5 bg-[#FF2E93] rounded-full" />
+      </div>
+
+      {/* Bottom-Right Lime Capsule & Three Pink Dots */}
+      <div className="vx-float-slow hidden md:block absolute bottom-[10%] right-[22%] w-32 h-9 bg-[#B6FF00] border-3 border-[#111116] rounded-full shadow-[4px_4px_0px_#111116] -rotate-[18deg]" />
+      <div className="hidden md:flex items-center gap-2 absolute bottom-[14%] right-[14%]">
+        <span className="w-2.5 h-2.5 rounded-full bg-[#FF2E93]" />
+        <span className="w-2.5 h-2.5 rounded-full bg-[#FF2E93]" />
+        <span className="w-2.5 h-2.5 rounded-full bg-[#FF2E93]" />
+      </div>
+
+      {/* Right Edge Cyan Code Pill & Solar Lightning Bolt */}
+      <div className="vx-float-slow hidden lg:flex absolute top-[44%] right-[3.5%] px-4 py-2 bg-[#00E5FF] border-3 border-[#111116] rounded-xl shadow-[4px_4px_0px_#111116] -rotate-[12deg] font-mono text-base font-black text-[#111116]">
+        &lt; &gt;
+      </div>
+      <div className="vx-float-slow hidden sm:block absolute bottom-[22%] right-[6%] md:right-[8%]">
+        <svg width="78" height="96" viewBox="0 0 80 100" className="drop-shadow-[5px_5px_0px_#111116]">
+          <polygon
+            points="44,4 10,54 36,54 24,96 70,42 42,42"
+            fill="#FFE500"
+            stroke="#111116"
+            strokeWidth="4.5"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
     </div>
   );
 }
 
 /**
- * Shared Continuous Coimbatore IST Sky + Mechanical 3D Rolling Clock Stage.
- * Used cleanly across Public Countdown (/live), VIP Launch Pad (/admin/clock/launch),
- * and Admin Clock Monitor (/admin/clock/control) with a single clock math & visual core.
+ * Brand Header Lockup matching uploaded screenshot (`VELTRAXX [2.0 •]`).
+ */
+export function VeltraxxWordmark({ compact = false }) {
+  return (
+    <div className="inline-flex items-center gap-2 sm:gap-3 select-none">
+      <span
+        className={`font-black tracking-tight text-[#111116] leading-none ${
+          compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-5xl md:text-6xl'
+        }`}
+      >
+        VELTRAXX
+      </span>
+      <span
+        className={`inline-flex items-center gap-1.5 bg-[#FFE500] text-[#111116] font-mono font-black border-3 border-[#111116] shadow-[3px_3px_0px_#111116] leading-none ${
+          compact ? 'text-sm sm:text-base px-2.5 py-1 rounded-xl' : 'text-lg sm:text-2xl md:text-3xl px-3 sm:px-4 py-1 sm:py-1.5 rounded-2xl'
+        }`}
+      >
+        <span>2.0</span>
+        <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#FF2E93]" />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Shared 24H LIVE ARENA Visual Presentation Stage.
+ * Renders the exact Neo-Brutalist Swiss-grid + Yellow-bordered Obsidian slab +
+ * Magenta pill badge + Tilted backing cards + Exploded 3D Chip artwork.
  */
 export default function CelestialStageCanvas({
   eventState,
@@ -38,25 +145,18 @@ export default function CelestialStageCanvas({
   previewOverride = null,
   mode = 'public',
   isPublicAndReady = true,
-  nightDimmed = false,
   compact = false,
-  freezeDecorative = false,
   heroTitle = '',
-  heroSubtitle = ''
+  heroSubtitle = '',
+  badgeLabel = '24H LIVE ARENA'
 }) {
   const prefersReducedMotion = useReducedMotion();
   const [tickNow, setTickNow] = useState(() => Date.now());
-  const [skyTick, setSkyTick] = useState(0);
   const [instantRoll, setInstantRoll] = useState(true);
   const prevFormattedRef = useRef('');
 
   useEffect(() => {
     const id = setInterval(() => setTickNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const id = setInterval(() => setSkyTick((v) => v + 1), 30000);
     return () => clearInterval(id);
   }, []);
 
@@ -68,7 +168,6 @@ export default function CelestialStageCanvas({
   );
   const { digits, formatted, totalSeconds } = formatClockDigits(authSnap.remainingMs);
 
-  // Instant update on first paint or multi-second server sync jumps; smooth roll on steady 1s ticks
   useEffect(() => {
     const prev = prevFormattedRef.current;
     if (!prev) {
@@ -78,197 +177,188 @@ export default function CelestialStageCanvas({
         const parts = String(f).split(':').map(Number);
         return parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : 0;
       };
-      const delta = Math.abs(parseSec(prev) - totalSeconds);
-      setInstantRoll(delta > 2);
+      setInstantRoll(Math.abs(parseSec(prev) - totalSeconds) > 2);
     }
     prevFormattedRef.current = formatted;
   }, [formatted, totalSeconds]);
 
-  const utcNow = useMemo(
-    () => Date.now() + (Number.isFinite(serverOffsetMs) ? serverOffsetMs : 0),
-    [skyTick, serverOffsetMs]
-  );
-
-  const phasePreset = previewOverride?.active ? previewOverride.phasePreset || null : null;
-  const horizonTheme = useMemo(
-    () =>
-      getSiliconHorizonTheme(utcNow, {
-        phasePreset,
-        nightDimmed
-      }),
-    [utcNow, phasePreset, nightDimmed]
-  );
-
   const isRunning = authSnap.status === 'RUNNING';
   const isSprint = isRunning && authSnap.remainingMs > 0 && authSnap.remainingMs <= 3600 * 1000;
-  const hoursColor = isSprint ? '#FF2E93' : horizonTheme.hoursColor;
-  const minutesColor = isSprint ? '#FFE500' : horizonTheme.minutesColor;
-  const secondsColor = isSprint ? '#FF1744' : horizonTheme.secondsColor;
-
-  const drumSize = compact ? 'compact' : 'stage';
 
   return (
-    <div className="relative w-full flex-1 flex flex-col items-center justify-center overflow-hidden">
-      {/* Continuous SVG/CSS Sunrise -> Daytime -> Sunset -> Nighttime Environment */}
-      <SiliconHorizonBg
-        theme={horizonTheme}
-        freezeDecorative={freezeDecorative || Boolean(previewOverride?.freezeSky)}
-      />
+    <div className="relative w-full flex-1 flex flex-col items-center justify-center bg-[#FBFBFB] text-[#111116] overflow-hidden py-8 sm:py-12">
+      <ArenaNeoBrutalistBackdrop compact={compact} />
 
-      <div className="relative z-10 w-full max-w-6xl mx-auto px-3 sm:px-6 flex flex-col items-center justify-center gap-5">
-        {heroTitle && (
-          <div className="text-center space-y-1.5">
-            <h1
-              className={`text-2xl sm:text-4xl md:text-5xl font-black tracking-tight ${
-                horizonTheme.isDark ? 'text-white' : 'text-[#111116]'
-              }`}
-            >
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-3 sm:px-6 flex flex-col items-center justify-center gap-5 sm:gap-7">
+        {/* Top Wordmark + Optional Live Subtitle */}
+        <div className="flex flex-col items-center text-center gap-2">
+          <VeltraxxWordmark compact={compact} />
+          {heroTitle && (
+            <h1 className="font-mono text-sm sm:text-xl font-black uppercase tracking-wider text-[#111116] mt-1">
               {heroTitle}
             </h1>
-            {heroSubtitle && (
-              <p
-                className={`font-mono text-xs sm:text-sm font-bold uppercase tracking-widest ${
-                  horizonTheme.isDark ? 'text-white/75' : 'text-[#111116]/75'
-                }`}
-              >
-                {heroSubtitle}
-              </p>
-            )}
-          </div>
-        )}
+          )}
+          {heroSubtitle && (
+            <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#111116]/70">
+              {heroSubtitle}
+            </p>
+          )}
+        </div>
 
-        <AnimatePresence mode="wait">
-          {mode === 'public' && !isPublicAndReady ? (
-            <motion.div
-              key="public-standby-lock"
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -8 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-xl"
-            >
-              <div className="bg-[#0D0D11]/95 text-white rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#FFE500] p-8 sm:p-12 text-center flex flex-col items-center gap-4">
+        {/* Main Layered Neo-Brutalist Clock Chassis */}
+        <div className="relative w-full max-w-4xl mx-auto pt-4">
+          {/* Left Tilted Violet + Yellow Striped Plates Behind Chassis */}
+          {!compact && (
+            <>
+              <div
+                aria-hidden="true"
+                className="hidden sm:block absolute -left-5 bottom-0 w-36 h-40 bg-[#7B2FFF] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] -rotate-[16deg] z-0"
+              />
+              <div
+                aria-hidden="true"
+                className="hidden sm:flex absolute -left-7 top-6 w-40 h-44 bg-[#FFE500] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] -rotate-[12deg] z-0 items-start p-5"
+              >
+                <div className="flex gap-1.5">
+                  <span className="w-1.5 h-5 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                  <span className="w-1.5 h-5 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                  <span className="w-1.5 h-5 bg-[#111116] -skew-x-[20deg] rounded-xs" />
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Right Tilted Hot-Pink Plate + 3D Exploded ASIC Chip */}
+          {!compact && (
+            <>
+              <div
+                aria-hidden="true"
+                className="hidden sm:block absolute -right-4 -top-4 w-44 h-44 bg-[#FF2E93] border-3 border-[#111116] rounded-3xl shadow-[5px_5px_0px_#111116] rotate-[16deg] z-0"
+              />
+              <img
+                src="/images/chip-stack-exploded-transparent.webp"
+                alt=""
+                aria-hidden="true"
+                className="hidden sm:block absolute -right-6 -top-16 md:-right-10 md:-top-20 w-32 md:w-44 h-auto object-contain z-30 drop-shadow-[0_14px_22px_rgba(17,17,22,0.35)] rotate-[8deg] pointer-events-none select-none"
+              />
+            </>
+          )}
+
+          {/* Center Capsule Badge Overlapping Top Border of Obsidian Slab */}
+          <div className="relative z-30 flex justify-center -mb-5">
+            <div className="inline-flex items-center gap-2 px-5 sm:px-7 py-2 rounded-full bg-[#FF2E93] text-white border-3 border-[#111116] shadow-[4px_4px_0px_#111116] font-mono text-xs sm:text-sm font-black uppercase tracking-wider">
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span>{badgeLabel}</span>
+            </div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {mode === 'public' && !isPublicAndReady ? (
+              <motion.div
+                key="public-standby-lock"
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -8 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-20 bg-[#0D0D11] text-white rounded-[2rem] border-4 border-[#FFE500] shadow-[0_10px_0_#111116,0_20px_42px_rgba(17,17,22,0.22)] ring-2 ring-[#111116] px-6 py-12 sm:py-16 text-center flex flex-col items-center gap-4 overflow-hidden"
+              >
                 <div className="w-14 h-14 rounded-2xl bg-[#FFE500] border-2 border-[#111116] flex items-center justify-center">
                   <Lock className="w-7 h-7 text-[#111116]" />
                 </div>
-                <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-                  VELTRAXX 2.0 ARENA
-                </h2>
-                <p className="font-mono text-xs sm:text-sm font-bold uppercase tracking-widest text-[#FFE500]">
+                <p className="font-mono text-sm sm:text-lg font-black uppercase tracking-widest text-[#FFE500]">
                   Stage Broadcast Standby
                 </p>
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="mechanical-clock-chassis"
-              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 12 }}
-              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full flex flex-col items-center"
-            >
-              {/* Double-Bezel Machined Obsidian Stage Frame */}
-              <div
-                className={`rounded-3xl p-2 sm:p-3 border-3 border-[#111116] bg-[#16171F]/92 shadow-[8px_8px_0px_0px_#111116] ${
-                  isSprint ? 'ring-2 ring-[#FF2E93]/70' : ''
-                }`}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="neo-brutalist-obsidian-clock"
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 10 }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-20 bg-[#0D0D11] text-white rounded-[1.85rem] sm:rounded-[2.2rem] border-4 border-[#FFE500] shadow-[0_10px_0_#111116,0_22px_48px_rgba(17,17,22,0.25)] ring-2 ring-[#111116] px-3 sm:px-8 pt-10 sm:pt-12 pb-6 sm:pb-9 overflow-hidden"
+                aria-label={`Remaining Time ${formatted}`}
               >
+                {/* Subtle Warm Pink/Violet Rim Highlight Matching Concept Card */}
                 <div
-                  className="bg-[#08090E] border border-white/10 rounded-2xl px-3 sm:px-6 md:px-8 py-4 sm:py-6 md:py-8 shadow-[inset_0_1px_1px_rgba(255,255,255,0.14)]"
-                  aria-label={`Remaining Time ${formatted}`}
-                >
-                  <div className="flex items-start justify-center gap-1.5 sm:gap-3 md:gap-4">
-                    {/* HOURS */}
-                    <div className="flex flex-col items-center">
-                      <div className="flex items-center gap-1 sm:gap-2">
-                        <MechanicalDigitDrum
-                          digit={digits[0]}
-                          color={hoursColor}
-                          shadowColor="#00E5FF"
-                          label="Hours tens"
-                          isNightDimmed={horizonTheme.isDark}
-                          instant={instantRoll}
-                          size={drumSize}
-                        />
-                        <MechanicalDigitDrum
-                          digit={digits[1]}
-                          color={hoursColor}
-                          shadowColor="#00E5FF"
-                          label="Hours ones"
-                          isNightDimmed={horizonTheme.isDark}
-                          instant={instantRoll}
-                          size={drumSize}
-                        />
-                      </div>
-                      <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.22em] text-white/60 mt-2.5 sm:mt-3.5">
-                        HOURS
-                      </span>
+                  aria-hidden="true"
+                  className="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-[#FF2E93]/18 blur-3xl pointer-events-none"
+                />
+
+                {/* 3 Frosted Translucent Square Tiles: HOURS | MINS | SECS */}
+                <div className="relative z-10 grid grid-cols-3 gap-2.5 sm:gap-5 max-w-3xl mx-auto">
+                  {/* HOURS */}
+                  <div className="bg-white/[0.045] border border-white/10 rounded-2xl py-4 sm:py-6 px-2 flex flex-col items-center justify-center">
+                    <div className="flex items-center justify-center">
+                      <MechanicalDigitDrum
+                        digit={digits[0]}
+                        color={isSprint ? '#FF2E93' : '#00E5FF'}
+                        label="Hours tens"
+                        instant={instantRoll}
+                        compact={compact}
+                      />
+                      <MechanicalDigitDrum
+                        digit={digits[1]}
+                        color={isSprint ? '#FF2E93' : '#00E5FF'}
+                        label="Hours ones"
+                        instant={instantRoll}
+                        compact={compact}
+                      />
                     </div>
+                    <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/75 mt-2 sm:mt-3">
+                      HOURS
+                    </span>
+                  </div>
 
-                    <DigitColon compact={compact} isSprint={isSprint} isDark />
-
-                    {/* MINUTES */}
-                    <div className="flex flex-col items-center">
-                      <div className="flex items-center gap-1 sm:gap-2">
-                        <MechanicalDigitDrum
-                          digit={digits[2]}
-                          color={minutesColor}
-                          shadowColor="#B6FF00"
-                          label="Minutes tens"
-                          isNightDimmed={horizonTheme.isDark}
-                          instant={instantRoll}
-                          size={drumSize}
-                        />
-                        <MechanicalDigitDrum
-                          digit={digits[3]}
-                          color={minutesColor}
-                          shadowColor="#B6FF00"
-                          label="Minutes ones"
-                          isNightDimmed={horizonTheme.isDark}
-                          instant={instantRoll}
-                          size={drumSize}
-                        />
-                      </div>
-                      <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.22em] text-white/60 mt-2.5 sm:mt-3.5">
-                        MINUTES
-                      </span>
+                  {/* MINS */}
+                  <div className="bg-white/[0.045] border border-white/10 rounded-2xl py-4 sm:py-6 px-2 flex flex-col items-center justify-center">
+                    <div className="flex items-center justify-center">
+                      <MechanicalDigitDrum
+                        digit={digits[2]}
+                        color={isSprint ? '#FFE500' : '#B6FF00'}
+                        label="Minutes tens"
+                        instant={instantRoll}
+                        compact={compact}
+                      />
+                      <MechanicalDigitDrum
+                        digit={digits[3]}
+                        color={isSprint ? '#FFE500' : '#B6FF00'}
+                        label="Minutes ones"
+                        instant={instantRoll}
+                        compact={compact}
+                      />
                     </div>
+                    <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/75 mt-2 sm:mt-3">
+                      MINS
+                    </span>
+                  </div>
 
-                    <DigitColon compact={compact} isSprint={isSprint} isDark />
-
-                    {/* SECONDS */}
-                    <div className="flex flex-col items-center">
-                      <div className="flex items-center gap-1 sm:gap-2">
-                        <MechanicalDigitDrum
-                          digit={digits[4]}
-                          color={secondsColor}
-                          shadowColor="#FF2E93"
-                          label="Seconds tens"
-                          isNightDimmed={horizonTheme.isDark}
-                          instant={instantRoll}
-                          size={drumSize}
-                        />
-                        <MechanicalDigitDrum
-                          digit={digits[5]}
-                          color={secondsColor}
-                          shadowColor="#FF2E93"
-                          label="Seconds ones"
-                          isNightDimmed={horizonTheme.isDark}
-                          instant={instantRoll}
-                          size={drumSize}
-                        />
-                      </div>
-                      <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.22em] text-white/60 mt-2.5 sm:mt-3.5">
-                        SECONDS
-                      </span>
+                  {/* SECS */}
+                  <div className="bg-white/[0.045] border border-white/10 rounded-2xl py-4 sm:py-6 px-2 flex flex-col items-center justify-center">
+                    <div className="flex items-center justify-center">
+                      <MechanicalDigitDrum
+                        digit={digits[4]}
+                        color="#FF2E93"
+                        label="Seconds tens"
+                        instant={instantRoll}
+                        compact={compact}
+                      />
+                      <MechanicalDigitDrum
+                        digit={digits[5]}
+                        color="#FF2E93"
+                        label="Seconds ones"
+                        instant={instantRoll}
+                        compact={compact}
+                      />
                     </div>
+                    <span className="font-mono text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/75 mt-2 sm:mt-3">
+                      SECS
+                    </span>
                   </div>
                 </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );

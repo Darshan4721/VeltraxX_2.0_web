@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Lock, Rocket } from 'lucide-react';
 import SeoHead from '../components/common/SeoHead';
-import CelestialStageCanvas from '../components/live/CelestialStageCanvas';
-import SiliconHorizonBg from '../components/live/SiliconHorizonBg';
-import veltraxxLogo from '../assets/veltraxx-logo.png';
-import veltraxxLogoDark from '../assets/veltraxx-logo-dark.png';
+import CelestialStageCanvas, {
+  ArenaNeoBrutalistBackdrop,
+  VeltraxxWordmark
+} from '../components/live/CelestialStageCanvas';
 import { adminClockCommand, getAdminOverview, getFreshCoordinatorToken } from '../lib/api';
-import { ARENA_DURATION_MS, getSiliconHorizonTheme } from '../lib/arenaClock';
+import { ARENA_DURATION_MS } from '../lib/arenaClock';
 import { getLiveArenaSnapshot } from '../lib/publicApi';
 import { supabase } from '../lib/supabaseClient';
 import '../components/live/celestialArena.css';
@@ -17,9 +17,9 @@ const IS_MOCK_ENV = import.meta.env.VITE_USE_MOCK === 'true';
 
 /**
  * VIP Stage Launch Page (/admin/clock/launch & /launch).
- * Single-screen ceremonial view for the principal / chief guest / dignitary:
+ * Clean single-screen Neo-Brutalist ceremonial launch matching VELTRAXX 2.0's identity:
  * One click on LAUNCH 24H ARENA immediately executes server launch and
- * smoothly transitions directly into VELTRAXX 2.0 IS LIVE + running 24H clock.
+ * replaces this UI smoothly with VELTRAXX 2.0 IS LIVE + the running 24H countdown.
  */
 export default function AdminClockLaunchPage() {
   const prefersReducedMotion = useReducedMotion();
@@ -141,8 +141,6 @@ export default function AdminClockLaunchPage() {
         }
       }
     } catch (err) {
-      // Server-side atomic duplicate-launch protection (409 already_running):
-      // pull authoritative running state immediately instead of showing a restart option.
       if (err?.alreadyRunning || err?.statusCode === 409) {
         await fetchState();
       } else if (!unmountedRef.current) {
@@ -156,21 +154,12 @@ export default function AdminClockLaunchPage() {
     }
   };
 
-  const horizonTheme = useMemo(
-    () => getSiliconHorizonTheme(Date.now() + (Number.isFinite(serverOffsetMs) ? serverOffsetMs : 0)),
-    [serverOffsetMs]
-  );
-
   if (!authReady) {
     return (
-      <div className="relative min-h-[100dvh] w-full flex items-center justify-center p-6 overflow-hidden">
+      <div className="relative min-h-[100dvh] w-full flex items-center justify-center p-6 bg-[#FBFBFB] overflow-hidden">
         <SeoHead route="/admin/clock/launch" />
-        <SiliconHorizonBg theme={horizonTheme} />
-        <p
-          className={`relative z-10 font-mono text-xs font-black uppercase tracking-widest ${
-            horizonTheme.isDark ? 'text-[#FFE500]' : 'text-[#111116]'
-          }`}
-        >
+        <ArenaNeoBrutalistBackdrop />
+        <p className="relative z-10 font-mono text-xs font-black uppercase tracking-widest text-[#111116]">
           Verifying Coordinator Authority...
         </p>
       </div>
@@ -179,20 +168,20 @@ export default function AdminClockLaunchPage() {
 
   if (!authorized) {
     return (
-      <div className="relative min-h-[100dvh] w-full flex items-center justify-center p-6 overflow-hidden">
+      <div className="relative min-h-[100dvh] w-full flex items-center justify-center p-6 bg-[#FBFBFB] overflow-hidden">
         <SeoHead route="/admin/clock/launch" />
-        <SiliconHorizonBg theme={horizonTheme} />
-        <div className="relative z-10 max-w-md w-full bg-[#0D0D11]/95 text-white rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#FFE500] p-8 text-center space-y-5">
+        <ArenaNeoBrutalistBackdrop />
+        <div className="relative z-10 max-w-md w-full bg-white text-[#111116] rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#111116] p-8 text-center space-y-5">
           <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FFE500] border-2 border-[#111116] flex items-center justify-center">
             <Lock className="w-6 h-6 text-[#111116]" />
           </div>
-          <h1 className="text-2xl font-black text-white">Coordinator Sign-In Required</h1>
-          <p className="text-sm text-white/75">
+          <h1 className="text-2xl font-black">Coordinator Sign-In Required</h1>
+          <p className="text-sm text-[#111116]/75">
             Sign in through the Coordinator Console first, then return here for the VIP Stage Launch page.
           </p>
           <Link
             to="/admin"
-            className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-[#FFE500] text-[#111116] font-mono text-xs font-black uppercase border-2 border-[#111116]"
+            className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-[#FFE500] text-[#111116] font-mono text-xs font-black uppercase border-2 border-[#111116] shadow-[3px_3px_0px_#111116]"
           >
             Open Coordinator Login
           </Link>
@@ -203,12 +192,9 @@ export default function AdminClockLaunchPage() {
 
   const clockStatus = String(eventState?.clock_state || 'STOPPED').toUpperCase();
   const isStandby = clockStatus === 'STOPPED';
-  const activeLogo = horizonTheme.isDark ? veltraxxLogoDark : veltraxxLogo;
-  const textInk = horizonTheme.isDark ? 'text-white' : 'text-[#111116]';
-  const mutedInk = horizonTheme.isDark ? 'text-white/75' : 'text-[#111116]/75';
 
   return (
-    <div className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-hidden">
+    <div className="relative min-h-[100dvh] w-full flex flex-col justify-between bg-[#FBFBFB] text-[#111116] overflow-hidden">
       <SeoHead route="/admin/clock/launch" />
 
       <AnimatePresence mode="wait">
@@ -221,32 +207,25 @@ export default function AdminClockLaunchPage() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="relative flex-1 flex flex-col justify-between min-h-[100dvh]"
           >
-            <SiliconHorizonBg theme={horizonTheme} />
+            <ArenaNeoBrutalistBackdrop />
 
             {/* Clean Fullscreen Ceremony Content (Fits Single Viewport Without Scroll) */}
-            <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6 text-center max-w-2xl mx-auto w-full gap-5">
-              {/* Official Event Logo */}
-              <img
-                src={activeLogo}
-                alt="VELTRAXX 2.0"
-                className="h-11 sm:h-14 w-auto object-contain select-none"
-              />
+            <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-5 text-center max-w-2xl mx-auto w-full gap-4">
+              <VeltraxxWordmark />
 
-              {/* Title + Plain-Text Status */}
-              <div className="space-y-1.5">
-                <h1 className={`text-2xl sm:text-4xl lg:text-[2.65rem] font-black tracking-tight ${textInk}`}>
+              <div className="space-y-1">
+                <h1 className="text-2xl sm:text-4xl lg:text-[2.65rem] font-black tracking-tight text-[#111116]">
                   Official 24-Hour Stage Launch
                 </h1>
-                <p className={`font-mono text-xs sm:text-sm font-bold uppercase tracking-widest ${mutedInk}`}>
+                <p className="font-mono text-xs sm:text-sm font-bold uppercase tracking-widest text-[#111116]/70">
                   Stage status: {clockStatus}
                 </p>
               </div>
 
-              {/* Dignitary Input Field */}
               <div className="w-full max-w-md text-left space-y-1.5">
                 <label
                   htmlFor="vx-vip-launcher-name"
-                  className={`block font-mono text-[11px] font-bold uppercase tracking-wider ${mutedInk}`}
+                  className="block font-mono text-[11px] font-black uppercase tracking-wider text-[#111116]/80"
                 >
                   Chief Guest / Dignitary / Faculty In-Charge
                 </label>
@@ -256,11 +235,7 @@ export default function AdminClockLaunchPage() {
                   value={launcherName}
                   onChange={(e) => setLauncherName(e.target.value)}
                   placeholder="e.g. Dr. Principal / Head of Department"
-                  className={`w-full h-11 px-4 rounded-xl border-2 focus:outline-none text-sm font-semibold ${
-                    horizonTheme.isDark
-                      ? 'bg-[#0D0D11]/85 border-white/25 text-white placeholder:text-white/40 focus:border-[#FFE500]'
-                      : 'bg-white/90 border-[#111116] text-[#111116] placeholder:text-[#111116]/45 focus:border-[#0055FF]'
-                  }`}
+                  className="w-full h-11 px-4 rounded-xl bg-white border-3 border-[#111116] shadow-[3px_3px_0px_#111116] text-sm font-bold text-[#111116] placeholder:text-[#111116]/40 focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
                 />
               </div>
 
@@ -284,14 +259,14 @@ export default function AdminClockLaunchPage() {
               {launchError && (
                 <p
                   role="alert"
-                  className="font-mono text-xs font-bold text-[#FF2E93] bg-[#0D0D11]/90 px-4 py-2 rounded-lg"
+                  className="font-mono text-xs font-bold text-white bg-[#FF2E93] border-2 border-[#111116] px-4 py-2 rounded-xl shadow-[3px_3px_0px_#111116]"
                 >
                   {launchError}
                 </p>
               )}
             </main>
 
-            <footer className="absolute bottom-0 left-0 right-0 z-10 w-full px-4 py-3 text-center font-mono text-[11px] text-white/65 pointer-events-none">
+            <footer className="relative z-10 w-full px-4 py-3 text-center font-mono text-[11px] text-[#111116]/60 bg-[#FBFBFB]/75 border-t border-[#111116]/10">
               Sri Shakthi Institute of Engineering and Technology · Department of Electronics Engineering (VLSI Design and Technology)
             </footer>
           </motion.div>
@@ -301,7 +276,7 @@ export default function AdminClockLaunchPage() {
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            className="relative flex-1 flex flex-col min-h-[100dvh]"
+            className="relative flex-1 flex flex-col justify-between min-h-[100dvh]"
           >
             <CelestialStageCanvas
               eventState={eventState}
@@ -316,7 +291,7 @@ export default function AdminClockLaunchPage() {
               }
             />
 
-            <footer className="absolute bottom-0 left-0 right-0 z-10 w-full px-4 py-3 text-center font-mono text-[11px] text-white/65 pointer-events-none">
+            <footer className="relative z-10 w-full px-4 py-3 text-center font-mono text-[11px] text-[#111116]/60 bg-[#FBFBFB]/75 border-t border-[#111116]/10">
               Sri Shakthi Institute of Engineering and Technology · Department of Electronics Engineering (VLSI Design and Technology)
             </footer>
           </motion.div>

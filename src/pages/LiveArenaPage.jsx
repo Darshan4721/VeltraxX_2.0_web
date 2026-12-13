@@ -10,11 +10,10 @@ const IS_MOCK_ENV = import.meta.env.VITE_USE_MOCK === 'true';
 
 /**
  * Public 24-Hour Live Countdown Page (/live & /arena).
- * Purely focused presentation:
- * - Dominant Mechanical 3D Rolling Clock (cyan hours, lime minutes, hot pink seconds)
- * - Continuous Coimbatore IST Sunrise -> Daytime -> Sunset -> Nighttime environment
- * - Auto-hiding top bar in fullscreen (click/tap upper edge reveals controls temporarily)
- * - Discreet unobtrusive institutional footer
+ * Purely focused presentation matching VELTRAXX 2.0's Swiss Neo-Brutalist Arena visual identity:
+ * - Dominant yellow-bordered obsidian 24H LIVE ARENA clock over crisp grid artwork
+ * - Minimal Fullscreen button (auto-hiding upper bar in fullscreen revealed via upper-edge tap)
+ * - Discreet institutional footer; zero announcements or extra controls
  */
 export default function LiveArenaPage() {
   const [searchParams] = useSearchParams();
@@ -120,12 +119,8 @@ export default function LiveArenaPage() {
     const onFs = () => {
       const nextFs = Boolean(document.fullscreenElement);
       setIsFullscreen(nextFs);
-      if (!nextFs) {
-        setFullscreenChromeVisible(false);
-        if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-      } else {
-        setFullscreenChromeVisible(false);
-      }
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      setFullscreenChromeVisible(false);
     };
     const onKey = (e) => {
       if ((e.key === 'f' || e.key === 'F') && !['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) {
@@ -140,15 +135,13 @@ export default function LiveArenaPage() {
     };
   }, [toggleFullscreen]);
 
-  // Isolated mock preview support (?preview=1&phase=DAWN|DAY|DUSK|NIGHT) active ONLY when VITE_USE_MOCK === 'true'
+  // Isolated mock preview support (?preview=1) active ONLY when VITE_USE_MOCK === 'true'
   const mockPreviewActive = IS_MOCK_ENV && searchParams.get('preview') === '1';
-  const mockPhaseParam = mockPreviewActive ? searchParams.get('phase')?.toUpperCase() : null;
   const mockOverride = mockPreviewActive
     ? {
         active: true,
         clockState: searchParams.get('state')?.toUpperCase() || 'RUNNING',
-        remainingMs: Number(searchParams.get('remMs') || 23 * 3600 * 1000 + 59 * 60 * 1000 + 42 * 1000),
-        phasePreset: ['DAWN', 'DAY', 'DUSK', 'NIGHT'].includes(mockPhaseParam) ? mockPhaseParam : null
+        remainingMs: Number(searchParams.get('remMs') || 23 * 3600 * 1000 + 59 * 60 * 1000 + 42 * 1000)
       }
     : null;
 
@@ -157,7 +150,7 @@ export default function LiveArenaPage() {
   return (
     <div
       ref={stageWrapRef}
-      className="relative min-h-[100dvh] w-full flex flex-col justify-between overflow-hidden"
+      className="relative min-h-[100dvh] w-full flex flex-col justify-between bg-[#FBFBFB] text-[#111116] overflow-hidden"
     >
       <SeoHead route="/live" />
 
@@ -167,9 +160,9 @@ export default function LiveArenaPage() {
           type="button"
           onClick={toggleFullscreen}
           aria-label="Enter Fullscreen"
-          className="fixed top-4 right-4 z-30 h-9 px-3.5 rounded-xl bg-[#111116]/75 hover:bg-[#111116] text-white border border-white/20 backdrop-blur-md font-mono text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          className="fixed top-4 right-4 z-30 h-9 px-3.5 rounded-xl bg-white hover:bg-[#FFE500] text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer transition-colors"
         >
-          <Maximize2 className="w-3.5 h-3.5 text-[#FFE500]" />
+          <Maximize2 className="w-3.5 h-3.5" />
           <span>Fullscreen</span>
         </button>
       )}
@@ -188,7 +181,7 @@ export default function LiveArenaPage() {
               fullscreenChromeVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
             }`}
           >
-            <span className="px-3 py-1.5 rounded-xl bg-[#111116]/80 border border-white/15 backdrop-blur-md font-mono text-xs font-black uppercase tracking-wider text-white">
+            <span className="px-3.5 py-1.5 rounded-xl bg-white border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-xs font-black uppercase tracking-wider text-[#111116]">
               VELTRAXX 2.0
             </span>
 
@@ -199,7 +192,7 @@ export default function LiveArenaPage() {
                 toggleFullscreen();
               }}
               aria-label="Exit Fullscreen"
-              className="h-9 px-3.5 rounded-xl bg-[#FFE500] text-[#111116] border-2 border-[#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-[#FFE500] text-[#111116] border-2 border-[#111116] shadow-[3px_3px_0px_#111116] font-mono text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Minimize2 className="w-3.5 h-3.5" />
               <span>Exit Fullscreen</span>
@@ -208,7 +201,7 @@ export default function LiveArenaPage() {
         </div>
       )}
 
-      {/* Dominant Countdown & Continuous Coimbatore Environment */}
+      {/* Main Neo-Brutalist 24H Live Arena Composition */}
       <div className="relative flex-1 flex flex-col min-h-[100dvh]">
         <CelestialStageCanvas
           eventState={arenaSnap?.eventState}
@@ -218,9 +211,8 @@ export default function LiveArenaPage() {
           isPublicAndReady={isPublicAndReady}
         />
 
-        {/* Discreet Institutional Footer overlaid cleanly inside the deep silicon foreground ridge */}
         {!isFullscreen && (
-          <footer className="absolute bottom-0 left-0 right-0 z-10 px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-1 text-center font-mono text-[11px] text-white/65 pointer-events-none">
+          <footer className="relative z-10 w-full px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-1 text-center font-mono text-[11px] text-[#111116]/60 bg-[#FBFBFB]/75 border-t border-[#111116]/10">
             <span>Sri Shakthi Institute of Engineering and Technology</span>
             <span>Department of Electronics Engineering (VLSI Design and Technology)</span>
           </footer>

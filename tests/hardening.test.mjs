@@ -2025,7 +2025,8 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.match(previewSrc, /PREVIEW MODE, NOT THE LIVE CLOCK/);
   assert.doesNotMatch(previewSrc, /adminUpdateEventState/);
   assert.match(drumSrc, /prefers-reduced-motion:\s*reduce/);
-  assert.match(stageSrc, /SiliconHorizonBg/);
+  assert.match(stageSrc, /ArenaNeoBrutalistBackdrop/);
+  assert.match(stageSrc, /24H LIVE ARENA/);
   assert.match(stageSrc, /MechanicalDigitDrum/);
   assert.doesNotMatch(stageSrc, /DISPATCH/);
   assert.doesNotMatch(liveSrc, /IgnitionSequenceOverlay|Daylight|Chime|DISPATCH|Website/);
