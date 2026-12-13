@@ -46,6 +46,7 @@ import {
   ARENA_DURATION_MS,
   buildClockTransitionPatch,
   computeAuthoritativeRemainingMs,
+  computeCelestialStageState,
   formatClockDigits,
   getSiliconHorizonTheme,
   resolveApprovedTimetable
@@ -1987,18 +1988,39 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.equal(tt[0].phaseState, 'completed');
   assert.equal(tt[1].phaseState, 'current');
 
-  const [appSrc, navSrc, regSrc, previewSrc, drumSrc] = await Promise.all([
+  const celestialSolar = computeCelestialStageState(Date.UTC(2026, 11, 15, 7, 0, 0), { remainingMs: 20 * 3600 * 1000, isRunning: true });
+  assert.equal(celestialSolar.phaseKey, 'solar');
+  assert.ok(celestialSolar.sunOpacity > 0.7);
+  assert.match(celestialSolar.units.hours.backgroundImage, /#00E5FF/);
+  assert.match(celestialSolar.units.minutes.backgroundImage, /#B6FF00/);
+  assert.match(celestialSolar.units.seconds.backgroundImage, /#FF2E93/);
+
+  const celestialSprint = computeCelestialStageState(Date.UTC(2026, 11, 15, 17, 30, 0), { remainingMs: 1800 * 1000, isRunning: true });
+  assert.equal(celestialSprint.phaseKey, 'sprint');
+  assert.equal(celestialSprint.isSprint, true);
+
+  const [appSrc, navSrc, regSrc, previewSrc, drumSrc, liveSrc, launchSrc, ctrlSrc] = await Promise.all([
     fs.readFile(path.resolve('src/App.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/Navbar.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/pages/RegisterPage.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/live/PreviewSimulatorDrawer.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/components/live/MechanicalDigitDrum.jsx'), 'utf8')
+    fs.readFile(path.resolve('src/components/live/MechanicalDigitDrum.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/pages/LiveArenaPage.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/pages/AdminClockLaunchPage.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/live/AdminClockWorkspace.jsx'), 'utf8')
   ]);
   assert.match(appSrc, /lazy\(\(\)\s*=>\s*import\(['"]\.\/pages\/LiveArenaPage['"]\)\)/);
   assert.match(appSrc, /path="\/live"/);
+  assert.match(appSrc, /path="\/arena"/);
+  assert.match(appSrc, /path="\/launch"/);
+  assert.match(appSrc, /path="\/timer-control"/);
   assert.match(navSrc, /24H CLOCK/);
-  assert.doesNotMatch(regSrc, /RollingClockStage|arenaClock|LiveArena/);
+  assert.doesNotMatch(regSrc, /RollingClockStage|arenaClock|LiveArena|CelestialStageCanvas/);
   assert.match(previewSrc, /PREVIEW MODE, NOT THE LIVE CLOCK/);
   assert.doesNotMatch(previewSrc, /adminUpdateEventState/);
   assert.match(drumSrc, /prefers-reduced-motion:\s*reduce/);
+  assert.match(liveSrc, /IgnitionSequenceOverlay/);
+  assert.match(launchSrc, /vx-launch-dome-btn/);
+  assert.match(ctrlSrc, /adminStartClockPreset/);
+  assert.match(ctrlSrc, /Trigger 3-2-1/);
 });

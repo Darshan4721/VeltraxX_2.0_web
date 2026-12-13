@@ -1683,6 +1683,33 @@ export async function adminClockCommand(authToken, { op, ...payload }) {
   };
 }
 
+/**
+ * Starts or restarts the arena clock for any duration preset (10m, 15m, 20m, 1h, 24h, custom).
+ * Uses atomic 015 RPCs for <=24h (resetting to STOPPED first if already active), and update_event_state for >24h.
+ */
+export async function adminStartClockPreset(authToken, durationMs, currentClockState = 'STOPPED', makePublic = undefined) {
+  const safeMs = Math.max(60 * 1000, Math.min(48 * 3600 * 1000, Number(durationMs || 86400000)));
+  const normalizedState = String(currentClockState || 'STOPPED').toUpperCase();
+
+  if (safeMs <= 86400000) {
+    if (normalizedState !== 'STOPPED') {
+      await adminClockCommand(authToken, { op: 'reset_clock_standby', target_state: 'STOPPED' });
+    }
+    const payload = { op: 'launch_clock_atomic', duration_ms: safeMs };
+    if (makePublic !== undefined) payload.make_public = Boolean(makePublic);
+    return adminClockCommand(authToken, payload);
+  }
+
+  const nowMs = Date.now();
+  return adminUpdateEventState(authToken, {
+    clock_state: 'RUNNING',
+    clock_start_timestamp: new Date(nowMs).toISOString(),
+    clock_end_timestamp: new Date(nowMs + safeMs).toISOString(),
+    clear_clock_timestamps: false,
+    ...(makePublic !== undefined ? { is_clock_public: Boolean(makePublic) } : {})
+  });
+}
+
 export async function adminVerifyRound2Payment(authToken, teamId, isVerified) {
   assertWritableEnvironment('Payment verification');
   const token = await getFreshCoordinatorToken(authToken);

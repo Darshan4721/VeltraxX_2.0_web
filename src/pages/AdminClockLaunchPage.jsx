@@ -1,51 +1,43 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import gsap from 'gsap';
-import { Rocket, ShieldLock, AlertTriangle, RotateCcw, ArrowLeft } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Lock, Rocket, ShieldCheck, Sliders } from 'lucide-react';
 import SeoHead from '../components/common/SeoHead';
-import KineticClockStage from '../components/live/KineticClockStage';
-import MechanicalDigitDrum from '../components/live/MechanicalDigitDrum';
-import {
-  adminClockCommand,
-  getAdminOverview,
-  getFreshCoordinatorToken
-} from '../lib/api';
+import CelestialStageCanvas, { IgnitionSequenceOverlay } from '../components/live/CelestialStageCanvas';
+import { adminStartClockPreset, getAdminOverview, getFreshCoordinatorToken } from '../lib/api';
 import { ARENA_DURATION_MS } from '../lib/arenaClock';
 import { getLiveArenaSnapshot } from '../lib/publicApi';
+import { supabase } from '../lib/supabaseClient';
+
+const IS_MOCK_ENV = import.meta.env.VITE_USE_MOCK === 'true';
 
 /**
- * PAGE A: /admin/clock/launch
- * Dedicated fullscreen ceremonial experience for opening ceremony projection.
- * Zero admin chrome, zero reset/preview/announcement clutter, zero press-and-hold.
+ * VIP Stage Launch Pad (/admin/clock/launch & /launch).
+ * Coordinator-authenticated ceremonial opening pad with Dignitary input,
+ * massive 240px 3D Red Launch Button, safety confirmation modal, and 3-2-1 LIVE burst.
  */
 export default function AdminClockLaunchPage() {
+  const prefersReducedMotion = useReducedMotion();
   const [authReady, setAuthReady] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [eventState, setEventState] = useState(null);
-  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [launcherName, setLauncherName] = useState('');
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [isLaunching, setIsLaunching] = useState(false);
+  const [ignitionStep, setIgnitionStep] = useState(null);
+  const [launchError, setLaunchError] = useState('');
+  const [launchSucceeded, setLaunchSucceeded] = useState(false);
 
-  // 'standby' | 'countdown' | 'confirming' | 'go' | 'running' | 'error'
-  const [ceremonyPhase, setCeremonyPhase] = useState('standby');
-  const [countdownDigit, setCountdownDigit] = useState('3');
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const rootRef = useRef(null);
-  const launchBtnRef = useRef(null);
-  const drumWrapRef = useRef(null);
-  const mutationLockRef = useRef(false);
+  const modalRef = useRef(null);
+  const timersRef = useRef([]);
   const unmountedRef = useRef(false);
 
-  const syncAuthoritative = useCallback(async () => {
-    const snap = await getLiveArenaSnapshot();
-    if (unmountedRef.current) return null;
-    if (snap?.eventState) {
+  const fetchState = useCallback(async () => {
+    const snap = await getLiveArenaSnapshot().catch(() => null);
+    if (!unmountedRef.current && snap?.eventState) {
       setEventState(snap.eventState);
-      setServerOffsetMs(snap.serverOffsetMs || 0);
-      const st = String(snap.eventState.clock_state || 'STOPPED').toUpperCase();
-      if (st === 'RUNNING' || st === 'PAUSED' || st === 'FINISHED') {
-        setCeremonyPhase('running');
-      } else {
-        setCeremonyPhase('standby');
+      if (String(snap.eventState.clock_state || '').toUpperCase() === 'RUNNING') {
+        setLaunchSucceeded(true);
       }
     }
     return snap;
@@ -60,255 +52,374 @@ export default function AdminClockLaunchPage() {
           const raw = sessionStorage.getItem('veltraxx_admin_auth_v2');
           token = raw ? JSON.parse(raw)?.token : null;
         } catch {}
+        if (!token) token = await getFreshCoordinatorToken();
         if (!token) {
-          token = await getFreshCoordinatorToken();
-        }
-        if (!token) {
-          setAuthorized(false);
-          setAuthReady(true);
+          if (!unmountedRef.current) {
+            setAuthorized(false);
+            setAuthReady(true);
+          }
           return;
         }
-        const ov = await getAdminOverview(token);
-        if (unmountedRef.current) return;
-        setAuthorized(true);
-        if (ov?.event_state) {
-          setEventState(ov.event_state);
-          if (ov.server_now_utc) {
-            const parsed = Date.parse(ov.server_now_utc);
-            if (Number.isFinite(parsed)) setServerOffsetMs(Math.round(parsed - Date.now()));
-          }
-          const st = String(ov.event_state.clock_state || 'STOPPED').toUpperCase();
-          if (st === 'RUNNING' || st === 'PAUSED' || st === 'FINISHED') {
-            setCeremonyPhase('running');
-          }
+        await getAdminOverview(token);
+        if (!unmountedRef.current) {
+          setAuthorized(true);
+          setAuthReady(true);
         }
+        await fetchState();
       } catch {
-        setAuthorized(false);
-      } finally {
-        if (!unmountedRef.current) setAuthReady(true);
+        if (!unmountedRef.current) {
+          setAuthorized(false);
+          setAuthReady(true);
+        }
       }
     })();
 
     return () => {
       unmountedRef.current = true;
+      timersRef.current.forEach((id) => clearTimeout(id));
     };
+  }, [fetchState]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    let channel = null;
+    if (!IS_MOCK_ENV && supabase) {
+      try {
+        channel = supabase
+          .channel('veltraxx_launch_pad_sync')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'event_state', filter: 'id=eq.1' },
+            () => fetchState()
+          )
+          .subscribe();
+      } catch {}
+    }
+    const id = setInterval(fetchState, 12000);
+    return () => {
+      clearInterval(id);
+      if (channel && supabase) {
+        try {
+          supabase.removeChannel(channel);
+        } catch {}
+      }
+    };
+  }, [authorized, fetchState]);
+
+  // Modal Escape key & focus trap
+  useEffect(() => {
+    if (!showConfirmModal) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowConfirmModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    const firstBtn = modalRef.current?.querySelector('button');
+    firstBtn?.focus();
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showConfirmModal]);
+
+  const runIgnitionSequence = useCallback(() => {
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+    setIgnitionStep(3);
+    timersRef.current.push(setTimeout(() => setIgnitionStep(2), 950));
+    timersRef.current.push(setTimeout(() => setIgnitionStep(1), 1900));
+    timersRef.current.push(setTimeout(() => setIgnitionStep('LIVE'), 2850));
+    timersRef.current.push(setTimeout(() => setIgnitionStep(null), 4000));
   }, []);
 
-  const handleOneClickLaunch = async () => {
-    if (mutationLockRef.current || ceremonyPhase !== 'standby') return;
-    mutationLockRef.current = true;
-    setErrorMsg('');
-
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    let gsapCtx = null;
+  const handleConfirmLaunch = async () => {
+    if (isLaunching) return;
+    setShowConfirmModal(false);
+    setIsLaunching(true);
+    setLaunchError('');
 
     try {
-      let token = null;
-      try {
-        const raw = sessionStorage.getItem('veltraxx_admin_auth_v2');
-        token = raw ? JSON.parse(raw)?.token : null;
-      } catch {}
-      if (!token) {
-        token = await getFreshCoordinatorToken();
-      }
-      if (!token) {
-        throw new Error('Coordinator authentication expired. Sign in via /tracker first.');
-      }
+      const raw = sessionStorage.getItem('veltraxx_admin_auth_v2');
+      const token = (raw ? JSON.parse(raw)?.token : null) || (await getFreshCoordinatorToken());
+      const currentState = String(eventState?.clock_state || 'STOPPED').toUpperCase();
 
-      // Smoothly morph LAUNCH monolith into the center 3 -> 2 -> 1 drum
-      if (launchBtnRef.current) {
-        gsapCtx = gsap.context(() => {
-          gsap.to(launchBtnRef.current, {
-            scale: 0.72,
-            opacity: 0,
-            duration: 0.24,
-            ease: 'power3.in'
-          });
-        }, rootRef);
-      }
-
-      await sleep(220);
-      if (unmountedRef.current) return;
-
-      setCountdownDigit('3');
-      setCeremonyPhase('countdown');
-
-      if (drumWrapRef.current) {
-        gsap.fromTo(
-          drumWrapRef.current,
-          { scale: 0.82, opacity: 0 },
-          { scale: 1, opacity: 1, duration: 0.34, ease: 'power3.out' }
-        );
-      }
-
-      await sleep(780);
-      if (unmountedRef.current) return;
-      setCountdownDigit('2');
-
-      await sleep(780);
-      if (unmountedRef.current) return;
-      setCountdownDigit('1');
-
-      await sleep(720);
-      if (unmountedRef.current) return;
-      setCeremonyPhase('confirming');
-
-      // Duplicate-launch protection: commit atomically via SQL 015 RPC
-      const res = await adminClockCommand(token, {
-        op: 'launch_clock_atomic',
-        duration_ms: ARENA_DURATION_MS
-      });
-      if (unmountedRef.current) return;
-
-      if (res?.server_now_utc) {
-        const parsed = Date.parse(res.server_now_utc);
-        if (Number.isFinite(parsed)) setServerOffsetMs(Math.round(parsed - Date.now()));
-      }
-      if (res?.event_state) {
+      runIgnitionSequence();
+      const res = await adminStartClockPreset(token, ARENA_DURATION_MS, currentState);
+      if (!unmountedRef.current && res?.event_state) {
         setEventState(res.event_state);
       }
-
-      // Show GO only after server confirmation
-      setCeremonyPhase('go');
-      await sleep(750);
-      if (unmountedRef.current) return;
-      setCeremonyPhase('running');
-
-      // Subtle staggered entrance lift as the 6-digit chronometer locks in
-      requestAnimationFrame(() => {
-        if (rootRef.current && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-          gsap.fromTo(
-            rootRef.current.querySelectorAll('[role="timer"] > div'),
-            { y: 16, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.45, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' }
-          );
-        }
-      });
+      if (!unmountedRef.current) {
+        setLaunchSucceeded(true);
+      }
+      await fetchState();
     } catch (err) {
-      if (unmountedRef.current) return;
-      setErrorMsg(err?.message || 'Unable to confirm server clock launch.');
-      setCeremonyPhase('error');
-      await syncAuthoritative().catch(() => {});
+      if (!unmountedRef.current) {
+        setLaunchError(err?.message || 'Unable to trigger stage launch on server.');
+      }
     } finally {
-      if (gsapCtx) gsapCtx.revert();
-      mutationLockRef.current = false;
+      if (!unmountedRef.current) setIsLaunching(false);
     }
   };
 
   if (!authReady) {
     return (
-      <div className="min-h-screen w-full bg-[#FBFBFB] flex items-center justify-center p-6">
+      <div className="vx-arena-stage items-center justify-center p-6 text-center">
         <SeoHead route="/admin/clock/launch" />
-        <div className="font-mono text-xs font-black uppercase tracking-widest text-[#111116]">
-          Verifying Coordinator Ceremony Access...
-        </div>
+        <p className="font-mono text-xs font-black uppercase tracking-widest text-[#FFE500]">
+          Verifying Coordinator Authority...
+        </p>
       </div>
     );
   }
 
   if (!authorized) {
     return (
-      <div className="min-h-screen w-full bg-[#FBFBFB] bg-tech-grid flex items-center justify-center p-6">
+      <div className="vx-arena-stage items-center justify-center p-6">
         <SeoHead route="/admin/clock/launch" />
-        <div className="max-w-md w-full bg-white rounded-3xl border-3 border-[#111116] shadow-[8px_8px_0px_0px_#FFE500] p-8 text-center space-y-4">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#FFE500] border-2 border-[#111116] flex items-center justify-center">
-            <ShieldLock className="w-6 h-6 text-[#111116]" />
+        <div className="relative z-10 max-w-md w-full vx-clock-bezel">
+          <div className="vx-clock-core text-center space-y-5">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FFE500] border-2 border-[#111116] flex items-center justify-center">
+              <Lock className="w-7 h-7 text-[#111116]" />
+            </div>
+            <h1 className="text-2xl font-black text-white">Coordinator Sign-In Required</h1>
+            <p className="text-sm text-white/70">
+              Sign in through the Coordinator Console first, then return here for the VIP Stage Launch Pad.
+            </p>
+            <Link
+              to="/admin"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#FFE500] text-[#111116] font-mono text-xs font-black uppercase border-2 border-[#111116]"
+            >
+              <span>Open Coordinator Login</span>
+              <ExternalLink className="w-4 h-4" />
+            </Link>
           </div>
-          <h1 className="text-2xl font-black text-[#111116]">Coordinator Session Required</h1>
-          <p className="text-sm text-[#6B6B78]">
-            Sign in through the Operations Command Center before projecting the Launch Ceremony.
-          </p>
-          <Link
-            to="/tracker"
-            className="tactile-press inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#111116] text-[#FFE500] font-mono text-xs font-black border-2 border-[#111116]"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>OPEN ADMIN LOGIN</span>
-          </Link>
         </div>
       </div>
     );
   }
 
-  const showCeremonyCenter = ceremonyPhase !== 'running';
-
-  const centerSlotContent = showCeremonyCenter ? (
-    <div className="flex flex-col items-center justify-center gap-6 px-4 text-center">
-      {ceremonyPhase === 'standby' && (
-        <div ref={launchBtnRef} className="flex flex-col items-center gap-5">
-          <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-[0.28em] px-4 py-1.5 rounded-full bg-[#111116] text-[#FFE500] border-2 border-[#111116] shadow-[3px_3px_0px_0px_#FF2E93]">
-            VELTRAXX 2.0 · 24H ONSITE IGNITION
-          </span>
-
-          <button
-            type="button"
-            onClick={handleOneClickLaunch}
-            aria-label="Launch 24-Hour Competition Clock"
-            className="tactile-press group relative px-12 sm:px-20 py-7 sm:py-10 rounded-3xl bg-[#FFE500] hover:bg-[#FFE500]/95 text-[#111116] border-4 border-[#111116] shadow-[10px_10px_0px_0px_#111116] hover:shadow-[6px_6px_0px_0px_#FF2E93] hover:translate-x-[4px] hover:translate-y-[4px] transition-all cursor-pointer select-none"
-          >
-            <span className="flex items-center justify-center gap-4 font-mono text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-wider">
-              <Rocket className="w-8 h-8 sm:w-12 sm:h-12 transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1" />
-              <span>LAUNCH</span>
-            </span>
-          </button>
-        </div>
-      )}
-
-      {(ceremonyPhase === 'countdown' || ceremonyPhase === 'confirming') && (
-        <div ref={drumWrapRef} className="flex flex-col items-center gap-4">
-          <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-[0.28em] px-4 py-1.5 rounded-full bg-[#111116] text-[#00E5FF] border-2 border-[#111116]">
-            {ceremonyPhase === 'confirming' ? 'AUTHORIZING SERVER...' : 'IGNITION SEQUENCE'}
-          </span>
-          <MechanicalDigitDrum
-            digit={countdownDigit}
-            color={countdownDigit === '3' ? '#00E5FF' : countdownDigit === '2' ? '#B6FF00' : '#FFE500'}
-            shadowColor={countdownDigit === '3' ? '#00E5FF' : countdownDigit === '2' ? '#B6FF00' : '#FF2E93'}
-            size="launch"
-            maxDigit={9}
-            durationMs={380}
-          />
-        </div>
-      )}
-
-      {ceremonyPhase === 'go' && (
-        <div className="px-14 sm:px-24 py-8 sm:py-12 rounded-3xl bg-[#B6FF00] text-[#111116] border-4 border-[#111116] shadow-[10px_10px_0px_0px_#111116] font-mono text-6xl sm:text-8xl font-black tracking-tight">
-          GO
-        </div>
-      )}
-
-      {ceremonyPhase === 'error' && (
-        <div
-          role="alert"
-          className="max-w-lg bg-white rounded-2xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#FF2E93] p-6 space-y-4"
-        >
-          <div className="flex items-center justify-center gap-2 text-[#FF2E93] font-mono text-sm font-black uppercase">
-            <AlertTriangle className="w-5 h-5" />
-            <span>Launch Not Confirmed</span>
-          </div>
-          <p className="text-sm font-bold text-[#111116]">{errorMsg}</p>
-          <button
-            type="button"
-            onClick={() => syncAuthoritative()}
-            className="tactile-press inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#111116] text-[#FFE500] font-mono text-xs font-black cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>SYNC SERVER STATE</span>
-          </button>
-        </div>
-      )}
-    </div>
-  ) : null;
+  const currentStatus = String(eventState?.clock_state || 'STOPPED').toUpperCase();
+  const isRunning = currentStatus === 'RUNNING';
 
   return (
-    <div ref={rootRef} className="min-h-screen w-full overflow-hidden">
+    <div className="vx-arena-stage">
       <SeoHead route="/admin/clock/launch" />
-      <KineticClockStage
-        fullViewport
-        eventState={eventState}
-        serverOffsetMs={serverOffsetMs}
-        hideDigits={showCeremonyCenter}
-        centerSlot={centerSlotContent}
-      />
+      <IgnitionSequenceOverlay step={ignitionStep} />
+
+      {/* Top Ceremony Header */}
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-6 pb-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 flex-wrap">
+          <Link to="/" className="text-xl font-black tracking-wider text-white">
+            VELTRAXX <span className="text-[#FFE500]">2.0</span>
+          </Link>
+          <span className="px-3 py-1 rounded-full bg-[#FF2E93]/20 border border-[#FF2E93]/50 font-mono text-[11px] font-black uppercase tracking-widest text-[#FF2E93]">
+            VIP STAGE LAUNCH PAD
+          </span>
+        </div>
+
+        <nav className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/live"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="h-9 px-3.5 rounded-xl bg-white/10 hover:bg-[#00E5FF]/20 border border-white/15 text-white font-mono text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#00E5FF]" />
+            <span>Open Public Arena</span>
+          </Link>
+          <Link
+            to="/admin/clock/control"
+            className="h-9 px-3.5 rounded-xl bg-white/10 hover:bg-[#FFE500]/20 border border-white/15 text-white font-mono text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <Sliders className="w-3.5 h-3.5 text-[#FFE500]" />
+            <span>Timer Admin</span>
+          </Link>
+          <Link
+            to="/admin"
+            className="h-9 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-mono text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <Clock className="w-3.5 h-3.5 text-[#B6FF00]" />
+            <span>Desk Admin</span>
+          </Link>
+        </nav>
+      </header>
+
+      {/* Main Launch Console */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-2xl vx-clock-bezel">
+          <div className="vx-clock-core flex flex-col items-center text-center gap-6">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/15 font-mono text-xs font-black uppercase tracking-widest text-white/85">
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  isRunning ? 'bg-[#B6FF00] animate-pulse' : 'bg-[#FFE500]'
+                }`}
+              />
+              <span>STAGE STATUS: {currentStatus}</span>
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+                Official 24-Hour Stage Launch
+              </h1>
+              <p className="text-sm text-white/70 max-w-lg mx-auto leading-relaxed">
+                Press the ignition dome below to initiate the 24-hour continuous hackathon countdown across the main auditorium projector and participant screens.
+              </p>
+            </div>
+
+            {/* Dignitary / Chief Guest Input */}
+            <div className="w-full max-w-md text-left space-y-2">
+              <label
+                htmlFor="vx-launcher-name"
+                className="block font-mono text-xs font-bold uppercase tracking-wider text-white/75"
+              >
+                Chief Guest / Dignitary / Faculty In-Charge:
+              </label>
+              <input
+                id="vx-launcher-name"
+                type="text"
+                value={launcherName}
+                onChange={(e) => setLauncherName(e.target.value)}
+                placeholder="e.g. Dr. Principal / Head of Department"
+                className="w-full h-12 px-4 rounded-xl bg-white/5 border-2 border-white/20 focus:border-[#FFE500] focus:outline-none text-white font-semibold text-sm placeholder:text-white/35"
+              />
+            </div>
+
+            {/* 240px Tactile 3D Red Ignition Dome */}
+            <div className="vx-launch-dome-wrap">
+              <div className="vx-launch-sonar" />
+              <button
+                type="button"
+                onClick={() => setShowConfirmModal(true)}
+                disabled={isLaunching}
+                className="vx-launch-dome-btn"
+                title="Click to Initiate 24-Hour Hackathon Clock"
+              >
+                <Rocket className="w-9 h-9 text-white drop-shadow" />
+                <span className="text-base sm:text-lg font-black uppercase tracking-wider text-white px-4 leading-tight">
+                  {isRunning ? 'RE-IGNITE 24H CLOCK' : 'LAUNCH 24H ARENA'}
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-white/80">
+                  CLICK TO START COUNTDOWN
+                </span>
+              </button>
+            </div>
+
+            {launchError && (
+              <div role="alert" className="w-full max-w-md p-3.5 rounded-xl bg-[#FF2E93]/15 border border-[#FF2E93] font-mono text-xs font-bold text-white">
+                {launchError}
+              </div>
+            )}
+
+            {launchSucceeded && (
+              <div className="w-full max-w-xl p-4 rounded-2xl bg-[#B6FF00]/12 border-2 border-[#B6FF00]/50 flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="w-7 h-7 text-[#B6FF00] shrink-0" />
+                  <div>
+                    <div className="font-mono text-xs font-black uppercase text-[#B6FF00]">
+                      Arena Clock is Actively Running!
+                    </div>
+                    <p className="text-xs text-white/80 mt-0.5">
+                      {launcherName.trim()
+                        ? `Initiated by ${launcherName.trim()}.`
+                        : 'Broadcast active across projection & operator monitors.'}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  to="/live"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl bg-[#B6FF00] text-[#111116] font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <span>View Live Screen</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* Post-Launch Live Celestial Stage Monitor Preview */}
+      {isRunning && !ignitionStep && (
+        <section className="relative z-10 w-full max-w-5xl mx-auto px-4 pb-10">
+          <CelestialStageCanvas
+            eventState={eventState}
+            mode="stage"
+            isPublicAndReady
+            showOrbitTrack
+          />
+        </section>
+      )}
+
+      {/* Safety Confirmation Modal */}
+      <AnimatePresence mode="wait">
+        {showConfirmModal && (
+          <motion.div
+            key="launch-confirm-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="launch-confirm-title"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setShowConfirmModal(false)}
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <motion.div
+              ref={modalRef}
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-[#111116] border-3 border-[#FFE500] rounded-3xl p-6 shadow-[8px_8px_0px_#000000] space-y-4 text-left"
+            >
+              <div className="flex items-center gap-2.5 text-[#FFE500]">
+                <AlertTriangle className="w-6 h-6 shrink-0" />
+                <h2 id="launch-confirm-title" className="text-lg font-black text-white">
+                  Confirm Official Stage Launch
+                </h2>
+              </div>
+
+              <div className="space-y-3 text-sm text-white/80 leading-relaxed">
+                <p>
+                  Are you ready to officially start the <strong className="text-white">24-Hour Hackathon Countdown Clock</strong> for VELTRAXX 2.0?
+                </p>
+                {launcherName.trim() && (
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/15 font-mono text-xs text-white inline-flex items-center gap-2 w-full">
+                    <ShieldCheck className="w-4 h-4 text-[#B6FF00]" />
+                    <span>Launching as: <strong>{launcherName.trim()}</strong></span>
+                  </div>
+                )}
+                <p className="text-xs text-white/60">
+                  This broadcasts the 3-2-1 ignition sequence and starts the server-authoritative clock immediately.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-mono text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmLaunch}
+                  className="px-5 py-2.5 rounded-xl bg-[#FF1744] hover:bg-[#d50026] text-white font-mono text-xs font-black uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Rocket className="w-4 h-4" />
+                  <span>Confirm &amp; Launch Now</span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <footer className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-8 py-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-center font-mono text-[11px] text-white/60">
+        <span>Sri Shakthi Institute of Engineering and Technology · ECE / VDT</span>
+        <span>VELTRAXX 2.0 Official Stage Launch Controller</span>
+      </footer>
     </div>
   );
 }

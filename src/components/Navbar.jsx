@@ -17,8 +17,14 @@ export default function Navbar() {
   const normalizedPath = location.pathname.replace(/\/+$/, '') || '/';
   const isHomePage = normalizedPath === '/';
   const isAboutPage = normalizedPath === '/about';
-  const isLivePage = normalizedPath === '/live';
-  const isAdminPage = normalizedPath === '/admin' || normalizedPath === '/tracker' || normalizedPath.startsWith('/admin/clock');
+  const isLivePage = normalizedPath === '/live' || normalizedPath === '/arena';
+  const isAdminPage =
+    normalizedPath === '/admin' ||
+    normalizedPath === '/tracker' ||
+    normalizedPath === '/launch' ||
+    normalizedPath === '/timer-control' ||
+    normalizedPath === '/timer-admin' ||
+    normalizedPath.startsWith('/admin/clock');
   const isDepartmentPortal = normalizedPath === '/our_department';
 
   // Floating Interactive Round 1 Architecture Badge State
@@ -440,8 +446,8 @@ export default function Navbar() {
     }
   };
 
-  // On Admin Command Center or standalone Department portal, Navbar is not rendered
-  if (isAdminPage || isDepartmentPortal) {
+  // On Fullscreen Arena, Admin Command Center, or standalone Department portal, Navbar is not rendered
+  if (isLivePage || isAdminPage || isDepartmentPortal) {
     return null;
   }
 

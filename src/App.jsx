@@ -68,8 +68,12 @@ export default function App() {
               <Route path="/our_department" element={<OurDepartmentPage />} />
               <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
               <Route path="/live" element={<LiveArenaPage />} />
+              <Route path="/arena" element={<LiveArenaPage />} />
+              <Route path="/launch" element={<AdminClockLaunchPage />} />
               <Route path="/admin/clock/launch" element={<AdminClockLaunchPage />} />
               <Route path="/admin/clock/control" element={<TrackerPage initialTab="CLOCK" />} />
+              <Route path="/timer-control" element={<TrackerPage initialTab="CLOCK" />} />
+              <Route path="/timer-admin" element={<TrackerPage initialTab="CLOCK" />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/submit-ppt" element={<SubmitPptPage />} />
               <Route path="/round2-confirm" element={<Round2ConfirmPage />} />

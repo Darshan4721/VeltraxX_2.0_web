@@ -306,6 +306,9 @@ export function computeAuthoritativeRemainingMs(
   const startMs = eventState?.clock_start_timestamp ? Date.parse(eventState.clock_start_timestamp) : NaN;
   const endMs = eventState?.clock_end_timestamp ? Date.parse(eventState.clock_end_timestamp) : NaN;
   const updatedMs = eventState?.updated_at ? Date.parse(eventState.updated_at) : NaN;
+  const spanCapMs = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+    ? Math.max(ARENA_DURATION_MS, endMs - startMs)
+    : ARENA_DURATION_MS;
 
   if (rawState === 'PAUSED') {
     let pausedRemaining = ARENA_DURATION_MS;
@@ -320,11 +323,11 @@ export function computeAuthoritativeRemainingMs(
     } else if (Number.isFinite(endMs)) {
       pausedRemaining = endMs - (clientNowMs + serverOffsetMs);
     }
-    const clamped = Math.max(0, Math.min(ARENA_DURATION_MS, pausedRemaining));
+    const clamped = Math.max(0, Math.min(spanCapMs, pausedRemaining));
     return {
       status: clamped <= 0 ? 'FINISHED' : 'PAUSED',
       remainingMs: clamped,
-      progressPct: Number((((ARENA_DURATION_MS - clamped) / ARENA_DURATION_MS) * 100).toFixed(2))
+      progressPct: Number((((spanCapMs - clamped) / spanCapMs) * 100).toFixed(2))
     };
   }
 
@@ -338,7 +341,7 @@ export function computeAuthoritativeRemainingMs(
     return { status: 'STOPPED', remainingMs: ARENA_DURATION_MS, progressPct: 0 };
   }
 
-  const remainingMs = Math.max(0, Math.min(ARENA_DURATION_MS, resolvedEnd - serverNow));
+  const remainingMs = Math.max(0, Math.min(spanCapMs, resolvedEnd - serverNow));
   if (remainingMs <= 0) {
     return { status: 'FINISHED', remainingMs: 0, progressPct: 100 };
   }
@@ -346,17 +349,17 @@ export function computeAuthoritativeRemainingMs(
   return {
     status: 'RUNNING',
     remainingMs,
-    progressPct: Number((((ARENA_DURATION_MS - remainingMs) / ARENA_DURATION_MS) * 100).toFixed(2))
+    progressPct: Number((((spanCapMs - remainingMs) / spanCapMs) * 100).toFixed(2))
   };
 }
 
 /**
  * Formats milliseconds into exact HH : MM : SS values and 6 independent digit characters.
- * Handles 24:00:00 -> 23:59:59 rollover cleanly on integer second boundaries.
+ * Handles 24:00:00 -> 23:59:59 rollover cleanly on integer second boundaries (and custom >24h presets).
  */
 export function formatClockDigits(remainingMs) {
-  const safeMs = Math.max(0, Math.min(ARENA_DURATION_MS, Number(remainingMs) || 0));
-  const totalSeconds = Math.max(0, Math.min(86400, Math.ceil(safeMs / 1000)));
+  const safeMs = Math.max(0, Math.min(48 * 3600 * 1000, Number(remainingMs) || 0));
+  const totalSeconds = Math.max(0, Math.min(48 * 3600, Math.ceil(safeMs / 1000)));
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
@@ -529,4 +532,167 @@ export function resolveApprovedTimetable(finaleSchedule = [], clockStatus = 'STO
       phaseState
     };
   });
+}
+
+/**
+ * Computes VELTRAXX Celestial 360 point-light ray-tracing geometry and circadian atmosphere
+ * based on IST hour + remaining clock state (Solar Day, Golden Hour, Lunar Night, Final Sprint <1h).
+ */
+export function computeCelestialStageState(
+  utcMs = Date.now(),
+  { remainingMs = ARENA_DURATION_MS, isRunning = false, forceNight = false } = {}
+) {
+  const istMinutes = getIstMinutesOfDay(utcMs);
+  const currentHourDecimal = forceNight ? 23.0 : istMinutes / 60;
+  const isSprint = Boolean(isRunning && remainingMs > 0 && remainingMs <= 3600 * 1000);
+
+  const Rx = 46;
+  const Ry = 24;
+  const CenterY = 28;
+
+  const sunTheta = ((currentHourDecimal - 6 + 24) % 24) / 12 * Math.PI;
+  const sunX = 50 - Rx * Math.cos(sunTheta);
+  const sunY = CenterY - Ry * Math.sin(sunTheta);
+
+  const nightHours = (currentHourDecimal - 18 + 24) % 24;
+  const moonTheta = (nightHours / 12) * Math.PI;
+  const moonX = 50 - Rx * Math.cos(moonTheta);
+  const moonY = CenterY - Ry * Math.sin(moonTheta);
+
+  const sunAltitude = CenterY - sunY;
+  const moonAltitude = CenterY - moonY;
+
+  const sunOpacity = Math.max(0, Math.min(1, (sunAltitude + 6) / 16));
+  const moonOpacity = Math.max(0, Math.min(1, (moonAltitude + 6) / 16));
+  const starlightOpacity = Math.max(0, Math.min(1, (moonAltitude + 4) / 18));
+  const cloudOpacity = Math.max(0, Math.min(0.85, (sunAltitude + 4) / 18));
+
+  const isGoldenHour =
+    (currentHourDecimal >= 5.5 && currentHourDecimal <= 7.5) ||
+    (currentHourDecimal >= 16.8 && currentHourDecimal <= 18.8);
+  const isSolarDominant = sunAltitude >= moonAltitude;
+  const dominantX = isSolarDominant ? sunX : moonX;
+  const dominantY = isSolarDominant ? sunY : moonY;
+  const dominantOpacity = isSolarDominant ? sunOpacity : moonOpacity;
+
+  let phaseKey = 'lunar';
+  let skyAmbientGradient = `radial-gradient(circle at ${dominantX.toFixed(1)}% ${dominantY.toFixed(1)}%, rgba(0, 229, 255, 0.06) 0%, rgba(13, 13, 17, 0.90) 56%, rgba(5, 6, 10, 0.99) 100%)`;
+
+  if (isSprint) {
+    phaseKey = 'sprint';
+    skyAmbientGradient = `radial-gradient(circle at ${dominantX.toFixed(1)}% ${dominantY.toFixed(1)}%, rgba(255, 46, 147, 0.14) 0%, rgba(43, 6, 18, 0.55) 42%, rgba(13, 13, 17, 0.94) 68%, rgba(5, 6, 10, 1) 100%)`;
+  } else if (currentHourDecimal >= 10 && currentHourDecimal < 17) {
+    phaseKey = 'solar';
+    skyAmbientGradient = `radial-gradient(circle at ${dominantX.toFixed(1)}% ${dominantY.toFixed(1)}%, rgba(0, 229, 255, 0.08) 0%, rgba(255, 229, 0, 0.04) 26%, rgba(10, 16, 30, 0.88) 58%, rgba(5, 6, 10, 0.99) 100%)`;
+  } else if (isGoldenHour || (currentHourDecimal >= 17 && currentHourDecimal < 19.5)) {
+    phaseKey = 'golden';
+    skyAmbientGradient = `radial-gradient(circle at ${dominantX.toFixed(1)}% ${dominantY.toFixed(1)}%, rgba(255, 229, 0, 0.10) 0%, rgba(255, 145, 0, 0.07) 28%, rgba(26, 18, 28, 0.78) 58%, rgba(5, 6, 10, 0.99) 100%)`;
+  } else {
+    phaseKey = 'lunar';
+    skyAmbientGradient = `radial-gradient(circle at ${dominantX.toFixed(1)}% ${dominantY.toFixed(1)}%, rgba(0, 229, 255, 0.06) 0%, rgba(11, 16, 32, 0.92) 56%, rgba(5, 6, 10, 0.99) 100%)`;
+  }
+
+  const UNIT_POSITIONS = {
+    hours: { x: 25, y: 48 },
+    sep1: { x: 38, y: 48 },
+    minutes: { x: 50, y: 48 },
+    sep2: { x: 62, y: 48 },
+    seconds: { x: 75, y: 48 }
+  };
+
+  // Signature VELTRAXX color accents mapped with directional ray-traced highlights
+  const UNIT_PALETTES = {
+    solar: {
+      hours: ['#FFFFFF', '#E0F7FA', '#00E5FF', '#005F73'],
+      sep1: ['#FFFFFF', '#FFE500', '#00E5FF', '#0A192F'],
+      minutes: ['#FFFFFF', '#ECFFB0', '#B6FF00', '#335200'],
+      sep2: ['#FFFFFF', '#FFE500', '#FF2E93', '#2B081B'],
+      seconds: ['#FFFFFF', '#FFD1E8', '#FF2E93', '#4D0526']
+    },
+    golden: {
+      hours: ['#FFFFFF', '#FFF3B0', '#FFE500', '#5E3800'],
+      sep1: ['#FFFFFF', '#FFE500', '#FF9100', '#4A2000'],
+      minutes: ['#FFFFFF', '#E9FFB0', '#B6FF00', '#335200'],
+      sep2: ['#FFFFFF', '#FFD1E8', '#FF9100', '#4A1800'],
+      seconds: ['#FFFFFF', '#FFD1E8', '#FF2E93', '#52062B']
+    },
+    lunar: {
+      hours: ['#FFFFFF', '#D6FBFF', '#00E5FF', '#002F3D'],
+      sep1: ['#FFFFFF', '#B2F5FF', '#00B8D4', '#00222D'],
+      minutes: ['#FFFFFF', '#E9FFB0', '#B6FF00', '#243D00'],
+      sep2: ['#FFFFFF', '#D6FBFF', '#FFE500', '#362E00'],
+      seconds: ['#FFFFFF', '#FFD1E8', '#FF2E93', '#3E0420']
+    },
+    sprint: {
+      hours: ['#FFFFFF', '#FFD6E6', '#FF2E93', '#3E0018'],
+      sep1: ['#FFFFFF', '#FFE500', '#FF2E93', '#3B0015'],
+      minutes: ['#FFFFFF', '#FFE0E5', '#FF4D6D', '#420010'],
+      sep2: ['#FFFFFF', '#FFE500', '#FF2E93', '#3B0015'],
+      seconds: ['#FFFFFF', '#FFE500', '#FF1744', '#4A000E']
+    }
+  };
+
+  const computeRayTracedUnit = (unitKey) => {
+    const pos = UNIT_POSITIONS[unitKey];
+    const dx = pos.x - dominantX;
+    const dy = pos.y - dominantY;
+    const rayAngle = Math.round((Math.atan2(dy, dx * 1.77) * (180 / Math.PI) + 90 + 360) % 360);
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const shadowX = Math.round(dx * 0.36);
+    const shadowY = Math.round(Math.max(10, dy * 0.36 + 12));
+    const shadowBlur = Math.round(Math.min(28, Math.max(14, dist * 0.4)));
+    const [spec, hi, mid, sh] = UNIT_PALETTES[phaseKey][unitKey];
+
+    return {
+      backgroundImage: `linear-gradient(${rayAngle}deg, ${spec} 0%, ${hi} 22%, ${mid} 56%, ${sh} 100%)`,
+      filter: `drop-shadow(${shadowX}px ${shadowY}px ${shadowBlur}px rgba(0, 0, 0, 0.92))`,
+      rayAngle
+    };
+  };
+
+  const units = {
+    hours: computeRayTracedUnit('hours'),
+    sep1: computeRayTracedUnit('sep1'),
+    minutes: computeRayTracedUnit('minutes'),
+    sep2: computeRayTracedUnit('sep2'),
+    seconds: computeRayTracedUnit('seconds')
+  };
+
+  const cDx = 50 - dominantX;
+  const cDy = CenterY - dominantY;
+  const chassisShadowX = Math.round(cDx * 0.42);
+  const chassisShadowY = Math.round(Math.max(14, cDy * 0.42 + 16));
+  const boxGlow = isSprint
+    ? 'rgba(255, 46, 147, 0.34)'
+    : isSolarDominant
+      ? (isGoldenHour ? 'rgba(255, 193, 7, 0.25)' : 'rgba(255, 229, 0, 0.20)')
+      : 'rgba(0, 229, 255, 0.22)';
+
+  const godRayColor = isSprint
+    ? 'rgba(255, 46, 147, 0.22)'
+    : isSolarDominant
+      ? (isGoldenHour ? 'rgba(255, 167, 38, 0.22)' : 'rgba(255, 229, 0, 0.18)')
+      : 'rgba(0, 229, 255, 0.18)';
+
+  return {
+    istLabel: formatIstTimeLabel(istMinutes),
+    phaseKey,
+    isSprint,
+    isGoldenHour,
+    isSolarDominant,
+    sunX: `${sunX.toFixed(2)}%`,
+    sunY: `${sunY.toFixed(2)}%`,
+    sunOpacity,
+    moonX: `${moonX.toFixed(2)}%`,
+    moonY: `${moonY.toFixed(2)}%`,
+    moonOpacity,
+    starlightOpacity,
+    cloudOpacity,
+    skyAmbientGradient,
+    units,
+    shadowStyle: `${chassisShadowX}px ${chassisShadowY}px 80px rgba(0, 0, 0, 0.90), 0 0 44px ${boxGlow}`,
+    godRayPath: `M ${dominantX * 12.8} ${dominantY * 5.2} L 280 460 L 1000 460 Z`,
+    godRayColor,
+    godRayOpacity: Math.max(0, Math.min(0.85, dominantOpacity * 0.9))
+  };
 }
