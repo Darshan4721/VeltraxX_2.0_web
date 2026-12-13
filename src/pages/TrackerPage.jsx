@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   getTrackerRoster, 
@@ -16,7 +16,9 @@ import {
   adminGetAttendance,
   adminUpsertAttendance
 } from '../lib/api';
-import { getLiveEventState } from '../lib/publicApi';
+import { getLiveArenaSnapshot, getLiveEventState } from '../lib/publicApi';
+
+const AdminClockWorkspace = lazy(() => import('../components/live/AdminClockWorkspace'));
 import { exportRegistrationsToXLSX } from '../lib/exportRoster';
 import {
   deriveTeamPaymentStatus,
@@ -74,7 +76,7 @@ import {
 const AUTH_STORAGE_KEY = 'veltraxx_admin_auth_v2';
 const EVENT_STATE_STORAGE_KEY = 'veltraxx_event_state';
 
-export default function TrackerPage() {
+export default function TrackerPage({ initialTab = 'ROUND1' }) {
   const [authData, setAuthData] = useState(() => {
     try {
       const stored = sessionStorage.getItem(AUTH_STORAGE_KEY);
@@ -92,7 +94,7 @@ export default function TrackerPage() {
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
 
   // Chrome-Style Tab State: 'ROUND1' | 'ROUND2' | 'ATTENDANCE' | 'CLOCK'
-  const [activeTab, setActiveTab] = useState('ROUND1');
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Teams Roster
   const [teams, setTeams] = useState([]);
@@ -254,7 +256,7 @@ export default function TrackerPage() {
   const [isClockPublic, setIsClockPublic] = useState(false);
   const [clockState, setClockState] = useState('STOPPED'); // 'STOPPED', 'RUNNING', 'PAUSED'
   const [announcementText, setAnnouncementText] = useState('Welcome to VELTRAXX 2.0. The 24-Hour Offline Arena is initializing.');
-  const [clockBroadcastMsg, setClockBroadcastMsg] = useState('');
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
 
   // Load stored Auth & data
   useEffect(() => {
@@ -351,6 +353,11 @@ export default function TrackerPage() {
 
       if (ov && ov.success) {
         setAdminOverview(ov);
+        const srvUtc = ov.server_now_utc || ov.window_status?.now_utc;
+        if (srvUtc) {
+          const parsed = Date.parse(srvUtc);
+          if (Number.isFinite(parsed)) setServerOffsetMs(Math.round(parsed - Date.now()));
+        }
         if (ov.event_state) {
           setRound2FeePerMember(ov.event_state.round2_fee_per_member ?? 500);
           setIsClockPublic(Boolean(ov.event_state.is_clock_public));
@@ -698,40 +705,30 @@ export default function TrackerPage() {
     }
   };
 
-  // Broadcast Live Clock State to Supabase event_state
-  const handleBroadcastClock = async (newClockState) => {
-    setClockState(newClockState);
-    try {
-      const patch = {
-        is_clock_public: isClockPublic,
-        clock_state: newClockState,
-        live_announcement_text: announcementText
-      };
-      if (newClockState === 'STOPPED') {
-        patch.clock_start_timestamp = null;
-        patch.clock_end_timestamp = null;
-        patch.clear_clock_timestamps = true;
-      } else if (newClockState === 'RUNNING') {
-        const hasValidPrior = clockState !== 'STOPPED' && adminOverview?.event_state?.clock_start_timestamp && adminOverview?.event_state?.clock_end_timestamp;
-        patch.clock_start_timestamp = hasValidPrior ? adminOverview.event_state.clock_start_timestamp : new Date().toISOString();
-        patch.clock_end_timestamp = hasValidPrior ? adminOverview.event_state.clock_end_timestamp : new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-        patch.clear_clock_timestamps = false;
-      }
-      if (authData?.token) {
-        const res = await adminUpdateEventState(authData.token, patch);
-        if (res?.event_state) {
-          setAdminOverview(prev => ({
-            ...prev,
-            event_state: res.event_state,
-            window_status: res.window_status || prev.window_status
-          }));
-        }
-      }
-      setClockBroadcastMsg(`Clock status: ${newClockState} saved live to database!`);
-      setTimeout(() => setClockBroadcastMsg(''), 3000);
-    } catch (err) {
-      setClockBroadcastMsg(`Failed saving clock state: ${err.message}`);
+  // Authoritative Event State Updater for Clock & Broadcast Controller
+  const handleApplyClockPatch = async (patch) => {
+    const token = authData?.token || (await getFreshCoordinatorToken());
+    if (!token) {
+      throw new Error('Coordinator authentication session missing.');
     }
+    const res = await adminUpdateEventState(token, patch);
+    if (res?.server_now_utc) {
+      const parsed = Date.parse(res.server_now_utc);
+      if (Number.isFinite(parsed)) setServerOffsetMs(Math.round(parsed - Date.now()));
+    }
+    if (res?.event_state) {
+      setIsClockPublic(Boolean(res.event_state.is_clock_public));
+      setClockState(res.event_state.clock_state || 'STOPPED');
+      if (res.event_state.live_announcement_text !== undefined) {
+        setAnnouncementText(res.event_state.live_announcement_text || '');
+      }
+      setAdminOverview((prev) => ({
+        ...(prev || {}),
+        event_state: res.event_state,
+        window_status: res.window_status || prev?.window_status
+      }));
+    }
+    return res;
   };
 
   // Download Filterable CSV (15 Synchronized Columns matching Excel Roster)
@@ -1693,107 +1690,35 @@ export default function TrackerPage() {
             TAB 4: 24H LIVE ARENA CLOCK & BROADCAST CONTROLLER
            =================================================================== */}
         {activeTab === 'CLOCK' && (
-          <div className="max-w-2xl mx-auto bg-white rounded-3xl border-3 border-[#111116] shadow-[6px_6px_0px_0px_#111116] p-6 sm:p-8 space-y-6">
-            
-            <div className="flex items-center justify-between pb-4 border-b-2 border-[#111116]/10">
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-[#111116]" />
-                <h3 className="font-mono text-xs font-black uppercase text-[#111116]">
-                  24H ARENA CLOCK & BROADCAST CONTROLLER
-                </h3>
+          <Suspense
+            fallback={
+              <div className="max-w-5xl mx-auto bg-white rounded-3xl border-3 border-[#111116] p-8 text-center font-mono text-xs font-black">
+                Loading 24H Arena Clock Workspace...
               </div>
-              <span className={`font-mono text-xs font-black px-2.5 py-0.5 rounded border border-[#111116] ${
-                clockState === 'RUNNING' ? 'bg-[#B6FF00] text-[#111116]' : 'bg-[#FFE500] text-[#111116]'
-              }`}>
-                {clockState}
-              </span>
-            </div>
-
-            {/* Public Banner Mounting Switch */}
-            <div className="p-4 bg-[#FBFBFB] rounded-2xl border-2 border-[#111116] flex items-center justify-between">
-              <div>
-                <div className="font-black text-sm text-[#111116]">Public Live Arena Banner</div>
-                <div className="text-xs text-[#111116]/70 mt-0.5">
-                  Mounts the high-contrast live clock and announcement ticker at the top of the homepage (<code>/</code>).
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsClockPublic(!isClockPublic)}
-                className={`w-14 h-8 rounded-full border-2 border-[#111116] transition-colors p-1 flex items-center cursor-pointer ${
-                  isClockPublic ? 'bg-[#B6FF00] justify-end' : 'bg-gray-300 justify-start'
-                }`}
-              >
-                <div className="w-6 h-6 rounded-full bg-white border border-[#111116]" />
-              </button>
-            </div>
-
-            {/* Clock Controls */}
-            <div>
-              <label className="block font-mono text-xs font-black uppercase text-[#111116] mb-2">
-                Arena Countdown Clock Controls
-              </label>
-              <div className="grid grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleBroadcastClock('RUNNING')}
-                  className="h-12 bg-[#B6FF00] hover:bg-[#B6FF00]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>START CLOCK</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleBroadcastClock('PAUSED')}
-                  className="h-12 bg-[#FFE500] hover:bg-[#FFE500]/90 text-[#111116] font-mono text-xs font-black rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Pause className="w-4 h-4 fill-current" />
-                  <span>PAUSE CLOCK</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleBroadcastClock('STOPPED')}
-                  className="h-12 bg-[#FF2E93] hover:bg-[#FF2E93]/90 text-white font-mono text-xs font-black rounded-xl border-2 border-[#111116] shadow-[2px_2px_0px_0px_#111116] flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Square className="w-4 h-4 fill-current" />
-                  <span>RESET CLOCK</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Live Announcement Ticker Broadcast */}
-            <div>
-              <label htmlFor="ticker-text" className="block font-mono text-xs font-black uppercase text-[#111116] mb-1.5">
-                Broadcast Live Announcement Ticker
-              </label>
-              <textarea
-                id="ticker-text"
-                rows={3}
-                value={announcementText}
-                onChange={(e) => setAnnouncementText(e.target.value)}
-                placeholder="Type urgent announcement for participants..."
-                className="w-full bg-white border-2 border-[#111116] rounded-xl p-3 text-xs font-bold text-[#111116] focus:outline-none focus:ring-2 focus:ring-[#FFE500]"
-              />
-              <button
-                type="button"
-                onClick={() => handleBroadcastClock(clockState)}
-                className="mt-3 w-full h-12 bg-[#111116] text-[#FFE500] font-mono text-xs font-black rounded-xl border-2 border-[#111116] hover:bg-black/90 cursor-pointer flex items-center justify-center gap-2"
-              >
-                <Radio className="w-4 h-4 text-[#B6FF00]" />
-                <span>BROADCAST TICKER ANNOUNCEMENT TO HOMEPAGE</span>
-              </button>
-            </div>
-
-            {clockBroadcastMsg && (
-              <div className="p-3 bg-[#B6FF00]/15 border-2 border-[#B6FF00] rounded-xl font-mono text-xs text-[#111116] font-bold text-center">
-                {clockBroadcastMsg}
-              </div>
-            )}
-
-          </div>
+            }
+          >
+            <AdminClockWorkspace
+              eventState={adminOverview?.event_state || { clock_state: clockState, is_clock_public: isClockPublic, live_announcement_text: announcementText }}
+              serverOffsetMs={serverOffsetMs}
+              isClockPublic={isClockPublic}
+              clockState={clockState}
+              announcementText={announcementText}
+              onAnnouncementChange={setAnnouncementText}
+              onApplyEventPatch={handleApplyClockPatch}
+              onRefreshOverview={async () => {
+                const snap = await getLiveArenaSnapshot().catch(() => null);
+                if (snap?.eventState) {
+                  setServerOffsetMs(snap.serverOffsetMs || 0);
+                  setIsClockPublic(Boolean(snap.eventState.is_clock_public));
+                  setClockState(snap.eventState.clock_state || 'STOPPED');
+                  if (snap.eventState.live_announcement_text !== undefined) {
+                    setAnnouncementText(snap.eventState.live_announcement_text || '');
+                  }
+                  setAdminOverview((prev) => ({ ...(prev || {}), event_state: snap.eventState }));
+                }
+              }}
+            />
+          </Suspense>
         )}
 
         {/* ===================================================================

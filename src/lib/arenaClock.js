@@ -1,0 +1,532 @@
+/**
+ * Authoritative 24-hour Live Arena countdown, server-offset sync,
+ * Coimbatore IST solar-phase interpolation (OKLab), and approved timetable logic.
+ */
+
+export const ARENA_DURATION_MS = 24 * 60 * 60 * 1000;
+export const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+export const COIMBATORE_SUNRISE_MIN = 6 * 60 + 25; // 06:25 IST
+export const COIMBATORE_SUNSET_MIN = 18 * 60; // 18:00 IST
+
+const PHASE_PALETTES = {
+  NIGHT: {
+    skyTop: '#141827',
+    skyMid: '#1C2236',
+    skyLow: '#252D40',
+    horizon: '#252D40',
+    ridgeBack: '#1B2233',
+    deepSilhouette: '#10141E',
+    sunColor: '#F3CD9B',
+    moonColor: '#C8C2A8',
+    gridInk: '#93A3C7',
+    hoursColor: '#00BCD1',
+    minutesColor: '#A4D65E',
+    secondsColor: '#DD659C'
+  },
+  DAWN: {
+    skyTop: '#8F829D',
+    skyMid: '#B6A1B3',
+    skyLow: '#E2BEAD',
+    horizon: '#7C758F',
+    ridgeBack: '#655F7C',
+    deepSilhouette: '#514F6B',
+    sunColor: '#F3CD9B',
+    moonColor: '#C8C2A8',
+    gridInk: '#111116',
+    hoursColor: '#00E5FF',
+    minutesColor: '#B6FF00',
+    secondsColor: '#FF2E93'
+  },
+  DAY: {
+    skyTop: '#A6CFD9',
+    skyMid: '#C1DEE5',
+    skyLow: '#E4EFF2',
+    horizon: '#84A7AE',
+    ridgeBack: '#6E919A',
+    deepSilhouette: '#577B86',
+    sunColor: '#F1D470',
+    moonColor: '#C8C2A8',
+    gridInk: '#111116',
+    hoursColor: '#00E5FF',
+    minutesColor: '#B6FF00',
+    secondsColor: '#FF2E93'
+  },
+  DUSK: {
+    skyTop: '#5E536E',
+    skyMid: '#947888',
+    skyLow: '#D3977D',
+    horizon: '#635770',
+    ridgeBack: '#4C475F',
+    deepSilhouette: '#38394F',
+    sunColor: '#DFA177',
+    moonColor: '#C8C2A8',
+    gridInk: '#111116',
+    hoursColor: '#00D2E8',
+    minutesColor: '#AEE84A',
+    secondsColor: '#EE4C97'
+  }
+};
+
+function hexToRgb(hex) {
+  const clean = String(hex || '#000000').replace('#', '');
+  const n = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function rgbToHex(r, g, b) {
+  const clampByte = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  return (
+    '#' +
+    [clampByte(r), clampByte(g), clampByte(b)]
+      .map((x) => x.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
+}
+
+function srgbToLinear(c) {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+
+function linearToSrgb(v) {
+  const c = Math.max(0, Math.min(1, v));
+  return (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055) * 255;
+}
+
+function rgbToOklab(r, g, b) {
+  const lr = srgbToLinear(r);
+  const lg = srgbToLinear(g);
+  const lb = srgbToLinear(b);
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  ];
+}
+
+function oklabToRgb(L, a, b) {
+  const l = Math.pow(L + 0.3963377774 * a + 0.2158037573 * b, 3);
+  const m = Math.pow(L - 0.1055613458 * a - 0.0638541728 * b, 3);
+  const s = Math.pow(L - 0.0894841775 * a - 1.291485548 * b, 3);
+  const lr = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const lg = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const lb = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+  return [linearToSrgb(lr), linearToSrgb(lg), linearToSrgb(lb)];
+}
+
+export function lerpColorOklab(hexA, hexB, t) {
+  const u = Math.max(0, Math.min(1, t));
+  if (u <= 0) return hexA;
+  if (u >= 1) return hexB;
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  const lab1 = rgbToOklab(r1, g1, b1);
+  const lab2 = rgbToOklab(r2, g2, b2);
+  const [r, g, b] = oklabToRgb(
+    lab1[0] + (lab2[0] - lab1[0]) * u,
+    lab1[1] + (lab2[1] - lab1[1]) * u,
+    lab1[2] + (lab2[2] - lab1[2]) * u
+  );
+  return rgbToHex(r, g, b);
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Returns IST minutes from midnight [0, 1440) for an epoch timestamp.
+ */
+export function getIstMinutesOfDay(utcMs = Date.now()) {
+  const istMs = ((utcMs + IST_OFFSET_MS) % 86400000 + 86400000) % 86400000;
+  return istMs / 60000;
+}
+
+export function formatIstTimeLabel(istMinutes) {
+  const wrapped = ((Math.floor(istMinutes) % 1440) + 1440) % 1440;
+  const hh = String(Math.floor(wrapped / 60)).padStart(2, '0');
+  const mm = String(wrapped % 60).padStart(2, '0');
+  return `${hh}:${mm} IST`;
+}
+
+/**
+ * Computes continuous Silicon Horizon colors & celestial positions from IST time
+ * (or explicit preview phase preset).
+ */
+export function getSiliconHorizonTheme(utcMs = Date.now(), { phasePreset = null, nightDimmed = false } = {}) {
+  let istMinutes = getIstMinutesOfDay(utcMs);
+  if (phasePreset === 'DAWN') istMinutes = COIMBATORE_SUNRISE_MIN; // 06:25 IST
+  else if (phasePreset === 'DAY') istMinutes = 12 * 60 + 30; // 12:30 IST
+  else if (phasePreset === 'DUSK') istMinutes = COIMBATORE_SUNSET_MIN; // 18:00 IST
+  else if (phasePreset === 'NIGHT') istMinutes = 23 * 60; // 23:00 IST
+
+  // Keyframe schedule in minutes around Sunrise (385) and Sunset (1080)
+  const dawnStart = COIMBATORE_SUNRISE_MIN - 65; // 05:20
+  const dawnPeak = COIMBATORE_SUNRISE_MIN; // 06:25
+  const dayStart = COIMBATORE_SUNRISE_MIN + 70; // 07:35
+  const duskStart = COIMBATORE_SUNSET_MIN - 65; // 16:55
+  const duskPeak = COIMBATORE_SUNSET_MIN; // 18:00
+  const nightStart = COIMBATORE_SUNSET_MIN + 65; // 19:05
+
+  let fromKey = 'NIGHT';
+  let toKey = 'NIGHT';
+  let blend = 0;
+  let phaseName = 'NIGHT';
+  let nightBlend = 1;
+
+  if (istMinutes < dawnStart || istMinutes >= nightStart) {
+    fromKey = 'NIGHT';
+    toKey = 'NIGHT';
+    blend = 0;
+    phaseName = 'NIGHT';
+    nightBlend = 1;
+  } else if (istMinutes < dawnPeak) {
+    fromKey = 'NIGHT';
+    toKey = 'DAWN';
+    blend = smoothstep(dawnStart, dawnPeak, istMinutes);
+    phaseName = blend > 0.45 ? 'DAWN' : 'NIGHT';
+    nightBlend = 1 - blend * 0.85;
+  } else if (istMinutes < dayStart) {
+    fromKey = 'DAWN';
+    toKey = 'DAY';
+    blend = smoothstep(dawnPeak, dayStart, istMinutes);
+    phaseName = blend > 0.55 ? 'DAY' : 'DAWN';
+    nightBlend = (1 - blend) * 0.15;
+  } else if (istMinutes < duskStart) {
+    fromKey = 'DAY';
+    toKey = 'DAY';
+    blend = 0;
+    phaseName = 'DAY';
+    nightBlend = 0;
+  } else if (istMinutes < duskPeak) {
+    fromKey = 'DAY';
+    toKey = 'DUSK';
+    blend = smoothstep(duskStart, duskPeak, istMinutes);
+    phaseName = blend > 0.45 ? 'DUSK' : 'DAY';
+    nightBlend = blend * 0.35;
+  } else {
+    fromKey = 'DUSK';
+    toKey = 'NIGHT';
+    blend = smoothstep(duskPeak, nightStart, istMinutes);
+    phaseName = blend > 0.55 ? 'NIGHT' : 'DUSK';
+    nightBlend = 0.35 + blend * 0.65;
+  }
+
+  const palA = PHASE_PALETTES[fromKey];
+  const palB = PHASE_PALETTES[toKey];
+  const mix = (field) => lerpColorOklab(palA[field], palB[field], blend);
+
+  // Continuous solar arc across [dawnStart..nightStart]
+  const solarSpan = nightStart - dawnStart;
+  const sunProgress = Math.max(0, Math.min(1, (istMinutes - dawnStart) / solarSpan));
+  const sunVisible = istMinutes >= dawnStart && istMinutes <= nightStart;
+  const sunX = 180 + sunProgress * 1080;
+  const sunY = sunVisible ? 430 - Math.sin(sunProgress * Math.PI) * 290 : 540;
+  const sunOpacity = sunVisible ? Math.sin(sunProgress * Math.PI) * 0.92 : 0;
+
+  // Continuous lunar arc across night [duskPeak..1440] and [0..dawnPeak]
+  const nightSpan = (1440 - duskPeak) + dawnPeak;
+  const moonElapsed = istMinutes >= duskPeak ? istMinutes - duskPeak : (1440 - duskPeak) + istMinutes;
+  const moonVisible = istMinutes >= duskPeak || istMinutes <= dawnPeak;
+  const moonProgress = Math.max(0, Math.min(1, moonElapsed / nightSpan));
+  const moonX = 240 + moonProgress * 960;
+  const moonY = moonVisible ? 420 - Math.sin(moonProgress * Math.PI) * 270 : 540;
+  const moonOpacity = moonVisible ? Math.min(0.9, Math.sin(moonProgress * Math.PI) * 1.15) * nightBlend : 0;
+
+  const isRestrainedNight = nightDimmed || nightBlend > 0.55;
+  const digitPalette = isRestrainedNight
+    ? PHASE_PALETTES.NIGHT
+    : {
+        hoursColor: mix('hoursColor'),
+        minutesColor: mix('minutesColor'),
+        secondsColor: mix('secondsColor')
+      };
+
+  return {
+    istMinutes,
+    istLabel: formatIstTimeLabel(istMinutes),
+    phaseName,
+    nightBlend,
+    isDark: nightBlend > 0.45 || nightDimmed,
+    skyTop: mix('skyTop'),
+    skyMid: mix('skyMid'),
+    skyLow: mix('skyLow'),
+    horizon: mix('horizon'),
+    ridgeBack: mix('ridgeBack'),
+    deepSilhouette: mix('deepSilhouette'),
+    sunColor: mix('sunColor'),
+    moonColor: mix('moonColor'),
+    gridInk: mix('gridInk'),
+    hoursColor: digitPalette.hoursColor,
+    minutesColor: digitPalette.minutesColor,
+    secondsColor: digitPalette.secondsColor,
+    sun: { x: sunX, y: sunY, opacity: Number(sunOpacity.toFixed(3)) },
+    moon: { x: moonX, y: moonY, opacity: Number(moonOpacity.toFixed(3)) },
+    starOpacity: Number(smoothstep(0.35, 0.9, nightBlend).toFixed(3)),
+    cloudOpacity: Number((0.45 - nightBlend * 0.25).toFixed(3)),
+    ambientContrastFactor: nightDimmed ? 0.78 : Number((1 - nightBlend * 0.14).toFixed(3))
+  };
+}
+
+/**
+ * Computes authoritative remaining milliseconds from database event_state + serverOffsetMs.
+ * Never mutates backend; handles STOPPED, RUNNING, PAUSED, FINISHED, and preview overrides.
+ */
+export function computeAuthoritativeRemainingMs(
+  eventState,
+  serverOffsetMs = 0,
+  clientNowMs = Date.now(),
+  previewOverride = null
+) {
+  if (previewOverride?.active) {
+    const pState = String(previewOverride.clockState || 'RUNNING').toUpperCase();
+    const pRemaining = Math.max(0, Math.min(ARENA_DURATION_MS, Number(previewOverride.remainingMs ?? ARENA_DURATION_MS)));
+    if (pState === 'STOPPED') return { status: 'STOPPED', remainingMs: ARENA_DURATION_MS, progressPct: 0 };
+    if (pState === 'FINISHED' || pRemaining <= 0) return { status: 'FINISHED', remainingMs: 0, progressPct: 100 };
+    return {
+      status: pState === 'PAUSED' ? 'PAUSED' : 'RUNNING',
+      remainingMs: pRemaining,
+      progressPct: Number((((ARENA_DURATION_MS - pRemaining) / ARENA_DURATION_MS) * 100).toFixed(2))
+    };
+  }
+
+  const rawState = String(eventState?.clock_state || 'STOPPED').toUpperCase();
+  if (rawState === 'STOPPED') {
+    return { status: 'STOPPED', remainingMs: ARENA_DURATION_MS, progressPct: 0 };
+  }
+  if (rawState === 'FINISHED') {
+    return { status: 'FINISHED', remainingMs: 0, progressPct: 100 };
+  }
+
+  const startMs = eventState?.clock_start_timestamp ? Date.parse(eventState.clock_start_timestamp) : NaN;
+  const endMs = eventState?.clock_end_timestamp ? Date.parse(eventState.clock_end_timestamp) : NaN;
+  const updatedMs = eventState?.updated_at ? Date.parse(eventState.updated_at) : NaN;
+
+  if (rawState === 'PAUSED') {
+    let pausedRemaining = ARENA_DURATION_MS;
+    const explicitPaused = Number(eventState?.paused_remaining_ms);
+    if (Number.isFinite(explicitPaused) && explicitPaused >= 0) {
+      pausedRemaining = explicitPaused;
+    } else if (Number.isFinite(endMs) && Number.isFinite(startMs) && endMs > startMs && (endMs - startMs) < ARENA_DURATION_MS) {
+      // Encoded pause window (immune to intervening announcement updated_at writes)
+      pausedRemaining = endMs - startMs;
+    } else if (Number.isFinite(endMs) && Number.isFinite(updatedMs)) {
+      pausedRemaining = endMs - updatedMs;
+    } else if (Number.isFinite(endMs)) {
+      pausedRemaining = endMs - (clientNowMs + serverOffsetMs);
+    }
+    const clamped = Math.max(0, Math.min(ARENA_DURATION_MS, pausedRemaining));
+    return {
+      status: clamped <= 0 ? 'FINISHED' : 'PAUSED',
+      remainingMs: clamped,
+      progressPct: Number((((ARENA_DURATION_MS - clamped) / ARENA_DURATION_MS) * 100).toFixed(2))
+    };
+  }
+
+  // RUNNING
+  const serverNow = clientNowMs + (Number.isFinite(serverOffsetMs) ? serverOffsetMs : 0);
+  const resolvedEnd = Number.isFinite(endMs)
+    ? endMs
+    : (Number.isFinite(startMs) ? startMs + ARENA_DURATION_MS : NaN);
+
+  if (!Number.isFinite(resolvedEnd)) {
+    return { status: 'STOPPED', remainingMs: ARENA_DURATION_MS, progressPct: 0 };
+  }
+
+  const remainingMs = Math.max(0, Math.min(ARENA_DURATION_MS, resolvedEnd - serverNow));
+  if (remainingMs <= 0) {
+    return { status: 'FINISHED', remainingMs: 0, progressPct: 100 };
+  }
+
+  return {
+    status: 'RUNNING',
+    remainingMs,
+    progressPct: Number((((ARENA_DURATION_MS - remainingMs) / ARENA_DURATION_MS) * 100).toFixed(2))
+  };
+}
+
+/**
+ * Formats milliseconds into exact HH : MM : SS values and 6 independent digit characters.
+ * Handles 24:00:00 -> 23:59:59 rollover cleanly on integer second boundaries.
+ */
+export function formatClockDigits(remainingMs) {
+  const safeMs = Math.max(0, Math.min(ARENA_DURATION_MS, Number(remainingMs) || 0));
+  const totalSeconds = Math.max(0, Math.min(86400, Math.ceil(safeMs / 1000)));
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+
+  const hh = String(h).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return {
+    totalSeconds,
+    hh,
+    mm,
+    ss,
+    formatted: `${hh}:${mm}:${ss}`,
+    digits: [hh[0], hh[1], mm[0], mm[1], ss[0], ss[1]]
+  };
+}
+
+/**
+ * Builds an authoritative event_state patch for Pause, Resume, Start, and Reset
+ * using only existing supported admin_update_event_state columns.
+ */
+export function buildClockTransitionPatch({
+  nextClockState,
+  currentEventState,
+  isClockPublic,
+  announcementText,
+  serverOffsetMs = 0,
+  nowMs = Date.now()
+}) {
+  const authoritativeNowMs = nowMs + (Number.isFinite(serverOffsetMs) ? serverOffsetMs : 0);
+  const base = {
+    is_clock_public: Boolean(isClockPublic),
+    clock_state: nextClockState,
+    live_announcement_text: announcementText
+  };
+
+  if (nextClockState === 'STOPPED') {
+    return {
+      ...base,
+      clock_start_timestamp: null,
+      clock_end_timestamp: null,
+      clear_clock_timestamps: true
+    };
+  }
+
+  if (nextClockState === 'PAUSED') {
+    const { remainingMs } = computeAuthoritativeRemainingMs(currentEventState, serverOffsetMs, nowMs);
+    const frozenRemaining = Math.max(0, Math.min(ARENA_DURATION_MS - 1, remainingMs));
+    return {
+      ...base,
+      clock_start_timestamp: new Date(authoritativeNowMs).toISOString(),
+      clock_end_timestamp: new Date(authoritativeNowMs + frozenRemaining).toISOString(),
+      clear_clock_timestamps: false
+    };
+  }
+
+  if (nextClockState === 'RUNNING') {
+    const currentStatus = String(currentEventState?.clock_state || 'STOPPED').toUpperCase();
+    if (currentStatus === 'PAUSED') {
+      const { remainingMs } = computeAuthoritativeRemainingMs(currentEventState, serverOffsetMs, nowMs);
+      const effectiveRemaining = Math.max(0, Math.min(ARENA_DURATION_MS, remainingMs));
+      return {
+        ...base,
+        clock_start_timestamp: new Date(authoritativeNowMs - (ARENA_DURATION_MS - effectiveRemaining)).toISOString(),
+        clock_end_timestamp: new Date(authoritativeNowMs + effectiveRemaining).toISOString(),
+        clear_clock_timestamps: false
+      };
+    }
+
+    if (
+      currentStatus === 'RUNNING' &&
+      currentEventState?.clock_start_timestamp &&
+      currentEventState?.clock_end_timestamp
+    ) {
+      return {
+        ...base,
+        clock_start_timestamp: currentEventState.clock_start_timestamp,
+        clock_end_timestamp: currentEventState.clock_end_timestamp,
+        clear_clock_timestamps: false
+      };
+    }
+
+    return {
+      ...base,
+      clock_start_timestamp: new Date(authoritativeNowMs).toISOString(),
+      clock_end_timestamp: new Date(authoritativeNowMs + ARENA_DURATION_MS).toISOString(),
+      clear_clock_timestamps: false
+    };
+  }
+
+  return base;
+}
+
+/**
+ * Adjusts remaining clock duration by deltaMs (e.g., +/- 60s or +/- 5m) while RUNNING or PAUSED
+ * using existing clock_start_timestamp & clock_end_timestamp columns.
+ */
+export function buildTimeAdjustmentPatch({
+  deltaMs,
+  currentEventState,
+  isClockPublic,
+  announcementText,
+  serverOffsetMs = 0,
+  nowMs = Date.now()
+}) {
+  const status = String(currentEventState?.clock_state || 'STOPPED').toUpperCase();
+  if (status !== 'RUNNING' && status !== 'PAUSED') {
+    throw new Error('Time adjustments are only available while the clock is RUNNING or PAUSED.');
+  }
+
+  const authoritativeNowMs = nowMs + (Number.isFinite(serverOffsetMs) ? serverOffsetMs : 0);
+  const { remainingMs } = computeAuthoritativeRemainingMs(currentEventState, serverOffsetMs, nowMs);
+  const adjustedRemaining = Math.max(1000, Math.min(ARENA_DURATION_MS, remainingMs + Number(deltaMs || 0)));
+
+  if (status === 'PAUSED') {
+    return {
+      is_clock_public: Boolean(isClockPublic),
+      clock_state: 'PAUSED',
+      live_announcement_text: announcementText,
+      clock_start_timestamp: new Date(authoritativeNowMs).toISOString(),
+      clock_end_timestamp: new Date(authoritativeNowMs + Math.min(ARENA_DURATION_MS - 1, adjustedRemaining)).toISOString(),
+      clear_clock_timestamps: false
+    };
+  }
+
+  return {
+    is_clock_public: Boolean(isClockPublic),
+    clock_state: 'RUNNING',
+    live_announcement_text: announcementText,
+    clock_start_timestamp: new Date(authoritativeNowMs - (ARENA_DURATION_MS - adjustedRemaining)).toISOString(),
+    clock_end_timestamp: new Date(authoritativeNowMs + adjustedRemaining).toISOString(),
+    clear_clock_timestamps: false
+  };
+}
+
+/**
+ * Derives completed/current/upcoming phase states strictly from approved eventConfig.finaleSchedule
+ * without inventing clock times or extra entries.
+ */
+export function resolveApprovedTimetable(finaleSchedule = [], clockStatus = 'STOPPED', progressPct = 0) {
+  if (!Array.isArray(finaleSchedule) || finaleSchedule.length === 0) {
+    return [];
+  }
+
+  let currentIdx = 0;
+  if (clockStatus === 'STOPPED') {
+    currentIdx = 0;
+  } else if (clockStatus === 'FINISHED' || progressPct >= 100) {
+    currentIdx = finaleSchedule.length - 1;
+  } else if (progressPct < 5) {
+    currentIdx = Math.min(1, finaleSchedule.length - 1);
+  } else if (progressPct < 88) {
+    currentIdx = Math.min(3, finaleSchedule.length - 1);
+  } else {
+    currentIdx = Math.min(4, finaleSchedule.length - 1);
+  }
+
+  return finaleSchedule.map((item, idx) => {
+    let phaseState = 'upcoming';
+    if (clockStatus === 'FINISHED') {
+      phaseState = idx < finaleSchedule.length - 1 ? 'completed' : 'current';
+    } else if (idx < currentIdx) {
+      phaseState = 'completed';
+    } else if (idx === currentIdx) {
+      phaseState = 'current';
+    }
+    return {
+      ...item,
+      index: idx,
+      phaseState
+    };
+  });
+}
