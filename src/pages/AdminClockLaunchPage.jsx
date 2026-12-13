@@ -173,6 +173,17 @@ export default function AdminClockLaunchPage() {
       await sleep(750);
       if (unmountedRef.current) return;
       setCeremonyPhase('running');
+
+      // Subtle staggered entrance lift as the 6-digit chronometer locks in
+      requestAnimationFrame(() => {
+        if (rootRef.current && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+          gsap.fromTo(
+            rootRef.current.querySelectorAll('[role="timer"] > div'),
+            { y: 16, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.45, stagger: 0.04, ease: 'power3.out', clearProps: 'transform,opacity' }
+          );
+        }
+      });
     } catch (err) {
       if (unmountedRef.current) return;
       setErrorMsg(err?.message || 'Unable to confirm server clock launch.');
@@ -222,7 +233,7 @@ export default function AdminClockLaunchPage() {
   const showCeremonyCenter = ceremonyPhase !== 'running';
 
   const centerSlotContent = showCeremonyCenter ? (
-    <div ref={rootRef} className="flex flex-col items-center justify-center gap-6 px-4 text-center">
+    <div className="flex flex-col items-center justify-center gap-6 px-4 text-center">
       {ceremonyPhase === 'standby' && (
         <div ref={launchBtnRef} className="flex flex-col items-center gap-5">
           <span className="font-mono text-xs sm:text-sm font-black uppercase tracking-[0.28em] px-4 py-1.5 rounded-full bg-[#111116] text-[#FFE500] border-2 border-[#111116] shadow-[3px_3px_0px_0px_#FF2E93]">
@@ -289,7 +300,7 @@ export default function AdminClockLaunchPage() {
   ) : null;
 
   return (
-    <div className="min-h-screen w-full overflow-hidden">
+    <div ref={rootRef} className="min-h-screen w-full overflow-hidden">
       <SeoHead route="/admin/clock/launch" />
       <KineticClockStage
         fullViewport

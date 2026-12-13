@@ -16,7 +16,9 @@ ALTER TABLE public.event_state
   ADD CONSTRAINT event_state_clock_state_check
   CHECK (clock_state IN ('STOPPED', 'RUNNING', 'PAUSED', 'FINISHED'));
 
--- 2. Atomic single-winner 24H clock launch (prevents duplicate concurrent launches)
+-- 2. Atomic single-winner 24H clock launch (drop prior 1-arg overload if present)
+DROP FUNCTION IF EXISTS public.admin_launch_clock_atomic(BIGINT);
+
 CREATE OR REPLACE FUNCTION public.admin_launch_clock_atomic(
   p_duration_ms BIGINT DEFAULT 86400000,
   p_make_public BOOLEAN DEFAULT NULL

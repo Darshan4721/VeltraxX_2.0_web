@@ -302,23 +302,6 @@ export default function LiveArenaPage() {
               </div>
             </div>
 
-            {/* D. Approved Broadcast Card */}
-            {announcement && (
-              <div className="bg-[#111116] text-white rounded-2xl border-3 border-[#111116] shadow-[4px_4px_0px_0px_#00E5FF] p-4 sm:p-5 flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#00E5FF] text-[#111116] flex items-center justify-center shrink-0">
-                  <Radio className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="font-mono text-[10px] font-black uppercase tracking-widest text-[#00E5FF]">
-                    OFFICIAL ORGANIZING DESK BROADCAST
-                  </div>
-                  <p className="text-sm sm:text-base font-bold text-white mt-0.5 leading-relaxed">
-                    {announcement}
-                  </p>
-                </div>
-              </div>
-            )}
-
             {/* E. Approved Timetable Integration */}
             <ArenaTimetable
               clockStatus={authSnap.status}
