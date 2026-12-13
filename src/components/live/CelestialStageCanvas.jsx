@@ -109,7 +109,7 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 
       {/* Giant Muted Bottom Watermark */}
       {!compact && (
-        <div className="vx-font-display absolute bottom-4 sm:bottom-5 left-2 sm:left-6 font-extrabold tracking-tighter text-[4.8rem] sm:text-[9.5rem] lg:text-[13.5rem] leading-none text-[#111116]/[0.05]">
+        <div className="absolute bottom-4 sm:bottom-5 left-2 sm:left-6 font-black tracking-tighter text-[4.8rem] sm:text-[9.5rem] lg:text-[13.5rem] leading-none text-[#111116]/[0.055]">
           VELTRAXX
         </div>
       )}
