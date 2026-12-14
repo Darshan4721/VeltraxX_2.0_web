@@ -324,8 +324,7 @@ export default function CelestialStageCanvas({
   const stageRef = useRef(null);
   const floatCtrlRef = useRef(null);
   const [tickNow, setTickNow] = useState(() => Date.now());
-  const [instantRoll, setInstantRoll] = useState(true);
-  const prevFormattedRef = useRef('');
+  const prevCommittedSecRef = useRef(null);
 
   useEffect(() => {
     const id = setInterval(() => setTickNow(Date.now()), 250);
@@ -404,19 +403,14 @@ export default function CelestialStageCanvas({
   );
   const { digits, formatted, totalSeconds } = formatClockDigits(authSnap.remainingMs);
 
-  useEffect(() => {
-    const prev = prevFormattedRef.current;
-    if (!prev) {
-      setInstantRoll(true);
-    } else {
-      const parseSec = (f) => {
-        const parts = String(f).split(':').map(Number);
-        return parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : 0;
-      };
-      setInstantRoll(Math.abs(parseSec(prev) - totalSeconds) > 2);
-    }
-    prevFormattedRef.current = formatted;
-  }, [formatted, totalSeconds]);
+  // Compute jump synchronously during render so the very first 1-second tick rolls cleanly
+  // while initial mount or background-tab catch-ups snap immediately without animation storms.
+  const instantRoll =
+    prevCommittedSecRef.current === null || Math.abs(prevCommittedSecRef.current - totalSeconds) > 2;
+
+  useLayoutEffect(() => {
+    prevCommittedSecRef.current = totalSeconds;
+  }, [totalSeconds]);
 
   const isRunning = authSnap.status === 'RUNNING';
   const isSprint = isRunning && authSnap.remainingMs > 0 && authSnap.remainingMs <= 3600 * 1000;

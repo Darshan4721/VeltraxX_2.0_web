@@ -15,6 +15,58 @@
   will-change: transform;
 }
 
+/* Glitch-Free Aperture-Masked 3D Mechanical Digit Rollover */
+.vx-drum-window {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
+@keyframes vx-drum-roll-in {
+  0% {
+    transform: perspective(640px) translate3d(0, -86%, -10px) rotateX(54deg);
+    opacity: 0.15;
+  }
+  100% {
+    transform: perspective(640px) translate3d(0, 0, 0) rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes vx-drum-roll-out {
+  0% {
+    transform: perspective(640px) translate3d(0, 0, 0) rotateX(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(640px) translate3d(0, 86%, -10px) rotateX(-54deg);
+    opacity: 0;
+  }
+}
+
+@keyframes vx-drum-reduced-fade {
+  0% { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+
+.vx-drum-anim-in {
+  animation: vx-drum-roll-in 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.vx-drum-anim-out {
+  animation: vx-drum-roll-out 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.vx-drum-anim-reduced {
+  animation: vx-drum-reduced-fade 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .vx-launch-dome-wrap {
   position: relative;
   display: inline-flex;
@@ -144,5 +196,9 @@
   }
   .vx-launch-dome-btn {
     transition: none !important;
+  }
+  .vx-drum-anim-in,
+  .vx-drum-anim-out {
+    animation: none !important;
   }
 }

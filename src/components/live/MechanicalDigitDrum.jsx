@@ -1,8 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-
-const STEP_DEG = 72;
-const CYLINDER_RADIUS_EM = 0.88;
-const EASE_OUT_UI = 'cubic-bezier(0.22, 1, 0.36, 1)';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 
 function getReducedMotion() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -12,8 +8,11 @@ function getReducedMotion() {
 }
 
 /**
- * Genuine 3D curved cylindrical drum for one mechanical numeral.
- * Clean borderless tile interior so two digits sit naturally inside frosted dark squares.
+ * Glitch-Free 3D Cylindrical Mechanical Digit Drum:
+ * - Keyed CSS keyframes (forwards fill) eliminate WAAPI onfinish opacity/transform snap flashes.
+ * - Soft gradient aperture mask clips incoming/outgoing glyphs cleanly at top & bottom boundaries.
+ * - Ignores parent 250ms re-renders when the digit itself has not changed.
+ * - Falls back to soft opacity crossfade under prefers-reduced-motion: reduce.
  */
 export default function MechanicalDigitDrum({
   digit = '0',
@@ -24,17 +23,16 @@ export default function MechanicalDigitDrum({
   compact = false
 }) {
   const nextChar = String(digit ?? '0');
-  const [prevChar, setPrevChar] = useState(nextChar);
-  const [isRolling, setIsRolling] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(getReducedMotion);
-
-  const wheelRef = useRef(null);
-  const fadeRef = useRef(null);
-  const animRef = useRef(null);
-  const committedCharRef = useRef(nextChar);
+  const [roll, setRoll] = useState(() => ({
+    current: nextChar,
+    prev: nextChar,
+    rollId: 0,
+    mode: 'idle' // 'idle' | 'roll' | 'reduced'
+  }));
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onChange = () => setReducedMotion(mq.matches);
     mq.addEventListener?.('change', onChange);
@@ -42,73 +40,19 @@ export default function MechanicalDigitDrum({
   }, []);
 
   useLayoutEffect(() => {
-    const wheel = wheelRef.current;
-    const fadeEl = fadeRef.current;
-
-    if (nextChar === committedCharRef.current) return;
-
-    if (animRef.current) {
-      try {
-        animRef.current.cancel();
-      } catch {}
-      animRef.current = null;
-    }
-
-    if (instant || reducedMotion) {
-      committedCharRef.current = nextChar;
-      setPrevChar(nextChar);
-      setIsRolling(false);
-      if (wheel) wheel.style.transform = 'rotateX(0deg)';
-      if (reducedMotion && fadeEl && typeof fadeEl.animate === 'function') {
-        const anim = fadeEl.animate([{ opacity: 0.55 }, { opacity: 1 }], {
-          duration: 140,
-          easing: EASE_OUT_UI
-        });
-        animRef.current = anim;
-      }
-      return;
-    }
-
-    setPrevChar(committedCharRef.current);
-    setIsRolling(true);
-
-    if (wheel && typeof wheel.animate === 'function') {
-      wheel.style.transform = 'rotateX(0deg)';
-      const effectiveDuration = Math.max(140, Math.min(440, Number(durationMs) || 360));
-      const anim = wheel.animate(
-        [{ transform: 'rotateX(0deg)' }, { transform: `rotateX(-${STEP_DEG}deg)` }],
-        { duration: effectiveDuration, easing: EASE_OUT_UI, fill: 'forwards' }
-      );
-      animRef.current = anim;
-      anim.onfinish = () => {
-        if (animRef.current !== anim) return;
-        animRef.current = null;
-        committedCharRef.current = nextChar;
-        setPrevChar(nextChar);
-        setIsRolling(false);
-        try {
-          anim.cancel();
-        } catch {}
-        if (wheel) wheel.style.transform = 'rotateX(0deg)';
+    setRoll((curr) => {
+      if (curr.current === nextChar) return curr;
+      const mode = instant ? 'idle' : reducedMotion ? 'reduced' : 'roll';
+      return {
+        current: nextChar,
+        prev: curr.current,
+        rollId: curr.rollId + 1,
+        mode
       };
-      anim.oncancel = () => {
-        if (animRef.current === anim) animRef.current = null;
-      };
-    } else {
-      committedCharRef.current = nextChar;
-      setPrevChar(nextChar);
-      setIsRolling(false);
-    }
+    });
+  }, [nextChar, instant, reducedMotion]);
 
-    return () => {
-      if (animRef.current) {
-        try {
-          animRef.current.cancel();
-        } catch {}
-      }
-    };
-  }, [nextChar, instant, reducedMotion, durationMs]);
-
+  const effectiveDuration = Math.max(160, Math.min(460, Number(durationMs) || 360));
   const boxStyle = compact
     ? {
         width: '0.82em',
@@ -121,53 +65,41 @@ export default function MechanicalDigitDrum({
         fontSize: 'clamp(1.85rem, 6.4vw, 4.75rem)'
       };
 
-  const centerFaceChar = isRolling ? prevChar : nextChar;
-  const topFaceChar = isRolling ? nextChar : '';
+  const isRolling = roll.mode === 'roll' && roll.rollId > 0;
+  const isReducedFade = roll.mode === 'reduced' && roll.rollId > 0;
 
   return (
     <div
-      className="arena-drum-viewport relative select-none inline-block"
+      className="vx-drum-window select-none"
       style={boxStyle}
       aria-label={label ? `${label}: ${nextChar}` : undefined}
       data-digit={nextChar}
       data-rolling={isRolling ? 'true' : 'false'}
     >
-      <div
-        ref={fadeRef}
-        className="w-full h-full relative z-10 flex items-center justify-center"
-        style={{ perspective: '860px' }}
-      >
-        <div
-          ref={wheelRef}
-          className="arena-drum-wheel relative w-full h-full flex items-center justify-center"
-          style={{ transformOrigin: '50% 50% 0px' }}
+      {isRolling ? (
+        <span
+          key={`out-${roll.rollId}`}
+          aria-hidden="true"
+          className="vx-drum-anim-out vx-font-timer absolute inset-0 flex items-center justify-center font-extrabold leading-none tabular-nums pointer-events-none"
+          style={{ color, animationDuration: `${effectiveDuration}ms` }}
         >
-          {topFaceChar ? (
-            <div
-              aria-hidden="true"
-              className="arena-drum-face vx-font-timer absolute inset-0 flex items-center justify-center font-extrabold leading-none tabular-nums"
-              style={{
-                color,
-                transform: `rotateX(${STEP_DEG}deg) translateZ(${CYLINDER_RADIUS_EM}em)`
-              }}
-            >
-              {topFaceChar}
-            </div>
-          ) : null}
+          {roll.prev}
+        </span>
+      ) : null}
 
-          <div
-            className={`arena-drum-face vx-font-timer absolute inset-0 flex items-center justify-center font-extrabold leading-none tabular-nums transition-opacity duration-200 ${
-              isRolling ? 'opacity-25' : 'opacity-100'
-            }`}
-            style={{
-              color,
-              transform: `rotateX(0deg) translateZ(${CYLINDER_RADIUS_EM}em)`
-            }}
-          >
-            {centerFaceChar}
-          </div>
-        </div>
-      </div>
+      <span
+        key={isRolling || isReducedFade ? `in-${roll.rollId}` : 'static'}
+        className={`${
+          isRolling ? 'vx-drum-anim-in' : isReducedFade ? 'vx-drum-anim-reduced' : ''
+        } vx-font-timer absolute inset-0 flex items-center justify-center font-extrabold leading-none tabular-nums`}
+        style={
+          isRolling
+            ? { color, animationDuration: `${effectiveDuration}ms` }
+            : { color }
+        }
+      >
+        {roll.current}
+      </span>
     </div>
   );
 }
