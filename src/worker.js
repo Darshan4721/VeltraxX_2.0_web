@@ -216,7 +216,12 @@ export async function handleWorkerFetch(request, env = {}, _ctx, { routeMap = AP
     try {
       return await runExpressStyleHandler(handler, request, url);
     } catch (err) {
-      console.error(`[worker] Unhandled error in ${apiPath}:`, err);
+      console.error(JSON.stringify({
+        message: 'worker_api_unhandled_error',
+        path: apiPath,
+        method: request.method,
+        error: err instanceof Error ? err.message : String(err)
+      }));
       const status = Number(err?.status) || 500;
       return new Response(
         JSON.stringify({
