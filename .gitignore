@@ -25,6 +25,10 @@ dist-ssr/
 .env.local
 .env.staging
 .env.*.local
+.dev.vars
+.dev.vars.*
+.wrangler/
+.wrangler-dry/
 
 # Database backups & runtime artifacts (never commit)
 backups/

@@ -30,8 +30,9 @@ export function isServerPreviewBlocked() {
     return false;
   }
   const vercelEnv = String(process.env.VERCEL_ENV || '').toLowerCase();
+  const cfEnv = String(process.env.CLOUDFLARE_ENV || process.env.CF_ENV || '').toLowerCase();
   const { url } = getSupabaseConfig();
-  return vercelEnv === 'preview' && url.includes('krkiwilhwppqauyhwlcw');
+  return (vercelEnv === 'preview' || cfEnv === 'preview') && url.includes('krkiwilhwppqauyhwlcw');
 }
 
 export function assertServerWritable(actionLabel = 'Mutation') {
@@ -156,6 +157,10 @@ export async function verifyCoordinatorAuth(req, fetchImpl = fetch) {
 }
 
 export function extractClientIp(req) {
+  const cfIp = req.headers?.['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) {
+    return cfIp.trim();
+  }
   const xff = req.headers?.['x-forwarded-for'] || '';
   if (typeof xff === 'string' && xff.trim()) {
     return xff.split(',')[0].trim();

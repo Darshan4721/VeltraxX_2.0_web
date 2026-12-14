@@ -37,7 +37,8 @@ import { handleTeamRecovery } from '../api/team/recover.js';
 import { handleReceiptUpload, handleUnifiedPaidRegistration } from '../api/round2/upload-receipt.js';
 import { handleDeleteTeamRequest, handleCronDrainRequest } from '../api/admin/action.js';
 import { deleteDriveArtifactsForTeam } from '../api/_lib/googleDrive.js';
-import { assertServerWritable } from '../api/_lib/supabaseAdmin.js';
+import { assertServerWritable, extractClientIp } from '../api/_lib/supabaseAdmin.js';
+import { handleWorkerFetch, handleWorkerScheduled, syncProcessEnv } from '../src/worker.js';
 import { AUTHORIZED_COORDINATOR_EMAILS } from '../src/lib/supabaseClient.js';
 import { getTrackerRoster, adminUpdateTeamStatus, adminDeleteTeam } from '../src/lib/api.js';
 import { buildVerifiedWelcomeEmail, sortTeamMembersLeaderFirst } from '../src/lib/confirmationEmail.js';
@@ -2044,4 +2045,162 @@ test('23. Live Arena clock math, 24:00:00 rollover, Pause/Resume preservation, O
   assert.match(ctrlSrc, /adminStartClockPreset/);
   assert.match(ctrlSrc, /End Event/);
   assert.match(ctrlSrc, /Reset \(24:00:00\)/);
+});
+
+// ==============================================================================
+// CLOUDFLARE WORKER MIGRATION, ROUTING, AUTH & COMPATIBILITY VERIFICATION
+// ==============================================================================
+test('Cloudflare Worker config, route parity, binary streaming, auth & cron parity', async () => {
+  const wranglerRaw = await fs.readFile(path.resolve('wrangler.jsonc'), 'utf8');
+  const wranglerCfg = JSON.parse(wranglerRaw);
+  assert.equal(wranglerCfg.name, 'veltraxx-2-0-web');
+  assert.equal(wranglerCfg.main, 'src/worker.js');
+  assert.ok(wranglerCfg.compatibility_flags.includes('nodejs_compat'));
+  assert.ok(wranglerCfg.compatibility_flags.includes('nodejs_compat_populate_process_env'));
+  assert.equal(wranglerCfg.assets?.directory, './dist');
+  assert.equal(wranglerCfg.assets?.binding, 'ASSETS');
+  assert.equal(wranglerCfg.assets?.not_found_handling, 'single-page-application');
+  assert.ok(wranglerCfg.assets?.run_worker_first?.includes('/api/*'));
+  assert.deepEqual(wranglerCfg.triggers?.crons, ['0 1 * * *']);
+
+  const headersCfg = await fs.readFile(path.resolve('public/_headers'), 'utf8');
+  assert.match(headersCfg, /Content-Security-Policy:/);
+  assert.match(headersCfg, /X-Frame-Options:\s*DENY/);
+  assert.match(headersCfg, /\/assets\/\*/);
+  assert.match(headersCfg, /\/our_department/);
+  assert.match(headersCfg, /X-Robots-Tag:\s*noindex,\s*nofollow,\s*noarchive/);
+
+  // 1) Env sync & Cloudflare client IP + preview write protection
+  const prevSecret = process.env.CF_TEST_SECRET;
+  syncProcessEnv({ CF_TEST_SECRET: 'cf-ok', IGNORED_OBJ: { nested: true } });
+  assert.equal(process.env.CF_TEST_SECRET, 'cf-ok');
+  if (prevSecret === undefined) delete process.env.CF_TEST_SECRET;
+  else process.env.CF_TEST_SECRET = prevSecret;
+
+  assert.equal(
+    extractClientIp({ headers: { 'cf-connecting-ip': '203.0.113.42', 'x-forwarded-for': '10.0.0.1' } }),
+    '203.0.113.42'
+  );
+
+  // 2) Retired PPT routes & unknown /api/* route return JSON 410 / 404 (never SPA HTML)
+  for (const retiredPath of ['/api/ppt/initiate', '/api/ppt/status', '/api/ppt/upload']) {
+    const res = await handleWorkerFetch(new Request(`https://veltraxx-2-0-web.radarshan15.workers.dev${retiredPath}`, { method: 'POST' }), {});
+    assert.equal(res.status, 410);
+    assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
+    const body = await res.json();
+    assert.equal(body.code, 'PPT_ROUND_CANCELLED');
+  }
+
+  const notFoundApi = await handleWorkerFetch(new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/api/does-not-exist'), {});
+  assert.equal(notFoundApi.status, 404);
+  const notFoundJson = await notFoundApi.json();
+  assert.equal(notFoundJson.success, false);
+
+  // 3) Method guards & coordinator auth boundary preserved across Worker bridge
+  const getReg = await handleWorkerFetch(new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/api/register', { method: 'GET' }), {});
+  assert.equal(getReg.status, 405);
+  assert.equal(getReg.headers.get('Allow'), 'POST');
+
+  const unauthAdmin = await handleWorkerFetch(
+    new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/api/admin/action?op=overview', { method: 'GET' }),
+    { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv-key' }
+  );
+  assert.equal(unauthAdmin.status, 401);
+
+  // 4) JSON streaming + binary buffer response round-trip via mock routeMap
+  const customMap = new Map([
+    ['/api/test-json', async (req, res) => {
+      const parsed = await readJsonBody(req);
+      return res.status(201).json({ echo: parsed.hello, ip: extractClientIp(req), url: req.url });
+    }],
+    ['/api/test-binary', async (req, res) => {
+      const incoming = await readBinaryBody(req, 1024);
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Content-Disposition', 'inline; filename="receipt.png"');
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.status(200).send(incoming);
+    }]
+  ]);
+
+  const jsonRes = await handleWorkerFetch(
+    new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/api/test-json?tab=clock', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.77'
+      },
+      body: JSON.stringify({ hello: 'cloudflare-workers' })
+    }),
+    {},
+    null,
+    { routeMap: customMap }
+  );
+  assert.equal(jsonRes.status, 201);
+  assert.equal(jsonRes.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await jsonRes.json(), {
+    echo: 'cloudflare-workers',
+    ip: '198.51.100.77',
+    url: '/api/test-json?tab=clock'
+  });
+
+  const binRes = await handleWorkerFetch(
+    new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/api/test-binary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png' },
+      body: VALID_1X1_PNG
+    }),
+    {},
+    null,
+    { routeMap: customMap }
+  );
+  assert.equal(binRes.status, 200);
+  assert.equal(binRes.headers.get('Content-Type'), 'image/png');
+  assert.equal(binRes.headers.get('Cache-Control'), 'private, max-age=300');
+  assert.deepEqual(Buffer.from(await binRes.arrayBuffer()), VALID_1X1_PNG);
+
+  // 5) /_vercel/* short-circuit & ASSETS fallback with X-Robots-Tag
+  const vercelRes = await handleWorkerFetch(
+    new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/_vercel/insights/script.js'),
+    {}
+  );
+  assert.equal(vercelRes.status, 204);
+
+  const deptAssetRes = await handleWorkerFetch(
+    new Request('https://veltraxx-2-0-web.radarshan15.workers.dev/our_department'),
+    {
+      ASSETS: {
+        fetch: async () => new Response('<html>dept</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })
+      }
+    }
+  );
+  assert.equal(deptAssetRes.status, 200);
+  assert.equal(deptAssetRes.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive');
+  assert.equal(deptAssetRes.headers.get('X-Frame-Options'), 'DENY');
+
+  // 6) Scheduled cron handler enforces Cloudflare preview shield & drains due sync jobs
+  const prevCfEnv = process.env.CLOUDFLARE_ENV;
+  const prevCronSupa = process.env.SUPABASE_URL;
+  await assert.rejects(
+    () => handleWorkerScheduled(
+      null,
+      { CLOUDFLARE_ENV: 'preview', SUPABASE_URL: 'https://krkiwilhwppqauyhwlcw.supabase.co' },
+      null,
+      { drainFn: async () => ({ processed: 1, synced: 1, failed: 0 }) }
+    ),
+    (err) => err.code === 'PREVIEW_READ_ONLY'
+  );
+  if (prevCfEnv === undefined) delete process.env.CLOUDFLARE_ENV;
+  else process.env.CLOUDFLARE_ENV = prevCfEnv;
+  if (prevCronSupa === undefined) delete process.env.SUPABASE_URL;
+  else process.env.SUPABASE_URL = prevCronSupa;
+
+  const cronOk = await handleWorkerScheduled(
+    null,
+    { CLOUDFLARE_ENV: 'production', CRON_SECRET: 'cf-cron-secret' },
+    null,
+    { drainFn: async () => ({ processed: 2, synced: 2, failed: 0 }) }
+  );
+  assert.equal(cronOk.status, 200);
+  assert.equal(cronOk.body.synced, 2);
 });
