@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import gsap from 'gsap';
 import { Lock, Trophy, Zap } from 'lucide-react';
-import veltraxxLogo from '../../assets/veltraxx-logo.png';
+import veltraxxFullLogo from '../../assets/veltraxx-full-logo.png';
 import MechanicalDigitDrum from './MechanicalDigitDrum';
 import { computeAuthoritativeRemainingMs, formatClockDigits } from '../../lib/arenaClock';
 import './celestialArena.css';
@@ -282,37 +282,21 @@ export function ArenaNeoBrutalistBackdrop({ compact = false, variant = 'arena', 
 }
 
 /**
- * Official VELTRAXX Brand Header Lockup integrating larger website emblem + Syne Display wordmark + solar 2.0 badge.
+ * Official Full VELTRAXX 2.0 Graphic Header Logo.
  */
 export function VeltraxxWordmark({ compact = false }) {
   return (
-    <div className="inline-flex items-center justify-center flex-wrap gap-2 sm:gap-3.5 max-w-full select-none">
-      <div
-        className={`shrink-0 bg-white border-[#111116] flex items-center justify-center ${
+    <div className="inline-flex items-center justify-center max-w-full select-none">
+      <span className="sr-only">VELTRAXX 2.0</span>
+      <img
+        src={veltraxxFullLogo}
+        alt="VELTRAXX Logo"
+        className={`h-auto object-contain ${
           compact
-            ? 'w-9 h-9 p-1 rounded-xl border-2 shadow-[2px_2px_0px_#111116]'
-            : 'w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl border-2 sm:border-3 shadow-[3px_3px_0px_#111116] sm:shadow-[4px_4px_0px_#111116]'
+            ? 'w-[220px] sm:w-[270px] max-w-[85vw]'
+            : 'w-[288px] sm:w-[440px] md:w-[540px] lg:w-[600px] max-w-[90vw] drop-shadow-[0_3px_10px_rgba(17,17,22,0.06)]'
         }`}
-      >
-        <img src={veltraxxLogo} alt="VELTRAXX Logo" className="w-full h-full object-contain" />
-      </div>
-      <span
-        className={`vx-font-display font-extrabold text-[#111116] leading-none ${
-          compact ? 'text-xl sm:text-2xl' : 'text-[1.4rem] sm:text-4xl md:text-[3rem] lg:text-[3.35rem]'
-        }`}
-      >
-        VELTRAXX
-      </span>
-      <span
-        className={`inline-flex items-center gap-1 sm:gap-1.5 bg-[#FFE500] text-[#111116] font-mono font-black border-2 sm:border-3 border-[#111116] shadow-[3px_3px_0px_#111116] leading-none ${
-          compact
-            ? 'text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl'
-            : 'text-xs sm:text-xl md:text-2xl px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl'
-        }`}
-      >
-        <span>2.0</span>
-        <span className="w-1.5 h-1.5 sm:w-2.5 sm:h-2.5 rounded-full bg-[#FF2E93]" />
-      </span>
+      />
     </div>
   );
 }
