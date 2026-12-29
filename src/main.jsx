@@ -3,6 +3,18 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
 
+const CHUNK_RELOAD_KEY = 'veltraxx_chunk_reload_once';
+
+function isStaleChunkError(error) {
+  const msg = String(error?.message || error || '');
+  return (
+    error?.name === 'ChunkLoadError' ||
+    /Failed to fetch dynamically imported module/i.test(msg) ||
+    /Loading chunk [\w-]+ failed/i.test(msg) ||
+    /Importing a module script failed/i.test(msg)
+  );
+}
+
 // LAUNCH-01: Root Error Boundary preventing fatal blank white screen crashes
 class RootErrorBoundary extends Component {
   constructor(props) {
@@ -14,11 +26,32 @@ class RootErrorBoundary extends Component {
     return { hasError: true, error };
   }
 
+  componentDidMount() {
+    if (!this.state.hasError) {
+      try {
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch {}
+    }
+  }
+
   componentDidCatch(error, errorInfo) {
     console.error('[RootErrorBoundary] Unhandled runtime crash caught:', error, errorInfo);
+    if (isStaleChunkError(error)) {
+      try {
+        if (!sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+          window.location.reload();
+        }
+      } catch {
+        // Storage blocked; user can still click Reload Application.
+      }
+    }
   }
 
   handleReload = () => {
+    try {
+      sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    } catch {}
     window.location.reload();
   };
 
