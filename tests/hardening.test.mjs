@@ -2204,3 +2204,33 @@ test('Cloudflare Worker config, route parity, binary streaming, auth & cron pari
   assert.equal(cronOk.status, 200);
   assert.equal(cronOk.body.synced, 2);
 });
+
+// ==============================================================================
+// DEPARTMENT LAB OPENINGS & SEMICON 2.0 COLLABORATION PORTAL CONTRACTS
+// ==============================================================================
+test('Department Lab Openings & Semicon 2.0 data, PDF asset, zero em-dash & /about isolation', async () => {
+  const { departmentOpeningsData } = await import('../src/data/departmentOpeningsData.js');
+  const [openingsComp, deptPage, deptNav, aboutPage, pdfHeader] = await Promise.all([
+    fs.readFile(path.resolve('src/components/department/DepartmentLabOpenings.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/pages/OurDepartmentPage.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/components/department/DepartmentNavbar.jsx'), 'utf8'),
+    fs.readFile(path.resolve('src/pages/AboutPage.jsx'), 'utf8'),
+    fs.readFile(path.resolve('public/downloads/Semicon_2.0_SIET_Company_Collaboration_Guide.pdf'))
+  ]);
+
+  assert.equal(pdfHeader.subarray(0, 5).toString('ascii'), '%PDF-');
+  assert.match(departmentOpeningsData.studentInternship.title, /3-Month Online Digital VLSI Internship/);
+  assert.equal(departmentOpeningsData.studentInternship.googleFormUrl, 'https://forms.gle/F1asFg3y7ursK9a76');
+  assert.equal(departmentOpeningsData.studentInternship.monthlyRoadmap.length, 3);
+  assert.match(departmentOpeningsData.industryCollaboration.guidePdfUrl, /Semicon_2\.0_SIET_Company_Collaboration_Guide\.pdf$/);
+  assert.match(openingsComp, /rel="noopener noreferrer"/);
+
+  const serializedData = JSON.stringify(departmentOpeningsData);
+  assert.doesNotMatch(serializedData, /—/);
+  assert.doesNotMatch(openingsComp, /—/);
+
+  assert.match(deptNav, /anchor:\s*'lab-openings'/);
+  assert.match(deptPage, /<DepartmentLabOpenings\s*\/>/);
+  assert.match(deptPage, /<AboutHero\s+onOpenGallery=\{openLightbox\}\s+standalone\s*\/>/);
+  assert.doesNotMatch(aboutPage, /DepartmentLabOpenings/);
+});

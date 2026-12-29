@@ -7,6 +7,7 @@ import logoMarkDark from '../../assets/logo-mark-dark.svg';
 
 const NAV_ITEMS = [
   { label: 'Overview', anchor: 'journey-hero' },
+  { label: 'Openings', anchor: 'lab-openings' },
   { label: 'Vision', anchor: 'leadership' },
   { label: 'EDA Labs', anchor: 'workshops' },
   { label: 'Research', anchor: 'silicon-research' },
@@ -353,7 +354,7 @@ export default function DepartmentNavbar() {
               ref={navContainerRef}
               aria-label="Department Sections"
               onMouseLeave={handleNavMouseLeave}
-              className="relative hidden min-[1150px]:flex items-center gap-2.5 xl:gap-4 shrink-0 py-1"
+              className="relative hidden min-[1150px]:flex items-center gap-2 xl:gap-3.5 shrink-0 py-1"
             >
               {/* Thicker Active Marker */}
               <div

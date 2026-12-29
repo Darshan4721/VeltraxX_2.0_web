@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import SeoHead from '../components/common/SeoHead';
 import DepartmentNavbar from '../components/department/DepartmentNavbar';
+import DepartmentLabOpenings from '../components/department/DepartmentLabOpenings';
 import AboutHero from '../components/about/AboutHero';
 import AboutMarqueeStats from '../components/about/AboutMarqueeStats';
 import AboutLeadership from '../components/about/AboutLeadership';
@@ -43,10 +44,13 @@ export default function OurDepartmentPage() {
 
       <div className="flex-1 flex flex-col w-full overflow-x-clip bg-[#FAF8F5] text-[#111116]">
         {/* S1: Asymmetric Hero Stage & 2.5D Magazine Cover Portal */}
-        <AboutHero onOpenGallery={openLightbox} />
+        <AboutHero onOpenGallery={openLightbox} standalone />
 
         {/* S2: Dual Intersecting Tilted Marquees & Departmental Key Metrics (Standalone: TNEA 2727 replaces ₹0 chip) */}
         <AboutMarqueeStats standalone />
+
+        {/* S2B: Laboratory Openings (3-Month Online Digital VLSI Internship & Semicon 2.0 Collaboration) */}
+        <DepartmentLabOpenings />
 
         {/* S3: Institutional Vision & 5-Stage VLSI Innovation Model (Obsidian Chassis) */}
         <AboutLeadership />

@@ -8,9 +8,12 @@ import { vitalStats } from '../../data/aboutData';
 import { smoothScrollTo } from '../ScrollManager';
 import Tilt3DCard from './Tilt3DCard';
 
-export default function AboutHero({ onOpenGallery }) {
+export default function AboutHero({ onOpenGallery, standalone = false }) {
   const scrollToProjects = (e) => {
     smoothScrollTo('silicon-research', e);
+  };
+  const scrollToOpenings = (e) => {
+    smoothScrollTo('lab-openings', e);
   };
 
   return (
@@ -74,6 +77,17 @@ export default function AboutHero({ onOpenGallery }) {
 
             {/* Action Cluster */}
             <div className="flex flex-wrap items-center gap-3.5 sm:gap-4 w-full sm:w-auto">
+              {standalone && (
+                <a
+                  href="#lab-openings"
+                  onClick={scrollToOpenings}
+                  className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#B6FF00] text-[#111116] font-mono text-sm font-black uppercase tracking-wider border-3 border-[#111116] shadow-[4px_4px_0px_#111116] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[2px_2px_0px_#111116] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all"
+                >
+                  <span>VLSI Lab Internships (Feb - Apr)</span>
+                  <ArrowDown className="w-4 h-4 text-[#111116]" />
+                </a>
+              )}
+
               <a
                 href="#silicon-research"
                 onClick={scrollToProjects}
