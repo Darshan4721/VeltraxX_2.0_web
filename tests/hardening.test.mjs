@@ -2206,28 +2206,30 @@ test('Cloudflare Worker config, route parity, binary streaming, auth & cron pari
 });
 
 // ==============================================================================
-// DEPARTMENT LAB OPENINGS & SEMICON 2.0 COLLABORATION PORTAL CONTRACTS
+// DEPARTMENT LAB OPENINGS (3-MONTH ONLINE DIGITAL VLSI INTERNSHIP) CONTRACTS
 // ==============================================================================
-test('Department Lab Openings & Semicon 2.0 data, PDF asset, zero em-dash & /about isolation', async () => {
+test('Department Lab Openings data, GSAP animation, Google Form link, zero em-dash & /about isolation', async () => {
   const { departmentOpeningsData } = await import('../src/data/departmentOpeningsData.js');
-  const [openingsComp, deptPage, deptNav, aboutPage, pdfHeader] = await Promise.all([
+  const [openingsComp, deptPage, deptNav, aboutPage] = await Promise.all([
     fs.readFile(path.resolve('src/components/department/DepartmentLabOpenings.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/pages/OurDepartmentPage.jsx'), 'utf8'),
     fs.readFile(path.resolve('src/components/department/DepartmentNavbar.jsx'), 'utf8'),
-    fs.readFile(path.resolve('src/pages/AboutPage.jsx'), 'utf8'),
-    fs.readFile(path.resolve('public/downloads/Semicon_2.0_SIET_Company_Collaboration_Guide.pdf'))
+    fs.readFile(path.resolve('src/pages/AboutPage.jsx'), 'utf8')
   ]);
 
-  assert.equal(pdfHeader.subarray(0, 5).toString('ascii'), '%PDF-');
-  assert.match(departmentOpeningsData.studentInternship.title, /3-Month Online Digital VLSI Internship/);
+  assert.match(departmentOpeningsData.studentInternship.title, /3-Month Digital VLSI Internship/);
   assert.equal(departmentOpeningsData.studentInternship.googleFormUrl, 'https://forms.gle/F1asFg3y7ursK9a76');
+  assert.equal(departmentOpeningsData.studentInternship.highlights.length, 4);
   assert.equal(departmentOpeningsData.studentInternship.monthlyRoadmap.length, 3);
-  assert.match(departmentOpeningsData.industryCollaboration.guidePdfUrl, /Semicon_2\.0_SIET_Company_Collaboration_Guide\.pdf$/);
-  assert.match(openingsComp, /rel="noopener noreferrer"/);
+  assert.equal(departmentOpeningsData.industryCollaboration, undefined);
 
   const serializedData = JSON.stringify(departmentOpeningsData);
-  assert.doesNotMatch(serializedData, /—/);
-  assert.doesNotMatch(openingsComp, /—/);
+  assert.doesNotMatch(serializedData, /—|Semicon 2\.0/i);
+  assert.doesNotMatch(openingsComp, /—|Semicon 2\.0/i);
+  assert.match(openingsComp, /ScrollTrigger/);
+  assert.match(openingsComp, /gsap\.context/);
+  assert.match(openingsComp, /prefers-reduced-motion:\s*reduce/);
+  assert.match(openingsComp, /rel="noopener noreferrer"/);
 
   assert.match(deptNav, /anchor:\s*'lab-openings'/);
   assert.match(deptPage, /<DepartmentLabOpenings\s*\/>/);
